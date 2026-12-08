@@ -1,0 +1,2324 @@
+{
+  "projects": [
+    {
+      "id": 1,
+      "title": "AI-Powered Meeting Summarizer",
+      "slug": "ai-meeting-summarizer",
+      "description": "Full-stack enterprise application with a clean, responsive layout utilizing Gemini API to transcribe, summarize, and categorize workspace calls.",
+      "liveUrl": "https://example.com/summarizer",
+      "githubUrl": "https://github.com/admin/summarizer",
+      "startDate": "2026-01-15",
+      "endDate": "2026-04-30",
+      "isFeatured": true,
+      "displayOrder": 2,
+      "skills": [
+        "React",
+        "Spring Boot",
+        "MySQL",
+        "Gemini API"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "category": "Full-Stack",
+      "status": "Completed",
+      "videoUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+      "gallery": [
+        "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=480&q=75&fm=webp",
+        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp"
+      ],
+      "createdAt": "2026-01-15T09:00:00Z",
+      "updatedAt": "2026-08-30T03:59:13.085Z",
+      "order": 2
+    },
+    {
+      "id": 2,
+      "title": "Real-time Collaborative Board",
+      "slug": "collab-board-realtime",
+      "description": "Multiplayer interactive canvas with custom room locks, vector toolkits, and server-authoritative state replication using WebSockets.",
+      "liveUrl": "https://example.com/collab",
+      "githubUrl": "https://github.com/admin/collab",
+      "startDate": "2025-08-10",
+      "endDate": "2025-12-20",
+      "isFeatured": true,
+      "displayOrder": 3,
+      "skills": [
+        "React",
+        "Node.js",
+        "WebSocket",
+        "TailwindCSS"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "category": "Frontend",
+      "status": "Maintained",
+      "videoUrl": "",
+      "gallery": [
+        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp"
+      ],
+      "createdAt": "2025-08-10T10:00:00Z",
+      "updatedAt": "2026-08-30T03:59:13.085Z",
+      "order": 3
+    },
+    {
+      "id": 3,
+      "title": "Personal FinTech Dashboard",
+      "slug": "fintech-dashboard-pro",
+      "description": "Financial statistics suite with D3 charts tracking banking transaction streams, user goals, and dynamic tax forecasting engines.",
+      "liveUrl": "https://example.com/fintech",
+      "githubUrl": "https://github.com/admin/fintech",
+      "startDate": "2025-03-01",
+      "endDate": "2025-07-15",
+      "isFeatured": false,
+      "displayOrder": 4,
+      "skills": [
+        "React",
+        "D3.js",
+        "Spring Boot",
+        "MySQL"
+      ],
+      "imageUrl": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "category": "Full-Stack",
+      "status": "Completed",
+      "videoUrl": "",
+      "gallery": [
+        "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=480&q=75&fm=webp"
+      ],
+      "createdAt": "2025-03-01T08:00:00Z",
+      "updatedAt": "2026-08-30T03:59:13.085Z",
+      "order": 4
+    }
+  ],
+  "skills": [
+    {
+      "id": 1,
+      "name": "React / Next.js",
+      "category": "Frontend",
+      "proficiency": 95,
+      "displayOrder": 1,
+      "iconName": "Layout"
+    },
+    {
+      "id": 2,
+      "name": "TypeScript",
+      "category": "Frontend",
+      "proficiency": 90,
+      "displayOrder": 2,
+      "iconName": "Code2"
+    },
+    {
+      "id": 3,
+      "name": "TailwindCSS",
+      "category": "Frontend",
+      "proficiency": 98,
+      "displayOrder": 3,
+      "iconName": "Palette"
+    },
+    {
+      "id": 4,
+      "name": "Spring Boot",
+      "category": "Backend",
+      "proficiency": 88,
+      "displayOrder": 4,
+      "iconName": "Cpu"
+    },
+    {
+      "id": 5,
+      "name": "Spring Security & JWT",
+      "category": "Backend",
+      "proficiency": 85,
+      "displayOrder": 5,
+      "iconName": "ShieldCheck"
+    },
+    {
+      "id": 6,
+      "name": "MySQL / Hibernate",
+      "category": "Database",
+      "proficiency": 87,
+      "displayOrder": 6,
+      "iconName": "Database"
+    },
+    {
+      "id": 7,
+      "name": "Cloudinary",
+      "category": "DevOps",
+      "proficiency": 80,
+      "displayOrder": 7,
+      "iconName": "Image"
+    },
+    {
+      "id": 8,
+      "name": "Docker & Kubernetes",
+      "category": "DevOps",
+      "proficiency": 75,
+      "displayOrder": 8,
+      "iconName": "Container"
+    }
+  ],
+  "certificates": [
+    {
+      "id": 1,
+      "name": "Spring Certified Professional",
+      "issuingOrganization": "VMware",
+      "issueDate": "2025-05-12",
+      "expirationDate": "2028-05-12",
+      "credentialId": "VMW-SPC-779021",
+      "credentialUrl": "https://badgr.com/public/assertions/v9012"
+    },
+    {
+      "id": 2,
+      "name": "AWS Certified Solutions Architect",
+      "issuingOrganization": "Amazon Web Services",
+      "issueDate": "2024-11-20",
+      "expirationDate": "2027-11-20",
+      "credentialId": "AWS-ASA-99031",
+      "credentialUrl": "https://aws.amazon.com/verification"
+    }
+  ],
+  "experiences": [
+    {
+      "id": 1,
+      "company": "Google AI Studio Labs",
+      "role": "Senior Full-Stack Architect",
+      "description": "Designing cloud native templates, securing backend REST services with JWT integrations, and building high-fidelity workspace visualizers.",
+      "location": "Mountain View, CA (Remote)",
+      "startDate": "2024-06-01",
+      "endDate": "",
+      "isCurrent": true
+    },
+    {
+      "id": 2,
+      "company": "Pinnacle Software Systems",
+      "role": "Java Backend Engineer",
+      "description": "Implemented high-throughput microservices using Spring Boot and JPA/Hibernate. Managed database migrations for multi-tenant configurations.",
+      "location": "Austin, TX",
+      "startDate": "2022-03-15",
+      "endDate": "2024-05-30",
+      "isCurrent": false
+    }
+  ],
+  "education": [
+    {
+      "id": 1,
+      "institution": "Stanford University",
+      "degree": "Master of Science",
+      "fieldOfStudy": "Computer Science (Specialization: AI Systems)",
+      "startDate": "2020-09-15",
+      "endDate": "2022-06-15",
+      "isCurrent": false,
+      "grade": "GPA: 3.92/4.0"
+    },
+    {
+      "id": 2,
+      "institution": "University of Texas at Austin",
+      "degree": "Bachelor of Science",
+      "fieldOfStudy": "Software Engineering",
+      "startDate": "2016-09-01",
+      "endDate": "2020-05-30",
+      "isCurrent": false,
+      "grade": "GPA: 3.85/4.0"
+    }
+  ],
+  "messages": [
+    {
+      "id": 1,
+      "senderName": "Sarah Jenkins",
+      "senderEmail": "sarah@stripe.com",
+      "subject": "Hiring Inquiry: Full-Stack Developer Role",
+      "messageContent": "Hi, I checked out your recent fintech project and loved the custom transaction reporting. We have an open staff role in our core team. Let me know if you would like to connect next Tuesday!",
+      "isRead": false,
+      "isStarred": true,
+      "createdAt": "2026-07-08T14:30:00Z"
+    },
+    {
+      "id": 2,
+      "senderName": "Marcus Aurelius",
+      "senderEmail": "marcus@rome.org",
+      "subject": "Collaboration Request on Zen App",
+      "messageContent": "A wonderful portfolio! I am looking for an architect to bootstrap the backend of our meditation log app using clean architecture guidelines. Your spring security expertise is exactly what we need.",
+      "isRead": true,
+      "isStarred": false,
+      "createdAt": "2026-07-06T09:15:00Z"
+    }
+  ],
+  "analytics": {
+    "pageViews": 12482,
+    "uniqueVisitors": 4121,
+    "averageSessionSec": 184,
+    "contactConversionRate": 2.8,
+    "viewsHistory": [
+      {
+        "date": "Jul 03",
+        "views": 1200,
+        "visitors": 390
+      },
+      {
+        "date": "Jul 04",
+        "views": 1450,
+        "visitors": 420
+      },
+      {
+        "date": "Jul 05",
+        "views": 1100,
+        "visitors": 350
+      },
+      {
+        "date": "Jul 06",
+        "views": 1800,
+        "visitors": 580
+      },
+      {
+        "date": "Jul 07",
+        "views": 2100,
+        "visitors": 690
+      },
+      {
+        "date": "Jul 08",
+        "views": 2450,
+        "visitors": 820
+      },
+      {
+        "date": "Jul 09",
+        "views": 2350,
+        "visitors": 870
+      },
+      {
+        "date": "Aug 30",
+        "views": 23,
+        "visitors": 1
+      },
+      {
+        "date": "Aug 31",
+        "views": 4,
+        "visitors": 0
+      },
+      {
+        "date": "Dec 08",
+        "views": 5,
+        "visitors": 0
+      }
+    ],
+    "referrals": [
+      {
+        "source": "GitHub",
+        "count": 4890,
+        "percentage": 39.2
+      },
+      {
+        "source": "LinkedIn",
+        "count": 3240,
+        "percentage": 26
+      },
+      {
+        "source": "Direct Traffic",
+        "count": 2208,
+        "percentage": 17.7
+      },
+      {
+        "source": "Google / SEO",
+        "count": 1444,
+        "percentage": 11.6
+      },
+      {
+        "source": "Twitter / X",
+        "count": 700,
+        "percentage": 5.6
+      }
+    ],
+    "countries": [
+      {
+        "country": "United States",
+        "count": 5890
+      },
+      {
+        "country": "India",
+        "count": 2152
+      },
+      {
+        "country": "Germany",
+        "count": 1100
+      },
+      {
+        "country": "United Kingdom",
+        "count": 980
+      },
+      {
+        "country": "Canada",
+        "count": 850
+      },
+      {
+        "country": "Japan",
+        "count": 710
+      }
+    ],
+    "browsers": [
+      {
+        "browser": "Chrome",
+        "count": 7482
+      },
+      {
+        "browser": "Safari",
+        "count": 2890
+      },
+      {
+        "browser": "Firefox",
+        "count": 1120
+      },
+      {
+        "browser": "Edge",
+        "count": 710
+      },
+      {
+        "browser": "Other",
+        "count": 280
+      }
+    ],
+    "devices": [
+      {
+        "device": "Desktop",
+        "count": 8622
+      },
+      {
+        "device": "Mobile",
+        "count": 3240
+      },
+      {
+        "device": "Tablet",
+        "count": 520
+      },
+      {
+        "device": "Other",
+        "count": 100
+      }
+    ],
+    "projectsViewed": [
+      {
+        "projectTitle": "AI-Powered Meeting Summarizer",
+        "count": 1240,
+        "slug": "ai-meeting-summarizer"
+      },
+      {
+        "projectTitle": "Distributed Redis Clone",
+        "count": 980,
+        "slug": "distributed-redis-clone"
+      },
+      {
+        "projectTitle": "Enterprise Cloud Security Mesh",
+        "count": 720,
+        "slug": "cloud-security-mesh"
+      },
+      {
+        "projectTitle": "Real-time Collaborative Board",
+        "count": 4,
+        "slug": "collab-board-realtime"
+      }
+    ],
+    "clicks": [
+      {
+        "elementId": "github_profile",
+        "label": "GitHub Profile View",
+        "count": 320
+      },
+      {
+        "elementId": "linkedin_profile",
+        "label": "LinkedIn Connect",
+        "count": 280
+      },
+      {
+        "elementId": "contact_submit",
+        "label": "Contact Form Submit Button",
+        "count": 45
+      },
+      {
+        "elementId": "experience_linkedin",
+        "label": "Company Profile Link",
+        "count": 110
+      },
+      {
+        "elementId": "about_resume_btn",
+        "label": "Download Resume from About",
+        "count": 2
+      },
+      {
+        "elementId": "halfarc_linkedin",
+        "label": "halfarc LinkedIn",
+        "count": 1
+      },
+      {
+        "elementId": "halfarc_instagram",
+        "label": "halfarc Instagram",
+        "count": 1
+      },
+      {
+        "elementId": "halfarc_leetcode",
+        "label": "halfarc LeetCode",
+        "count": 1
+      }
+    ],
+    "resumeDownloads": 347,
+    "apiMetrics": {
+      "totalRequests": 1420,
+      "failedRequests": 12,
+      "slowRequests": 34,
+      "avgResponseTimeMs": 42.5,
+      "history": [
+        {
+          "method": "GET",
+          "path": "/api/portfolio-combined",
+          "status": 200,
+          "durationMs": 82.1,
+          "isFailed": false,
+          "isSlow": false,
+          "timestamp": "2026-07-18T06:30:00.000Z"
+        },
+        {
+          "method": "POST",
+          "path": "/api/analytics/track",
+          "status": 200,
+          "durationMs": 14.5,
+          "isFailed": false,
+          "isSlow": false,
+          "timestamp": "2026-07-18T06:31:00.000Z"
+        }
+      ]
+    }
+  },
+  "settings": {
+    "siteName": "Alex Dev | Tech Architect & Systems builder",
+    "siteDescription": "The digital home of Alex Dev, showing core full-stack competencies, cloud engineering certifications, and interactive UI creations.",
+    "metaKeywords": "Alex Dev, software architect, Spring Boot developer, React specialist, cloud engineering, Java backend portfolio",
+    "themeColor": "#10b981",
+    "analyticsId": "G-990321A8",
+    "isMaintenanceMode": false,
+    "allowContact": true,
+    "welcomeEnabled": true,
+    "welcomeTitle": "Welcome to the world of Chandru",
+    "welcomeSubtitle": "Principal Systems Architect & Full Stack Java Developer",
+    "welcomeDurationMs": 1000,
+    "showOncePerSession": true
+  },
+  "footer": {
+    "title": "Chandru Mohan",
+    "description": "Designing high-throughput distributed architectures & interactive visual frameworks.",
+    "copyrightText": "© {year} Chandru Mohan. All rights reserved.",
+    "builtWithText": "Crafted with precision in Bengaluru, India.",
+    "contactInfo": "chandrumohan550@gmail.com | Bengaluru, India",
+    "showResume": true,
+    "resumeText": "View Resume",
+    "logoText": "Chandru Mohan",
+    "logoUrl": "",
+    "backgroundType": "glass",
+    "customBackgroundUrl": "",
+    "theme": "glass",
+    "isVisible": true
+  },
+  "socialLinks": [
+    {
+      "id": 1,
+      "platform": "GitHub",
+      "username": "Chandru9842",
+      "profileUrl": "https://github.com/Chandru9842",
+      "icon": "GitHub",
+      "displayOrder": 1,
+      "isVisible": true,
+      "showInDynamicProfile": true,
+      "showInCoordinates": true,
+      "showInFooter": true,
+      "showInContact": true,
+      "showInHero": false,
+      "showInSystemConsole": false,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 2,
+      "platform": "LinkedIn",
+      "username": "chandru9842",
+      "profileUrl": "https://www.linkedin.com/in/chandru9842/",
+      "icon": "LinkedIn",
+      "displayOrder": 2,
+      "isVisible": true,
+      "showInDynamicProfile": true,
+      "showInCoordinates": true,
+      "showInFooter": true,
+      "showInContact": true,
+      "showInHero": false,
+      "showInSystemConsole": false,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 3,
+      "platform": "X (Twitter)",
+      "username": "chandru_kmn",
+      "profileUrl": "https://x.com/chandru_kmn",
+      "icon": "X (Twitter)",
+      "displayOrder": 3,
+      "isVisible": true,
+      "showInDynamicProfile": true,
+      "showInCoordinates": true,
+      "showInFooter": true,
+      "showInContact": true,
+      "showInHero": false,
+      "showInSystemConsole": false,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 4,
+      "platform": "Email",
+      "username": "chandrumohan550@gmail.com",
+      "profileUrl": "mailto:chandrumohan550@gmail.com",
+      "icon": "Email",
+      "displayOrder": 4,
+      "isVisible": true,
+      "showInDynamicProfile": true,
+      "showInCoordinates": true,
+      "showInFooter": true,
+      "showInContact": true,
+      "showInHero": false,
+      "showInSystemConsole": false,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    }
+  ],
+  "resumes": [
+    {
+      "id": 1,
+      "title": "Chandru Mohan - Principal Systems Architect Resume",
+      "version": "2.4.0",
+      "description": "Principal Systems Architect CV focusing on Full-Stack Java systems architecture, Spring Boot, Microservices, and React.",
+      "fileName": "Chandru_Mohan_Resume.pdf",
+      "fileUrl": "/api/resume/download",
+      "fileType": "application/pdf",
+      "fileSize": 45210,
+      "cloudinaryPublicId": "portfolio/resume/chandru_mohan_systems_eng_v2_4",
+      "thumbnailImage": "https://images.unsplash.com/photo-1586281380349-632531db7ed4?auto=format&fit=crop&w=150&q=75&fm=webp",
+      "isActive": true,
+      "isDownloadEnabled": true,
+      "uploadedAt": "2026-06-15T09:30:00.000Z",
+      "updatedAt": "2026-07-01T12:00:00.000Z"
+    }
+  ],
+  "profile": {
+    "id": 1,
+    "profileImage": "/assets/aistudio/chandru_portrait_cutout.png",
+    "coverImage": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp",
+    "aboutImage": "/assets/aistudio/chandru_portrait_cutout.png",
+    "heroBackground": "",
+    "heroAvatar": "/assets/aistudio/chandru_portrait_cutout.png",
+    "heroBadge": "SENIOR CLOUD ARCHITECT",
+    "heroName": "CHANDRU M",
+    "heroTitle": "PRINCIPAL SYSTEMS ARCHITECT",
+    "heroSubtitle": "Distributed Systems & Cloud Engineer",
+    "heroDescription": "I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.",
+    "fullName": "CHANDRU M",
+    "displayName": "Chandru Dev",
+    "title": "PRINCIPAL SYSTEMS ARCHITECT",
+    "subtitle": "Interactive Portfolio",
+    "typingText": "Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate",
+    "shortBio": "Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.",
+    "aboutDescription": "With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.",
+    "shortTagline": "Distributed Systems & Cloud Engineer",
+    "shortIntroduction": "I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.",
+    "biography": "I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.",
+    "careerObjective": "To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.",
+    "aboutHeading": "A Journey of Technical Rigor & Aesthetic Execution",
+    "experienceSummary": "Crafting Clean Systems & Interactive Developer Tools",
+    "skillsSummary": "Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation",
+    "quickStats": "8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written",
+    "seoTitle": "Chandru Mohan | Principal Systems Architect & Full Stack Java Developer",
+    "seoDescription": "Enterprise portfolio of Chandru Mohan featuring high-scale distributed systems, Java 21, Spring Boot microservices, Kafka event streams, and cloud architecture.",
+    "seoKeywords": "Chandru Mohan, Systems Architect, Full Stack Java Developer, Spring Boot, Kafka, React, Cloud, Microservices, TypeScript",
+    "primaryCtaText": "Explore Engineering",
+    "primaryCtaUrl": "#projects",
+    "primaryCtaIcon": "ChevronRight",
+    "primaryCtaVisible": true,
+    "secondaryCtaText": "Get in Touch",
+    "secondaryCtaUrl": "#contact",
+    "secondaryCtaIcon": "Mail",
+    "secondaryCtaVisible": true,
+    "resumeCtaText": "View Resume",
+    "resumeCtaVisible": true,
+    "downloadCtaText": "Download CV",
+    "downloadCtaVisible": true,
+    "versionText": "Version 2.4.0",
+    "updateText": "Updated Recently",
+    "floatingIconsVisible": true,
+    "heroVisibility": true,
+    "contactHeading": "Let's coordinate on new paradigms",
+    "contactDescription": "Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.",
+    "contactSectionVisible": true,
+    "apiStatusCardVisible": true,
+    "apiStatusText": "REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED",
+    "dynamicChannelsVisible": true,
+    "email": "chandrumohan550@gmail.com",
+    "phone": "+91 9655384140",
+    "whatsapp": "+91 9655384140",
+    "resumeUrl": "/api/resume/download",
+    "resumeDownloadText": "Download CV",
+    "onlineStatus": "Online",
+    "location": "Bengaluru, India",
+    "country": "India",
+    "availability": "Open to Work",
+    "yearsExperience": 8,
+    "currentCompany": "Nexus Cloud Systems",
+    "currentPosition": "Lead Engineer",
+    "birthday": "1998-04-09",
+    "resumeId": 1,
+    "githubUrl": "https://github.com/Chandru9842",
+    "linkedinUrl": "https://www.linkedin.com/in/chandru9842/",
+    "instagramUrl": "https://instagram.com/chandru_kmn",
+    "twitterUrl": "https://x.com/chandru_kmn",
+    "youtubeUrl": "https://youtube.com",
+    "leetcodeUrl": "https://leetcode.com/username",
+    "hackerrankUrl": "https://hackerrank.com/username",
+    "codechefUrl": "https://codechef.com/users/username",
+    "codeforcesUrl": "https://codeforces.com/profile/username",
+    "portfolioUrl": "https://example.com",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-08-29T20:06:14.833Z",
+    "username": "chandru",
+    "phoneNumber": "+91 9655384140",
+    "backupEmail": "",
+    "recoveryPhoneNumber": "",
+    "professionalLabel": "",
+    "statusBadgeText": "",
+    "highlightTags": "",
+    "websiteLogo": "",
+    "logoUrl": "",
+    "faviconUrl": "/favicon.svg",
+    "ogTitle": "Chandru Mohan - Principal Systems Architect Portfolio CMS",
+    "ogImage": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop",
+    "projectsShowcaseConfig": {
+      "activeStyle": "outcome-cases",
+      "entranceMotion": "reveal-up",
+      "hoverPhysics": "magnetic-tilt",
+      "motionSpeed": "balanced",
+      "staggerMs": 80,
+      "allowVisitorStyleSwitch": false,
+      "showCarouselCustomizerOnLive": false
+    },
+    "projectsCarouselConfig": {
+      "preset": "cylinder",
+      "intro": "rise",
+      "aspect": "tall",
+      "cardWidth": 220,
+      "gap": 25,
+      "curve": 1,
+      "tilt": -5,
+      "perspective": 2500,
+      "autoplay": "drift",
+      "speed": 14,
+      "interval": 3,
+      "direction": "left",
+      "momentum": 0.6,
+      "parallax": 0.3,
+      "stretch": 0.5,
+      "snap": true,
+      "pauseOnHover": true,
+      "focusOnClick": true,
+      "draggable": true,
+      "fadeColor": "#120f17",
+      "depthFade": 0.55,
+      "innerShade": 0.6,
+      "cornerRadius": 12,
+      "captions": false
+    },
+    "articlesShowcaseConfig": {
+      "activeStyle": "editorial-broadsheet",
+      "entranceMotion": "ink-fade",
+      "motionSpeed": "balanced",
+      "allowVisitorStyleSwitch": false,
+      "showCoverImages": true
+    },
+    "sectionLayouts": {
+      "allowVisitorLayoutSwitch": false,
+      "aboutHero": "half-arc-portrait",
+      "codingProfiles": "arena-cards",
+      "skills": "enterprise-stack",
+      "tools": "desk",
+      "experienceEducation": "linkedin-profile",
+      "certificates": "linkedin-licenses",
+      "achievements": "editorial-honors",
+      "testimonials": "spotlight-stage"
+    }
+  },
+  "themeSettings": {
+    "id": 1,
+    "themeMode": "dark",
+    "primaryColor": "#10b981",
+    "secondaryColor": "#059669",
+    "accentColor": "#34d399",
+    "textColor": "#f8fafc",
+    "backgroundColor": "#020617",
+    "cardColor": "#0f172a66",
+    "borderColor": "#10b98133",
+    "buttonColor": "#10b981",
+    "hoverColor": "#059669",
+    "gradientStart": "#020617",
+    "gradientEnd": "#0b1528",
+    "heroBackground": {
+      "type": "image",
+      "src": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1280&q=75&fm=webp",
+      "enabled": true,
+      "opacity": 0.15,
+      "blur": 0,
+      "brightness": 1,
+      "overlayColor": "#020617"
+    },
+    "aboutBackground": {
+      "type": "gradient",
+      "src": "",
+      "enabled": true,
+      "opacity": 0.1,
+      "blur": 4,
+      "brightness": 1,
+      "overlayColor": "#020617"
+    },
+    "sectionBackgrounds": {
+      "type": "gradient",
+      "src": "",
+      "enabled": true,
+      "opacity": 0.1,
+      "blur": 0,
+      "brightness": 1,
+      "overlayColor": "#020617"
+    },
+    "footerBackground": {
+      "type": "gradient",
+      "src": "",
+      "enabled": true,
+      "opacity": 0.1,
+      "blur": 0,
+      "brightness": 1,
+      "overlayColor": "#020617"
+    },
+    "customWallpaper": {
+      "type": "image",
+      "src": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp",
+      "enabled": false,
+      "opacity": 0.1,
+      "blur": 8,
+      "brightness": 0.8,
+      "overlayColor": "#020617"
+    },
+    "animationsEnabled": true,
+    "pageTransition": "fade",
+    "mouseGlow": true,
+    "cursorEffect": "none",
+    "floatingObjects": true,
+    "particlesEnabled": true,
+    "glassEffect": true,
+    "animationSpeed": 1,
+    "threeDEnabled": true,
+    "galaxyEnabled": true,
+    "starsEnabled": true,
+    "planetEarthEnabled": true,
+    "laptopModelEnabled": true,
+    "floatingIconsEnabled": true,
+    "cameraMovement": "follow",
+    "mouseInteraction3D": true,
+    "lightingIntensity": 1,
+    "fogDensity": 0.015,
+    "performanceMode": false,
+    "fontFamily": "Inter",
+    "headingFont": "Space Grotesk",
+    "bodyFont": "Inter",
+    "fontSizeBase": "base",
+    "letterSpacing": "normal",
+    "lineHeight": "relaxed",
+    "buttonShape": "rounded",
+    "buttonBorderRadius": "0.75rem",
+    "buttonShadow": "md",
+    "buttonGlow": true,
+    "buttonHoverEffect": "lift",
+    "buttonAnimation": "none",
+    "containerWidth": "max-w-7xl",
+    "sidebarWidth": "w-64",
+    "navbarStyle": "glass",
+    "footerStyle": "simple",
+    "layoutSpacing": "normal",
+    "layoutBorderRadius": "xl"
+  },
+  "achievements": [
+    {
+      "id": 1,
+      "title": "Global AI Hackathon Champion",
+      "subtitle": "1st Place out of 450+ Teams Worldwide",
+      "shortDescription": "Won first prize in the open-track AI automation and generative models division with an autonomous microservice orchestration platform.",
+      "description": "Led a remote engineering team of 4 to design, build, and pitch an intelligent service orchestration engine. The solution utilized localized LLMs to auto-heal distributed REST endpoints, achieving a 98% reduction in mean time to repair (MTTR). Awarded Grand Prize by industry experts.",
+      "category": "Hackathon",
+      "organization": "Global AI Alliance & Google Cloud",
+      "achievementDate": "2026-05-15",
+      "imageUrl": "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "logoUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=60&h=60&q=75&fm=webp",
+      "certificateUrl": "",
+      "credentialUrl": "https://example.com/credentials/global-ai-winner",
+      "projectUrl": "https://example.com/projects/ai-orchestrator",
+      "githubUrl": "https://github.com/admin/ai-orchestration-engine",
+      "demoUrl": "https://example.com/demo/ai-orchestrator",
+      "skills": [
+        "Team Leadership",
+        "Distributed Systems",
+        "Generative AI API",
+        "Clean Architecture"
+      ],
+      "technologies": [
+        "React",
+        "Go",
+        "Docker",
+        "Python",
+        "Gemini API"
+      ],
+      "position": "Team Lead & Lead Architect",
+      "awardType": "1st Place Grand Prize",
+      "badge": "🏆 Champion",
+      "featured": true,
+      "visibility": true,
+      "displayOrder": 1,
+      "createdAt": "2026-05-16T08:00:00Z",
+      "updatedAt": "2026-05-16T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "AWS Certified Solutions Architect - Professional",
+      "subtitle": "Validation of advanced cloud architecture competencies",
+      "shortDescription": "Acquired industry-standard certification demonstrating expertise in design, migration, and management of complex enterprise cloud deployments.",
+      "description": "Successfully cleared the professional tier examination proving mastery in designing secure, resilient, and dynamically scalable multi-tier web architectures across complex hybrid-cloud environments with stringent high-availability constraints.",
+      "category": "Certification",
+      "organization": "Amazon Web Services (AWS)",
+      "achievementDate": "2026-02-10",
+      "imageUrl": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "logoUrl": "https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=60&h=60&q=75&fm=webp",
+      "certificateUrl": "",
+      "credentialUrl": "https://example.com/verify/aws-sap-994321",
+      "skills": [
+        "Cloud Architecture",
+        "Enterprise Security",
+        "Cost Optimization",
+        "Disaster Recovery"
+      ],
+      "technologies": [
+        "AWS",
+        "Terraform",
+        "Kubernetes",
+        "IAM",
+        "VPC"
+      ],
+      "position": "Solutions Architect",
+      "awardType": "Professional Certification",
+      "badge": "☁️ AWS SAP-C02",
+      "featured": true,
+      "visibility": true,
+      "displayOrder": 2,
+      "createdAt": "2026-02-11T10:00:00Z",
+      "updatedAt": "2026-02-11T10:00:00Z"
+    },
+    {
+      "id": 3,
+      "title": "1st Place - National Competitive Coding Championship",
+      "subtitle": "Ranked #1 out of 2,500+ Top Collegiate Programmers",
+      "shortDescription": "Achieved perfect score in record speed across advanced data structures, graph theory, and dynamic programming algorithms.",
+      "description": "Competed in the annual algorithmic showdown, solving all 8 complex logic problems in under 92 minutes. Leveraged highly optimized C++ code and advanced algorithmic complexity techniques to secure the top spot in the leaderboards.",
+      "category": "Coding",
+      "organization": "National Informatics Society",
+      "achievementDate": "2025-11-05",
+      "imageUrl": "https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=480&q=75&fm=webp",
+      "logoUrl": "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=60&h=60&q=75&fm=webp",
+      "certificateUrl": "",
+      "credentialUrl": "https://example.com/rank/nicc-2025-alex",
+      "skills": [
+        "Competitive Programming",
+        "Advanced Algorithms",
+        "Dynamic Programming",
+        "Time Complexity Optimization"
+      ],
+      "technologies": [
+        "C++",
+        "Python",
+        "Data Structures"
+      ],
+      "position": "Contestant",
+      "awardType": "1st Place Winner",
+      "badge": "💻 Elite Coder",
+      "featured": false,
+      "visibility": true,
+      "displayOrder": 3,
+      "createdAt": "2025-11-06T09:00:00Z",
+      "updatedAt": "2025-11-06T09:00:00Z"
+    }
+  ],
+  "technologies": [
+    {
+      "id": 1,
+      "name": "Java 21",
+      "enabled": true,
+      "order": 1
+    },
+    {
+      "id": 2,
+      "name": "Spring Boot 3",
+      "enabled": true,
+      "order": 2
+    },
+    {
+      "id": 3,
+      "name": "React 19",
+      "enabled": true,
+      "order": 3
+    },
+    {
+      "id": 4,
+      "name": "TypeScript",
+      "enabled": true,
+      "order": 4
+    },
+    {
+      "id": 5,
+      "name": "Microservices",
+      "enabled": true,
+      "order": 5
+    },
+    {
+      "id": 6,
+      "name": "Apache Kafka",
+      "enabled": true,
+      "order": 6
+    },
+    {
+      "id": 7,
+      "name": "PostgreSQL",
+      "enabled": true,
+      "order": 7
+    },
+    {
+      "id": 8,
+      "name": "MySQL",
+      "enabled": true,
+      "order": 8
+    },
+    {
+      "id": 9,
+      "name": "Redis",
+      "enabled": true,
+      "order": 9
+    },
+    {
+      "id": 10,
+      "name": "Docker",
+      "enabled": true,
+      "order": 10
+    },
+    {
+      "id": 11,
+      "name": "Kubernetes",
+      "enabled": true,
+      "order": 11
+    },
+    {
+      "id": 12,
+      "name": "AWS Cloud",
+      "enabled": true,
+      "order": 12
+    },
+    {
+      "id": 13,
+      "name": "System Design",
+      "enabled": true,
+      "order": 13
+    },
+    {
+      "id": 14,
+      "name": "GraphQL",
+      "enabled": true,
+      "order": 14
+    },
+    {
+      "id": 15,
+      "name": "Terraform",
+      "enabled": true,
+      "order": 15
+    },
+    {
+      "id": 16,
+      "name": "CI/CD Pipelines",
+      "enabled": true,
+      "order": 16
+    }
+  ],
+  "tools": [
+    {
+      "id": 1,
+      "name": "VS Code",
+      "slug": "vs-code",
+      "category": "Development IDEs",
+      "description": "Primary lightweight code editor equipped with rich extension ecosystem, custom keybindings, and debugger integration.",
+      "officialWebsite": "https://code.visualstudio.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Code2",
+      "brandColor": "#007ACC",
+      "backgroundColor": "#007ACC15",
+      "borderColor": "#007ACC40",
+      "hoverColor": "#007ACC",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 2,
+      "experienceLevel": "Expert",
+      "yearsOfExperience": 8,
+      "isFeatured": true,
+      "displayOrder": 1,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 2,
+      "name": "TypeScript",
+      "slug": "typescript",
+      "category": "Programming Languages",
+      "description": "Strongly typed programming language built on JavaScript for scalable micro-architectures and enterprise frontends.",
+      "officialWebsite": "https://www.typescriptlang.org",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "FileCode",
+      "brandColor": "#3178C6",
+      "backgroundColor": "#3178C615",
+      "borderColor": "#3178C640",
+      "hoverColor": "#3178C6",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 0,
+      "experienceLevel": "Expert",
+      "yearsOfExperience": 6,
+      "isFeatured": true,
+      "displayOrder": 2,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 3,
+      "name": "React",
+      "slug": "react",
+      "category": "Frontend",
+      "description": "Declarative component-driven UI library utilized for high-throughput single-page web applications.",
+      "officialWebsite": "https://react.dev",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Atom",
+      "brandColor": "#61DAFB",
+      "backgroundColor": "#61DAFB15",
+      "borderColor": "#61DAFB40",
+      "hoverColor": "#61DAFB",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 4,
+      "experienceLevel": "Expert",
+      "yearsOfExperience": 7,
+      "isFeatured": true,
+      "displayOrder": 3,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 4,
+      "name": "Node.js",
+      "slug": "nodejs",
+      "category": "Backend",
+      "description": "Asynchronous event-driven JavaScript runtime built on Chrome V8 engine for high-concurrency API servers.",
+      "officialWebsite": "https://nodejs.org",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Server",
+      "brandColor": "#5FA04E",
+      "backgroundColor": "#5FA04E15",
+      "borderColor": "#5FA04E40",
+      "hoverColor": "#5FA04E",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": -2,
+      "experienceLevel": "Expert",
+      "yearsOfExperience": 7,
+      "isFeatured": true,
+      "displayOrder": 4,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 5,
+      "name": "PostgreSQL",
+      "slug": "postgresql",
+      "category": "Databases",
+      "description": "Advanced open-source object-relational database system with high ACID compliance and JSON query indexing.",
+      "officialWebsite": "https://www.postgresql.org",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Database",
+      "brandColor": "#4169E1",
+      "backgroundColor": "#4169E115",
+      "borderColor": "#4169E140",
+      "hoverColor": "#4169E1",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": false,
+      "hoverScale": 1.05,
+      "hoverRotation": 0,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 5,
+      "isFeatured": false,
+      "displayOrder": 5,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 6,
+      "name": "Docker",
+      "slug": "docker",
+      "category": "DevOps",
+      "description": "Containerization engine used to package applications with system dependencies for reproducible cloud deployments.",
+      "officialWebsite": "https://www.docker.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Box",
+      "brandColor": "#2496ED",
+      "backgroundColor": "#2496ED15",
+      "borderColor": "#2496ED40",
+      "hoverColor": "#2496ED",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 3,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 5,
+      "isFeatured": true,
+      "displayOrder": 6,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 7,
+      "name": "AWS",
+      "slug": "aws",
+      "category": "Cloud & Deployment",
+      "description": "Comprehensive cloud platform supplying serverless computing, S3 object buckets, IAM, and VPC infrastructure.",
+      "officialWebsite": "https://aws.amazon.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Cloud",
+      "brandColor": "#FF9900",
+      "backgroundColor": "#FF990015",
+      "borderColor": "#FF990040",
+      "hoverColor": "#FF9900",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 0,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 5,
+      "isFeatured": true,
+      "displayOrder": 7,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 8,
+      "name": "Git",
+      "slug": "git",
+      "category": "Version Control",
+      "description": "Distributed version control system for tracking changes in source code during collaborative software development.",
+      "officialWebsite": "https://git-scm.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "GitBranch",
+      "brandColor": "#F05032",
+      "backgroundColor": "#F0503215",
+      "borderColor": "#F0503240",
+      "hoverColor": "#F05032",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": false,
+      "hoverScale": 1.05,
+      "hoverRotation": -3,
+      "experienceLevel": "Expert",
+      "yearsOfExperience": 8,
+      "isFeatured": false,
+      "displayOrder": 8,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 9,
+      "name": "Postman",
+      "slug": "postman",
+      "category": "API Tools",
+      "description": "API platform for building, testing, documenting, and automating REST & GraphQL HTTP endpoint calls.",
+      "officialWebsite": "https://www.postman.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Send",
+      "brandColor": "#FF6C37",
+      "backgroundColor": "#FF6C3715",
+      "borderColor": "#FF6C3740",
+      "hoverColor": "#FF6C37",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": false,
+      "hoverScale": 1.05,
+      "hoverRotation": 0,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 6,
+      "isFeatured": false,
+      "displayOrder": 9,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 10,
+      "name": "Figma",
+      "slug": "figma",
+      "category": "Design",
+      "description": "Collaborative interface design tool for wireframing, prototyping, and establishing component design tokens.",
+      "officialWebsite": "https://www.figma.com",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Figma",
+      "brandColor": "#F24E1E",
+      "backgroundColor": "#F24E1E15",
+      "borderColor": "#F24E1E40",
+      "hoverColor": "#F24E1E",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 2,
+      "experienceLevel": "Intermediate",
+      "yearsOfExperience": 4,
+      "isFeatured": false,
+      "displayOrder": 10,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 11,
+      "name": "Gemini AI",
+      "slug": "gemini-ai",
+      "category": "AI Tools",
+      "description": "Google multimodal AI platform used for automated code synthesis, intelligence agent prompts, and LLM orchestration.",
+      "officialWebsite": "https://deepmind.google/technologies/gemini/",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Sparkles",
+      "brandColor": "#10B981",
+      "backgroundColor": "#10B98115",
+      "borderColor": "#10B98140",
+      "hoverColor": "#10B981",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": true,
+      "hoverScale": 1.05,
+      "hoverRotation": 4,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 3,
+      "isFeatured": true,
+      "displayOrder": 11,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 12,
+      "name": "Linux",
+      "slug": "linux",
+      "category": "Operating Systems",
+      "description": "Unix-like open-source operating system kernel providing high stability, bash scripting, and container host environments.",
+      "officialWebsite": "https://www.kernel.org",
+      "logoType": "icon",
+      "iconLibrary": "lucide",
+      "iconName": "Terminal",
+      "brandColor": "#FCC624",
+      "backgroundColor": "#FCC62415",
+      "borderColor": "#FCC62440",
+      "hoverColor": "#FCC624",
+      "logoSize": 28,
+      "logoPadding": 8,
+      "borderRadius": "0.75rem",
+      "hasGlow": false,
+      "hoverScale": 1.05,
+      "hoverRotation": 0,
+      "experienceLevel": "Advanced",
+      "yearsOfExperience": 7,
+      "isFeatured": false,
+      "displayOrder": 12,
+      "isVisible": true,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "portfolioMetrics": [
+    {
+      "id": 1,
+      "title": "Page Views",
+      "value": "12,450",
+      "subtitle": "Live Impressions",
+      "icon": "Eye",
+      "iconType": "lucide",
+      "displayOrder": 1,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "emerald",
+      "sourceType": "manual",
+      "tooltip": "Total portfolio page views recorded across user sessions",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Unique Visitors",
+      "value": "4,820",
+      "subtitle": "Distinct Clients",
+      "icon": "Users",
+      "iconType": "lucide",
+      "displayOrder": 2,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "blue",
+      "sourceType": "manual",
+      "tooltip": "Unique visitor footprint verified via client SHA-256 hashes",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 3,
+      "title": "Projects Delivered",
+      "value": "15+",
+      "subtitle": "Production Grade",
+      "icon": "Briefcase",
+      "iconType": "lucide",
+      "displayOrder": 3,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "purple",
+      "sourceType": "manual",
+      "tooltip": "Full-stack enterprise applications built and deployed",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 4,
+      "title": "LeetCode Solved",
+      "value": "350+",
+      "subtitle": "Knight Rating 2150+",
+      "icon": "Code2",
+      "iconType": "lucide",
+      "displayOrder": 4,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "amber",
+      "sourceType": "leetcode_api",
+      "tooltip": "Algorithmic problems solved across Data Structures & Algorithms",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 5,
+      "title": "GitHub Repositories",
+      "value": "28",
+      "subtitle": "Open Source",
+      "icon": "GitBranch",
+      "iconType": "lucide",
+      "displayOrder": 5,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "cyan",
+      "sourceType": "github_api",
+      "tooltip": "Public source control repositories and open-source packages",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+      "id": 6,
+      "title": "Certifications",
+      "value": "12+",
+      "subtitle": "AWS & Kubernetes",
+      "icon": "Award",
+      "iconType": "lucide",
+      "displayOrder": 6,
+      "visible": true,
+      "animationEnabled": true,
+      "counterAnimationToggle": true,
+      "color": "indigo",
+      "sourceType": "manual",
+      "tooltip": "Verified professional cloud, security, and DevOps certifications",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "updatedAt": "2026-01-01T00:00:00Z"
+    }
+  ],
+  "testimonials": [
+    {
+      "id": 1,
+      "name": "Dr. Vikram Sethi",
+      "role": "VP of Cloud Engineering & Infrastructure",
+      "company": "FinScale Technologies",
+      "avatarUrl": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+      "linkedInUrl": "https://www.linkedin.com/in/chandru9842/",
+      "relationship": "Managed Chandru directly",
+      "testimonialText": "Chandru is one of the sharpest Principal Systems Architects I have ever worked with. He re-engineered our core Kafka transaction pipeline to handle over 120,000 requests/sec with sub-15ms p99 latency. His mastery of Java 21, Spring Boot microservices, and distributed consistency is unmatched.",
+      "rating": 5,
+      "isFeatured": true,
+      "isVisible": true,
+      "displayOrder": 1,
+      "createdAt": "2026-02-15T10:00:00Z"
+    },
+    {
+      "id": 2,
+      "name": "Ananya Deshmukh",
+      "role": "Director of Enterprise Architecture",
+      "company": "OmniCloud Solutions",
+      "avatarUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+      "linkedInUrl": "https://www.linkedin.com/in/chandru9842/",
+      "relationship": "Senior Colleague / Tech Lead",
+      "testimonialText": "Beyond his exceptional technical prowess in high-concurrency systems and database performance tuning, Chandru brings infectious passion for clean architecture. He led our zero-downtime database migration strategy across 5 global regions without a single dropped packet.",
+      "rating": 5,
+      "isFeatured": true,
+      "isVisible": true,
+      "displayOrder": 2,
+      "createdAt": "2026-03-01T14:30:00Z"
+    },
+    {
+      "id": 3,
+      "name": "Marcus Vance",
+      "role": "Head of Product & Platform Engineering",
+      "company": "QuantumFlow Systems",
+      "avatarUrl": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
+      "linkedInUrl": "https://www.linkedin.com/in/chandru9842/",
+      "relationship": "Collaborated on Enterprise Deliverables",
+      "testimonialText": "Chandru bridges the gap between deep backend systems and fluid, intuitive user interfaces with rare finesse. His full-stack execution speed, algorithmic precision, and architectural discipline delivered our multi-tenant SaaS MVP 4 weeks ahead of schedule.",
+      "rating": 5,
+      "isFeatured": true,
+      "isVisible": true,
+      "displayOrder": 3,
+      "createdAt": "2026-04-10T09:15:00Z"
+    }
+  ],
+  "articles": [
+    {
+      "id": 1,
+      "title": "Architecting High-Throughput Event-Driven Systems with Apache Kafka & Spring Boot 3",
+      "slug": "architecting-high-throughput-event-driven-systems-kafka-spring-boot",
+      "excerpt": "A deep dive into partition balancing, idempotent consumer groups, zero-copy socket transfers, and transactional outbox patterns for million-message/sec workloads.",
+      "content": "## 🚀 Introduction\n\nModern microservices architectures demand ultra-low latency, loose decoupling, and resilient event persistence. In high-concurrency financial and telemetry systems, achieving reliable throughput at scale requires moving beyond standard synchronous REST patterns toward **Event-Driven Architecture (EDA)** powered by Apache Kafka and Spring Boot 3.\n\n---\n\n### 1. Partition Strategies & Key Distribution\n\nThe fundamental unit of parallelism in Kafka is the **Partition**. When designing event producers:\n- Use consistent hash keys on entity IDs (e.g. `accountId` or `tenantId`) to preserve strictly in-order processing per stream.\n- Avoid hot partitions by adding salt bits when entity throughput exceeds single-partition consumer limits.\n\n```java\n@Configuration\npublic class KafkaProducerConfig {\n    @Bean\n    public ProducerFactory<String, TransactionEvent> producerFactory() {\n        Map<String, Object> config = new HashMap<>();\n        config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, \"10.0.0.1:9092,10.0.0.2:9092\");\n        config.put(ProducerConfig.ACKS_CONFIG, \"all\");\n        config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, \"true\");\n        config.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, \"zstd\");\n        config.put(ProducerConfig.BATCH_SIZE_CONFIG, 64 * 1024);\n        config.put(ProducerConfig.LINGER_MS_CONFIG, 10);\n        return new DefaultKafkaProducerFactory<>(config);\n    }\n}\n```\n\n---\n\n### 2. Transactional Outbox Pattern with Debezium CDC\n\nDirect dual-writes between relational databases (MySQL/PostgreSQL) and Kafka brokers risk distributed transaction anomalies. Implementing the **Transactional Outbox Pattern** ensures atomicity:\n1. Write business entity and outbox message in the same local ACID database transaction.\n2. An asynchronous Debezium CDC worker reads the database Write-Ahead Log (WAL) and streams events to Kafka with zero application overhead.\n\n---\n\n### 3. Conclusion & Production Takeaways\nBy combining idempotent producers, zstd compression, and transactional outbox streaming, enterprise systems can effortlessly scale past 100k events/sec while maintaining guaranteed 99.999% message delivery reliability.",
+      "coverImageUrl": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80",
+      "category": "System Design",
+      "tags": [
+        "Java",
+        "Spring Boot",
+        "Apache Kafka",
+        "Microservices",
+        "High Concurrency"
+      ],
+      "readTimeMinutes": 6,
+      "isPublished": true,
+      "isFeatured": true,
+      "viewsCount": 1420,
+      "author": "Chandru Mohan",
+      "authorRole": "Principal Systems Architect",
+      "authorAvatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+      "publishedAt": "2026-06-12T00:00:00Z",
+      "updatedAt": "2026-06-12T00:00:00Z"
+    },
+    {
+      "id": 2,
+      "title": "Java 21 Virtual Threads (Project Loom) in Production: Benchmarks & Thread Safety",
+      "slug": "java-21-virtual-threads-production-benchmarks-concurrency",
+      "excerpt": "Evaluating carrier thread pinning, synchronized block pitfalls, structured concurrency, and 10x throughput gains in I/O-bound enterprise microservices.",
+      "content": "## 🧵 The Paradigm Shift in Java Concurrency\n\nWith the Long-Term Support (LTS) release of **Java 21**, Virtual Threads (JEP 444 / Project Loom) have revolutionized concurrent programming on the JVM. Instead of allocating expensive 1:1 OS threads (costing ~1MB memory per thread), Virtual Threads are lightweight M:N managed carrier threads taking only a few hundred bytes.\n\n---\n\n### 1. Benchmark: Platform vs Virtual Threads (10,000 Concurrent I/O Tasks)\n\n| Metric | Traditional Platform Threads | Java 21 Virtual Threads |\n| :--- | :--- | :--- |\n| **Peak Memory Footprint** | ~1.4 GB RAM | ~38 MB RAM |\n| **Time to Completion** | 4.82 seconds | 0.51 seconds |\n| **Throughput (req/s)** | 2,074 req/s | 19,607 req/s |\n| **Context Switch Overhead** | Kernel Mode Traps | JVM User-space Park |\n\n---\n\n### 2. Avoiding Carrier Thread Pinning\n\nThe most common trap in production migration is **Thread Pinning**. When a virtual thread enters a `synchronized` block or invokes native JNI code, it cannot yield its carrier thread.\n\n**Anti-Pattern (Blocks Carrier):**\n```java\npublic synchronized String fetchPaymentDetails(String id) {\n    return restTemplate.getForObject(\"/api/payments/\" + id, String.class);\n}\n```\n\n**Best Practice (ReentrantLock Yields Carrier):**\n```java\nprivate final ReentrantLock lock = new ReentrantLock();\n\npublic String fetchPaymentDetails(String id) {\n    lock.lock();\n    try {\n        return restClient.get().uri(\"/api/payments/{id}\", id).retrieve().body(String.class);\n    } finally {\n        lock.unlock();\n    }\n}\n```\n\n---\n\n### 3. Structured Concurrency with Scope Execution\nJava 21 introduces StructuredTaskScope to treat subtasks executed in concurrent threads as a unified atomic unit of work:\n\n```java\ntry (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n    Supplier<User> userTask = scope.fork(() -> userService.getUser(id));\n    Supplier<List<Order>> ordersTask = scope.fork(() -> orderService.getOrders(id));\n\n    scope.join();\n    scope.throwIfFailed();\n\n    return new DashboardResponse(userTask.get(), ordersTask.get());\n}\n```\n\n---\n\n### 4. Summary\nJava 21 Virtual Threads provide the simplicity of synchronous blocking code with the staggering throughput of reactive streams without any Callback Hell or Project Reactor complexity.",
+      "coverImageUrl": "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=1200&q=80",
+      "category": "Java Engineering",
+      "tags": [
+        "Java 21",
+        "Project Loom",
+        "Concurrency",
+        "Performance Tuning",
+        "JVM"
+      ],
+      "readTimeMinutes": 5,
+      "isPublished": true,
+      "isFeatured": true,
+      "viewsCount": 2180,
+      "author": "Chandru Mohan",
+      "authorRole": "Principal Systems Architect",
+      "authorAvatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+      "publishedAt": "2026-07-04T00:00:00Z",
+      "updatedAt": "2026-07-04T00:00:00Z"
+    },
+    {
+      "id": 3,
+      "title": "Zero-Downtime Database Schema Migrations in Distributed Microservices",
+      "slug": "zero-downtime-database-schema-migrations-microservices",
+      "excerpt": "Mastering Expand-Contract (Parallel Run) migration patterns with Flyway and Liquibase across distributed high-availability MySQL clusters.",
+      "content": "## 🛡️ The Zero-Downtime Imperative\n\nIn 24/7 mission-critical applications, scheduled maintenance windows are obsolete. Applying database schema migrations (adding columns, renaming fields, altering foreign keys, splitting tables) while live transactional queries execute simultaneously requires strict adherence to the **Expand and Contract (Parallel Run)** methodology.\n\n---\n\n### 1. The 4 Phases of Zero-Downtime Migration\n\n1. **Phase 1 (Expand):** Add new schema structures (new columns/tables) alongside existing ones without modifying live application readers.\n2. **Phase 2 (Dual-Write):** Deploy application version V2 that writes to both old and new columns while reading from the old structure.\n3. **Phase 3 (Backfill & Flip):** Run an asynchronous chunked background job to backfill legacy rows, then deploy application version V3 that reads from the new column.\n4. **Phase 4 (Contract):** Once all microservice instances are on V3, deploy a final Flyway migration script to drop legacy columns.\n\n---\n\n### 2. Safe vs Unsafe MySQL Operations\n\n```sql\n-- ❌ DANGEROUS: Takes exclusive table lock in older MySQL engines\nALTER TABLE users ADD COLUMN phone_number VARCHAR(20) NOT NULL DEFAULT '';\n\n-- ✅ ZERO-DOWNTIME SAFE: Instantly applied in MySQL 8.0+ via ALGORITHM=INPLACE, LOCK=NONE\nALTER TABLE users ADD COLUMN phone_number VARCHAR(20) NULL,\n    ALGORITHM=INPLACE, \n    LOCK=NONE;\n```\n\n---\n\n### 3. Conclusion\nBy pairing CI/CD automated Flyway pipelines with Expand-Contract patterns, engineering teams can ship schema mutations daily with guaranteed zero downtime and zero database lockups.",
+      "coverImageUrl": "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?auto=format&fit=crop&w=1200&q=80",
+      "category": "Database Architecture",
+      "tags": [
+        "MySQL",
+        "Flyway",
+        "Database Migration",
+        "Zero Downtime",
+        "System Design"
+      ],
+      "readTimeMinutes": 7,
+      "isPublished": true,
+      "isFeatured": false,
+      "viewsCount": 980,
+      "author": "Chandru Mohan",
+      "authorRole": "Principal Systems Architect",
+      "authorAvatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+      "publishedAt": "2026-07-28T00:00:00Z",
+      "updatedAt": "2026-07-28T00:00:00Z"
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "name": "CHANDRU M",
+      "email": "chandrumohan550@gmail.com",
+      "passwordHash": "$2b$10$iPvgmSSd0byRxxlqU896A./Ro9itQIwDe2h/lH5RKR4/xywNGFk4S",
+      "role": "ROLE_ADMIN",
+      "createdAt": "2026-08-29T18:43:56.816Z",
+      "updatedAt": "2026-08-29T20:06:14.841Z",
+      "lastLogin": "2026-08-29T19:10:33.450Z",
+      "isActive": true,
+      "failedAttempts": 0,
+      "lockUntil": null,
+      "phoneNumber": "+91 9655384140",
+      "username": "chandru",
+      "backupEmail": "",
+      "recoveryPhoneNumber": "",
+      "otpEnabled": false,
+      "alwaysRequireLogin": false,
+      "rememberLogin": true,
+      "verifyNewDevice": false,
+      "sessionTimeout": "Never",
+      "refreshTokenEnabled": true,
+      "maxLoginAttempts": 50,
+      "lockDuration": 1,
+      "otpExpiration": 5,
+      "otpLength": 6,
+      "enableRememberMe": true,
+      "enableJWT": true,
+      "allowLoginEmail": true,
+      "allowLoginUsername": true,
+      "allowLoginPhone": true,
+      "knownDevices": []
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": 1,
+      "createdAt": "2026-08-29T19:08:40.011Z",
+      "action": "LOGIN_FAILED",
+      "email": "admin@college.edu4723104029",
+      "success": false,
+      "ip": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      "details": "User not found"
+    },
+    {
+      "id": 2,
+      "createdAt": "2026-08-29T19:10:33.450Z",
+      "action": "DIRECT_LOGIN_SUCCESS",
+      "email": "chandrumohan550@gmail.com",
+      "success": true,
+      "ip": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      "details": "Successfully logged in directly as ROLE_ADMIN"
+    }
+  ],
+  "activityHistory": [
+    {
+      "id": 1,
+      "action": "Login Failed",
+      "module": "Authentication",
+      "description": "Unregistered user attempt with identifier: admin@college.edu4723104029",
+      "oldValue": null,
+      "newValue": null,
+      "performedBy": "admin@college.edu4723104029",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "New York, USA",
+      "status": "ERROR",
+      "createdAt": "2026-08-29T19:08:40.013Z"
+    },
+    {
+      "id": 2,
+      "action": "Login Success",
+      "module": "Authentication",
+      "description": "Administrative session initialized. Timeout: Never.",
+      "oldValue": null,
+      "newValue": null,
+      "performedBy": "chandrumohan550@gmail.com",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "New York, USA",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-29T19:10:33.451Z"
+    },
+    {
+      "id": 3,
+      "action": "Profile Updated",
+      "module": "Profile",
+      "description": "Founder updated profile and hero presentation details.",
+      "oldValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"Full Stack Java Developer\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Java Full Stack Developer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"Chandru Mohan\",\"displayName\":\"Chandru Dev\",\"title\":\"Principal Systems Architect\",\"subtitle\":\"Designing high-throughput distributed architectures & interactive visual frameworks.\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Ecosystem Architect & Product Pioneer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Portfolio\",\"seoDescription\":\"The professional full-stack portfolio of Chandru Mohan, featuring advanced analytics, system designs, and visual client-side engineering dashboards.\",\"seoKeywords\":\"Systems Architect, React developer, full-stack engineer, PostgreSQL, Tailwind CSS, CMS dashboard\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-07-09T04:40:00.000Z\"}",
+      "newValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"Full Stack Java Developer\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Java Full Stack Developer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"Chandru Mohan\",\"displayName\":\"Chandru Dev\",\"title\":\"Principal Systems Architect\",\"subtitle\":\"Interactive Portfolio\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Ecosystem Architect & Product Pioneer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Portfolio\",\"seoDescription\":\"The professional full-stack portfolio of Chandru Mohan, featuring advanced analytics, system designs, and visual client-side engineering dashboards.\",\"seoKeywords\":\"Systems Architect, React developer, full-stack engineer, PostgreSQL, Tailwind CSS, CMS dashboard\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-08-29T19:15:39.732Z\",\"username\":\"chandru\",\"phoneNumber\":\"+919655384140\",\"backupEmail\":\"\",\"recoveryPhoneNumber\":\"\"}",
+      "performedBy": "Chandru Mohan",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "California, USA",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-29T19:15:39.752Z"
+    },
+    {
+      "id": 4,
+      "action": "Profile Updated",
+      "module": "Profile",
+      "description": "Founder updated profile and hero presentation details.",
+      "oldValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"Full Stack Java Developer\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Java Full Stack Developer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"Chandru Mohan\",\"displayName\":\"Chandru Dev\",\"title\":\"Principal Systems Architect\",\"subtitle\":\"Interactive Portfolio\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Ecosystem Architect & Product Pioneer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Portfolio\",\"seoDescription\":\"The professional full-stack portfolio of Chandru Mohan, featuring advanced analytics, system designs, and visual client-side engineering dashboards.\",\"seoKeywords\":\"Systems Architect, React developer, full-stack engineer, PostgreSQL, Tailwind CSS, CMS dashboard\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-08-29T19:15:39.732Z\",\"username\":\"chandru\",\"phoneNumber\":\"+919655384140\",\"backupEmail\":\"\",\"recoveryPhoneNumber\":\"\"}",
+      "newValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"SENIOR CLOUD ARCHITECT\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Distributed Systems & Cloud Engineer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"CHANDRU M\",\"displayName\":\"Chandru Dev\",\"title\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"subtitle\":\"Interactive Portfolio\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Distributed Systems & Cloud Engineer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Portfolio\",\"seoDescription\":\"The professional full-stack portfolio of Chandru Mohan, featuring advanced analytics, system designs, and visual client-side engineering dashboards.\",\"seoKeywords\":\"Systems Architect, React developer, full-stack engineer, PostgreSQL, Tailwind CSS, CMS dashboard\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-08-29T19:44:15.880Z\",\"username\":\"chandru\",\"phoneNumber\":\"+919655384140\",\"backupEmail\":\"\",\"recoveryPhoneNumber\":\"\",\"professionalLabel\":\"\",\"statusBadgeText\":\"\",\"highlightTags\":\"\"}",
+      "performedBy": "Chandru Mohan",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "California, USA",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-29T19:44:15.884Z"
+    },
+    {
+      "id": 5,
+      "action": "Profile Updated",
+      "module": "Profile",
+      "description": "Founder updated profile and hero presentation details.",
+      "oldValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"SENIOR CLOUD ARCHITECT\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Distributed Systems & Cloud Engineer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"CHANDRU M\",\"displayName\":\"Chandru Dev\",\"title\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"subtitle\":\"Interactive Portfolio\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Distributed Systems & Cloud Engineer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Portfolio\",\"seoDescription\":\"The professional full-stack portfolio of Chandru Mohan, featuring advanced analytics, system designs, and visual client-side engineering dashboards.\",\"seoKeywords\":\"Systems Architect, React developer, full-stack engineer, PostgreSQL, Tailwind CSS, CMS dashboard\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-08-29T19:44:15.880Z\",\"username\":\"chandru\",\"phoneNumber\":\"+919655384140\",\"backupEmail\":\"\",\"recoveryPhoneNumber\":\"\",\"professionalLabel\":\"\",\"statusBadgeText\":\"\",\"highlightTags\":\"\"}",
+      "newValue": "{\"id\":1,\"profileImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=75&fm=webp\",\"coverImage\":\"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=75&fm=webp\",\"aboutImage\":\"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75&fm=webp\",\"heroBackground\":\"\",\"heroAvatar\":\"\",\"heroBadge\":\"SENIOR CLOUD ARCHITECT\",\"heroName\":\"CHANDRU M\",\"heroTitle\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"heroSubtitle\":\"Distributed Systems & Cloud Engineer\",\"heroDescription\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"fullName\":\"CHANDRU M\",\"displayName\":\"Chandru Dev\",\"title\":\"PRINCIPAL SYSTEMS ARCHITECT\",\"subtitle\":\"Interactive Portfolio\",\"typingText\":\"Principal Systems Architect, Full-Stack Pioneer, Clean Code Advocate\",\"shortBio\":\"Hi, I'm Chandru. I specialize in designing and engineering scalable microservice frameworks and high-performance React systems.\",\"aboutDescription\":\"With extensive professional enterprise engineering experience, I bridge the gap between rigorous back-end systems engineering and fluid, interactive modern interfaces. I'm passionate about automation, clean database designs, and optimal React state pipelines.\",\"shortTagline\":\"Distributed Systems & Cloud Engineer\",\"shortIntroduction\":\"I design and build resilient cloud systems, real-time analytics engines, and gorgeous web-based developer interfaces that scale dynamically.\",\"biography\":\"I am a high-throughput systems developer with an obsession for performance and visual fidelity. Over the past years, I've designed cloud native integrations, written database layers supporting millions of transactions, and optimized responsive micro-dashboards.\",\"careerObjective\":\"To drive high-impact technical initiatives as a Principal Software Engineer, leading teams to deliver ultra-scalable systems, beautiful developer experiences, and resilient microservices architectures.\",\"aboutHeading\":\"A Journey of Technical Rigor & Aesthetic Execution\",\"experienceSummary\":\"Crafting Clean Systems & Interactive Developer Tools\",\"skillsSummary\":\"Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation\",\"quickStats\":\"8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written\",\"seoTitle\":\"Chandru Mohan | Principal Systems Architect & Full Stack Java Developer\",\"seoDescription\":\"Enterprise portfolio of Chandru Mohan featuring high-scale distributed systems, Java 21, Spring Boot microservices, Kafka event streams, and cloud architecture.\",\"seoKeywords\":\"Chandru Mohan, Systems Architect, Full Stack Java Developer, Spring Boot, Kafka, React, Cloud, Microservices, TypeScript\",\"primaryCtaText\":\"Explore Engineering\",\"primaryCtaUrl\":\"#projects\",\"primaryCtaIcon\":\"ChevronRight\",\"primaryCtaVisible\":true,\"secondaryCtaText\":\"Get in Touch\",\"secondaryCtaUrl\":\"#contact\",\"secondaryCtaIcon\":\"Mail\",\"secondaryCtaVisible\":true,\"resumeCtaText\":\"View Resume\",\"resumeCtaVisible\":true,\"downloadCtaText\":\"Download CV\",\"downloadCtaVisible\":true,\"versionText\":\"Version 2.4.0\",\"updateText\":\"Updated Recently\",\"floatingIconsVisible\":true,\"heroVisibility\":true,\"contactHeading\":\"Let's coordinate on new paradigms\",\"contactDescription\":\"Have an open enterprise role, a microservices system challenge, or want to collaborate on clean-architecture solutions? Send an inquiry.\",\"contactSectionVisible\":true,\"apiStatusCardVisible\":true,\"apiStatusText\":\"REST Pool: ONLINE | Cascade Purge Hooks: ATTACHED\",\"dynamicChannelsVisible\":true,\"email\":\"chandrumohan550@gmail.com\",\"phone\":\"+91 9655384140\",\"whatsapp\":\"+91 9655384140\",\"resumeUrl\":\"/api/resume/download\",\"resumeDownloadText\":\"Download CV\",\"onlineStatus\":\"Online\",\"location\":\"Bengaluru, India\",\"country\":\"India\",\"availability\":\"Open to Work\",\"yearsExperience\":8,\"currentCompany\":\"Nexus Cloud Systems\",\"currentPosition\":\"Lead Engineer\",\"birthday\":\"1998-04-09\",\"resumeId\":1,\"githubUrl\":\"https://github.com/Chandru9842\",\"linkedinUrl\":\"https://www.linkedin.com/in/chandru9842/\",\"instagramUrl\":\"https://instagram.com/chandru_kmn\",\"twitterUrl\":\"https://x.com/chandru_kmn\",\"youtubeUrl\":\"https://youtube.com\",\"leetcodeUrl\":\"https://leetcode.com/username\",\"hackerrankUrl\":\"https://hackerrank.com/username\",\"codechefUrl\":\"https://codechef.com/users/username\",\"codeforcesUrl\":\"https://codeforces.com/profile/username\",\"portfolioUrl\":\"https://example.com\",\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"updatedAt\":\"2026-08-29T20:06:14.833Z\",\"username\":\"chandru\",\"phoneNumber\":\"+91 9655384140\",\"backupEmail\":\"\",\"recoveryPhoneNumber\":\"\",\"professionalLabel\":\"\",\"statusBadgeText\":\"\",\"highlightTags\":\"\",\"websiteLogo\":\"https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg\",\"logoUrl\":\"https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg\",\"faviconUrl\":\"/favicon.svg\",\"ogTitle\":\"Chandru Mohan - Principal Systems Architect Portfolio CMS\",\"ogImage\":\"https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop\"}",
+      "performedBy": "Chandru Mohan",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "Bengaluru, India",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-29T20:06:14.969Z"
+    },
+    {
+      "id": 6,
+      "action": "Project Created",
+      "module": "Projects",
+      "description": "Committed new project \"h vgyuuihui h\" to portfolio index.",
+      "oldValue": null,
+      "newValue": "{\"title\":\"h vgyuuihui h\",\"slug\":\"h-vgyuuihui-h\",\"description\":\"ijuh u89u89knjnbnhiojiooj\",\"liveUrl\":\"\",\"githubUrl\":\"\",\"startDate\":\"2026-02-01\",\"endDate\":\"\",\"isFeatured\":false,\"displayOrder\":4,\"skills\":[\"spring boot\"],\"imageUrl\":\"\",\"category\":\"Full-Stack\",\"status\":\"Completed\",\"videoUrl\":\"\",\"gallery\":[],\"createdAt\":\"2026-08-30T03:58:38.899Z\",\"updatedAt\":\"2026-08-30T03:59:07.988Z\",\"id\":4}",
+      "performedBy": "Chandru Mohan",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "California, USA",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-30T03:59:08.077Z"
+    },
+    {
+      "id": 7,
+      "action": "Projects Reordered",
+      "module": "Projects",
+      "description": "Updated custom priority and display ordering for projects.",
+      "oldValue": null,
+      "newValue": "[{\"id\":4,\"displayOrder\":1},{\"id\":1,\"displayOrder\":2},{\"id\":2,\"displayOrder\":3},{\"id\":3,\"displayOrder\":4}]",
+      "performedBy": "Chandru Mohan",
+      "role": "ROLE_ADMIN",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "location": "Singapore",
+      "status": "SUCCESS",
+      "createdAt": "2026-08-30T03:59:13.086Z"
+    }
+  ],
+  "refreshTokens": [
+    {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidHlwZSI6InJlZnJlc2giLCJpYXQiOjE3ODgwMzA2MzMsImV4cCI6MTc4ODYzNTQzM30.ogZ_XtdRDSNTdz40-1FaQDG3igeTvL6oEc1qKtrDX6c",
+      "userId": 1,
+      "createdAt": "2026-08-29T19:10:33.450Z",
+      "expiresAt": "2026-09-05T19:10:33.450Z"
+    }
+  ],
+  "otps": [],
+  "codingProfiles": [],
+  "notifications": [
+    {
+      "id": "evt-1788062353086-535",
+      "eventId": "EVT-1788062353087",
+      "module": "Projects",
+      "action": "Projects Reordered",
+      "title": "Projects Reordered",
+      "description": "Updated custom priority and display ordering for projects.",
+      "message": "Updated custom priority and display ordering for projects.",
+      "performedBy": "Chandru Mohan",
+      "timestamp": "2026-08-30T03:59:13.087Z",
+      "createdAt": "2026-08-30T03:59:13.087Z",
+      "severity": "Information",
+      "category": "Projects",
+      "type": "PROJECTS",
+      "icon": "BookOpen",
+      "color": "#3b82f6",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "Singapore"
+      }
+    },
+    {
+      "id": "evt-1788062348081-240",
+      "eventId": "EVT-1788062348088",
+      "module": "Projects",
+      "action": "Project Created",
+      "title": "Project Created",
+      "description": "Committed new project \"h vgyuuihui h\" to portfolio index.",
+      "message": "Committed new project \"h vgyuuihui h\" to portfolio index.",
+      "performedBy": "Chandru Mohan",
+      "timestamp": "2026-08-30T03:59:08.088Z",
+      "createdAt": "2026-08-30T03:59:08.088Z",
+      "severity": "Success",
+      "category": "Projects",
+      "type": "PROJECTS",
+      "icon": "BookOpen",
+      "color": "#3b82f6",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "California, USA"
+      }
+    },
+    {
+      "id": "evt-1788033975068-866",
+      "eventId": "EVT-1788033975068",
+      "module": "Profile",
+      "action": "Profile Updated",
+      "title": "Profile Updated",
+      "description": "Founder updated profile and hero presentation details.",
+      "message": "Founder updated profile and hero presentation details.",
+      "performedBy": "Chandru Mohan",
+      "timestamp": "2026-08-29T20:06:15.068Z",
+      "createdAt": "2026-08-29T20:06:15.068Z",
+      "severity": "Success",
+      "category": "Profile",
+      "type": "PROFILE",
+      "icon": "User",
+      "color": "#8b5cf6",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "Bengaluru, India"
+      }
+    },
+    {
+      "id": "evt-1788032655885-203",
+      "eventId": "EVT-1788032655885",
+      "module": "Profile",
+      "action": "Profile Updated",
+      "title": "Profile Updated",
+      "description": "Founder updated profile and hero presentation details.",
+      "message": "Founder updated profile and hero presentation details.",
+      "performedBy": "Chandru Mohan",
+      "timestamp": "2026-08-29T19:44:15.885Z",
+      "createdAt": "2026-08-29T19:44:15.885Z",
+      "severity": "Success",
+      "category": "Profile",
+      "type": "PROFILE",
+      "icon": "User",
+      "color": "#8b5cf6",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "California, USA"
+      }
+    },
+    {
+      "id": "evt-1788030939753-854",
+      "eventId": "EVT-1788030939753",
+      "module": "Profile",
+      "action": "Profile Updated",
+      "title": "Profile Updated",
+      "description": "Founder updated profile and hero presentation details.",
+      "message": "Founder updated profile and hero presentation details.",
+      "performedBy": "Chandru Mohan",
+      "timestamp": "2026-08-29T19:15:39.753Z",
+      "createdAt": "2026-08-29T19:15:39.753Z",
+      "severity": "Success",
+      "category": "Profile",
+      "type": "PROFILE",
+      "icon": "User",
+      "color": "#8b5cf6",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "California, USA"
+      }
+    },
+    {
+      "id": "evt-1788030633451-103",
+      "eventId": "EVT-1788030633451",
+      "module": "Authentication",
+      "action": "Login Success",
+      "title": "Login Success",
+      "description": "Administrative session initialized. Timeout: Never.",
+      "message": "Administrative session initialized. Timeout: Never.",
+      "performedBy": "chandrumohan550@gmail.com",
+      "timestamp": "2026-08-29T19:10:33.451Z",
+      "createdAt": "2026-08-29T19:10:33.451Z",
+      "severity": "Success",
+      "category": "Security",
+      "type": "SECURITY",
+      "icon": "ShieldAlert",
+      "color": "#eab308",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "New York, USA"
+      }
+    },
+    {
+      "id": "evt-1788030520024-359",
+      "eventId": "EVT-1788030520024",
+      "module": "Authentication",
+      "action": "Login Failed",
+      "title": "Login Failed",
+      "description": "Unregistered user attempt with identifier: admin@college.edu4723104029",
+      "message": "Unregistered user attempt with identifier: admin@college.edu4723104029",
+      "performedBy": "admin@college.edu4723104029",
+      "timestamp": "2026-08-29T19:08:40.024Z",
+      "createdAt": "2026-08-29T19:08:40.024Z",
+      "severity": "Error",
+      "category": "Security",
+      "type": "SECURITY",
+      "icon": "ShieldAlert",
+      "color": "#ef4444",
+      "status": "UNREAD",
+      "read": false,
+      "unread": true,
+      "pinned": false,
+      "archived": false,
+      "metadata": {
+        "browser": "Chrome",
+        "operatingSystem": "Windows 10/11",
+        "device": "Desktop",
+        "ipAddress": "127.0.0.1",
+        "location": "New York, USA"
+      }
+    }
+  ],
+  "loginHistory": [
+    {
+      "id": 1,
+      "eventType": "Login Failed",
+      "username": "admin@college.edu4723104029",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "status": "FAILURE",
+      "details": "Identifier not found in register.",
+      "date": "30/8/2026",
+      "time": "12:38:40 am",
+      "createdAt": "2026-08-29T19:08:40.027Z"
+    },
+    {
+      "id": 2,
+      "eventType": "Login",
+      "username": "chandru",
+      "browser": "Chrome",
+      "operatingSystem": "Windows 10/11",
+      "device": "Desktop",
+      "ipAddress": "127.0.0.1",
+      "status": "SUCCESS",
+      "details": "Direct credentials verification success. Timeout: Never.",
+      "date": "30/8/2026",
+      "time": "12:40:33 am",
+      "createdAt": "2026-08-29T19:10:33.451Z"
+    }
+  ],
+  "notificationSettings": {
+    "toastAlerts": true,
+    "soundEnabled": false,
+    "emailAlertsOnCritical": true,
+    "desktopAlerts": false,
+    "retentionDays": 60,
+    "enabledCategories": [
+      "Projects",
+      "Profile",
+      "Media",
+      "Security",
+      "System",
+      "Deployment",
+      "Email",
+      "Tasks",
+      "Announcements"
+    ]
+  },
+  "mediaItems": [],
+  "mediaCollections": [
+    {
+      "id": 1,
+      "name": "Hero Banners",
+      "description": "Primary hero graphics and avatars",
+      "icon": "Palette",
+      "color": "#10b981",
+      "assetIds": [
+        1
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Project Diagrams",
+      "description": "Architecture and showcase images",
+      "icon": "BookOpen",
+      "color": "#3b82f6",
+      "assetIds": [
+        2
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Badges & Credentials",
+      "description": "Certificates, AWS, and verify badges",
+      "icon": "Award",
+      "color": "#8b5cf6",
+      "assetIds": [
+        3
+      ]
+    }
+  ],
+  "mediaFolders": [
+    {
+      "name": "Profile",
+      "description": "Headshots, avatars, and profile assets",
+      "color": "#10b981"
+    },
+    {
+      "name": "Projects",
+      "description": "Project screenshots, architectures, and UI demos",
+      "color": "#0ea5e9"
+    },
+    {
+      "name": "Skills",
+      "description": "Technology badges, programming languages, and icons",
+      "color": "#a855f7"
+    },
+    {
+      "name": "Certificates",
+      "description": "Cloud certifications and course credentials",
+      "color": "#f59e0b"
+    },
+    {
+      "name": "Tools",
+      "description": "Developer tools, IDEs, and utilities",
+      "color": "#06b6d4"
+    },
+    {
+      "name": "Photos",
+      "description": "Personal photos, gallery, and showcase pictures",
+      "color": "#ec4899"
+    },
+    {
+      "name": "Logos",
+      "description": "Company logos, client seals, and brand vectors",
+      "color": "#8b5cf6"
+    },
+    {
+      "name": "Icons",
+      "description": "SVG symbols and vector assets",
+      "color": "#14b8a6"
+    },
+    {
+      "name": "Backgrounds",
+      "description": "Wallpapers, gradients, and section backdrops",
+      "color": "#6366f1"
+    },
+    {
+      "name": "Documents",
+      "description": "PDF resumes, whitepapers, and reports",
+      "color": "#f43f5e"
+    },
+    {
+      "name": "SEO",
+      "description": "OpenGraph preview banners and social cards",
+      "color": "#eab308"
+    },
+    {
+      "name": "General",
+      "description": "Miscellaneous portfolio media",
+      "color": "#64748b"
+    }
+  ],
+  "seoConfig": {
+    "metaTitle": "Chandru Mohan | Principal Systems Architect & Full Stack Java Developer",
+    "metaDescription": "Enterprise portfolio of Chandru Mohan featuring high-scale distributed systems, Java 21, Spring Boot microservices, Kafka event streams, and cloud architecture.",
+    "keywords": "Chandru Mohan, Systems Architect, Full Stack Java Developer, Spring Boot, Kafka, React, Cloud, Microservices, TypeScript",
+    "ogTitle": "Chandru Mohan - Principal Systems Architect Portfolio CMS",
+    "ogDescription": "Architecting high-performance cloud applications & resilient enterprise platforms.",
+    "ogImage": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop",
+    "websiteLogo": "",
+    "faviconUrl": "/favicon.svg",
+    "twitterCard": "summary_large_image",
+    "twitterSite": "@chandru_dev",
+    "robotsTxt": "User-agent: *\nAllow: /\nSitemap: https://chandru-dev-lime.vercel.app/sitemap.xml",
+    "pwaEnabled": true,
+    "offlineMode": true,
+    "highContrastMode": false
+  },
+  "footerSocialLinks": [
+    {
+      "id": 1,
+      "platform": "GitHub",
+      "url": "https://github.com/Chandru9842",
+      "icon": "GitHub",
+      "isVisible": true,
+      "displayOrder": 1,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 2,
+      "platform": "LinkedIn",
+      "url": "https://www.linkedin.com/in/chandru9842/",
+      "icon": "LinkedIn",
+      "isVisible": true,
+      "displayOrder": 2,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 3,
+      "platform": "X (Twitter)",
+      "url": "https://x.com/chandru_kmn",
+      "icon": "X (Twitter)",
+      "isVisible": true,
+      "displayOrder": 3,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    },
+    {
+      "id": 4,
+      "platform": "Email",
+      "url": "mailto:chandrumohan550@gmail.com",
+      "icon": "Email",
+      "isVisible": true,
+      "displayOrder": 4,
+      "createdAt": "2026-07-09T04:40:00.000Z",
+      "updatedAt": "2026-07-09T04:40:00.000Z"
+    }
+  ],
+  "backups": [
+    {
+      "id": "backup-initial-1",
+      "filename": "portfolio_backup_initial.json",
+      "size": "142 KB",
+      "createdAt": "2026-12-07T08:26:10.733Z",
+      "type": "Automatic",
+      "status": "Completed",
+      "recordsCount": 48
+    }
+  ],
+  "emailSettings": {
+    "smtpHost": "smtp.gmail.com",
+    "smtpPort": 587,
+    "smtpUser": "chandrumohan550@gmail.com",
+    "smtpPass": "",
+    "secure": true,
+    "preset": "Gmail SMTP",
+    "autoReplyEnabled": true,
+    "contactAlertsEnabled": true,
+    "adminNotificationsEnabled": true,
+    "autoReplyTemplate": "Hello {{name}},\n\nThank you for getting in touch! I have received your message regarding \"{{subject}}\" and will review it shortly.\n\nBest regards,\nChandru Mohan",
+    "contactAlertTemplate": "New Contact Message Received!\nName: {{name}}\nEmail: {{email}}\nSubject: {{subject}}\nMessage: {{message}}"
+  },
+  "roles": [
+    {
+      "id": "role-founder",
+      "name": "Founder",
+      "description": "Full unchecked administrative control over system, security, databases, and users.",
+      "permissions": [
+        "MANAGE_PROJECTS",
+        "MANAGE_SKILLS",
+        "MANAGE_MESSAGES",
+        "VIEW_ANALYTICS",
+        "MANAGE_USERS",
+        "SYSTEM_BACKUP",
+        "SECURITY_AUDIT",
+        "ROLE_MANAGEMENT"
+      ],
+      "userCount": 1,
+      "isSystem": true
+    },
+    {
+      "id": "role-admin",
+      "name": "Admin",
+      "description": "Manage CMS portfolio content, themes, settings, and view visitor analytics.",
+      "permissions": [
+        "MANAGE_PROJECTS",
+        "MANAGE_SKILLS",
+        "MANAGE_MESSAGES",
+        "VIEW_ANALYTICS",
+        "SYSTEM_BACKUP"
+      ],
+      "userCount": 0,
+      "isSystem": true
+    },
+    {
+      "id": "role-editor",
+      "name": "Editor",
+      "description": "Create, edit, and update portfolio projects, experience, and media assets.",
+      "permissions": [
+        "MANAGE_PROJECTS",
+        "MANAGE_SKILLS",
+        "MANAGE_MESSAGES"
+      ],
+      "userCount": 0,
+      "isSystem": false
+    },
+    {
+      "id": "role-viewer",
+      "name": "Viewer",
+      "description": "Read-only access to CMS preview and analytics reports.",
+      "permissions": [
+        "VIEW_ANALYTICS"
+      ],
+      "userCount": 0,
+      "isSystem": false
+    }
+  ],
+  "logs": [
+    {
+      "id": "log-1",
+      "timestamp": "2026-12-07T08:26:10.733Z",
+      "category": "API",
+      "level": "INFO",
+      "message": "API Route GET /api/projects executed successfully (200 OK)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "log-2",
+      "timestamp": "2026-12-07T07:56:10.733Z",
+      "category": "AUTH",
+      "level": "INFO",
+      "message": "Administrator login session authenticated for chandrumohan550@gmail.com",
+      "ip": "127.0.0.1"
+    }
+  ],
+  "adminTasks": [
+    {
+      "id": "task-1",
+      "title": "Review new project descriptions with AI Copilot",
+      "completed": false,
+      "priority": "High"
+    },
+    {
+      "id": "task-2",
+      "title": "Verify SEO metadata & Sitemap generation",
+      "completed": true,
+      "priority": "Medium"
+    },
+    {
+      "id": "task-3",
+      "title": "Export weekly database backup snapshot",
+      "completed": false,
+      "priority": "Medium"
+    }
+  ]
+}

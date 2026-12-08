@@ -1,0 +1,169 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Eye, LayoutGrid, Loader2 } from 'lucide-react';
+import { saveProfilePatch } from '../../utils/profileSync';
+import {
+  ABOUT_HERO_LAYOUTS,
+  ACHIEVEMENTS_LAYOUTS,
+  CERTIFICATES_LAYOUTS,
+  CODING_PROFILES_LAYOUTS,
+  EXPERIENCE_EDUCATION_LAYOUTS,
+  LayoutOptionMeta,
+  SKILLS_LAYOUTS,
+  SectionLayoutsConfig,
+  TESTIMONIALS_LAYOUTS,
+  TOOLS_LAYOUTS,
+  sanitizeSectionLayoutsConfig,
+} from '../../utils/sectionLayoutsConfig';
+import AdminSectionLayoutPreviewModal from './AdminSectionLayoutPreviewModal';
+
+export type AdminLayoutSectionKey = keyof Omit<SectionLayoutsConfig, 'allowVisitorLayoutSwitch'>;
+
+interface AdminSectionLayoutBarProps {
+  sectionKey: AdminLayoutSectionKey;
+  title: string;
+  accent?: 'emerald' | 'amber';
+  onSaved?: (message: string) => void;
+}
+
+const OPTIONS_MAP: Record<AdminLayoutSectionKey, LayoutOptionMeta[]> = {
+  aboutHero: ABOUT_HERO_LAYOUTS,
+  codingProfiles: CODING_PROFILES_LAYOUTS,
+  skills: SKILLS_LAYOUTS,
+  tools: TOOLS_LAYOUTS,
+  experienceEducation: EXPERIENCE_EDUCATION_LAYOUTS,
+  certificates: CERTIFICATES_LAYOUTS,
+  achievements: ACHIEVEMENTS_LAYOUTS,
+  testimonials: TESTIMONIALS_LAYOUTS,
+};
+
+export default function AdminSectionLayoutBar({
+  sectionKey,
+  title,
+  accent = 'emerald',
+  onSaved,
+}: AdminSectionLayoutBarProps) {
+  const [layouts, setLayouts] = useState<SectionLayoutsConfig>(() =>
+    sanitizeSectionLayoutsConfig(null)
+  );
+  const [saving, setSaving] = useState(false);
+  const [savedFlag, setSavedFlag] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/profile?t=${Date.now()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => {
+        if (p && typeof p === 'object') {
+          setLayouts(sanitizeSectionLayoutsConfig(p.sectionLayouts));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const options = OPTIONS_MAP[sectionKey];
+  const activeValue = layouts[sectionKey];
+
+  const publish = async (nextLayoutId: string) => {
+    const matchedOption = options.find((o) => o.id === nextLayoutId);
+    const next: SectionLayoutsConfig = {
+      ...layouts,
+      allowVisitorLayoutSwitch: false,
+      [sectionKey]: nextLayoutId,
+    };
+    setLayouts(next);
+    setSaving(true);
+    setSavedFlag(false);
+    try {
+      const res = await saveProfilePatch({ sectionLayouts: next });
+      if (res.ok) {
+        setSavedFlag(true);
+        setTimeout(() => setSavedFlag(false), 1800);
+        onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId}`);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const activePillClass =
+    accent === 'amber'
+      ? 'bg-amber-400 text-slate-950 font-semibold'
+      : 'bg-emerald-500 text-slate-950 font-semibold';
+
+  return (
+    <>
+      <div className="rounded-2xl bg-slate-900/75 border border-white/[0.08] px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-slate-950 border border-white/[0.08] flex items-center justify-center text-emerald-400 shrink-0">
+            <LayoutGrid className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-white">
+              <span>{title} Live Layout</span>
+              {saving && (
+                <span className="text-[11px] font-mono text-emerald-400 inline-flex items-center gap-1">
+                  <Loader2 className="w-3 h-3 animate-spin" /> Publishing...
+                </span>
+              )}
+              {!saving && savedFlag && (
+                <span className="text-[11px] font-mono text-emerald-400 inline-flex items-center gap-1">
+                  <Check className="w-3 h-3" /> Live
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 truncate">
+              Admin-only layout control. Preview all designs live or click any layout to publish.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label={`${title} live layout`}
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/90 border border-white/[0.08] overflow-x-auto max-w-full"
+          >
+            {options.map((opt) => {
+              const isSelected = activeValue === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  title={opt.description}
+                  onClick={() => publish(opt.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    isSelected
+                      ? activePillClass
+                      : 'text-slate-400 hover:text-white hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Preview Demo</span>
+          </button>
+        </div>
+      </div>
+
+      <AdminSectionLayoutPreviewModal
+        isOpen={previewOpen}
+        sectionKey={sectionKey}
+        sectionTitle={title}
+        liveLayoutId={activeValue}
+        onPublishLayout={publish}
+        onClose={() => setPreviewOpen(false)}
+      />
+    </>
+  );
+}

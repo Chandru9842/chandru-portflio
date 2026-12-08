@@ -1,0 +1,733 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-display: "Bricolage Grotesque", "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-editorial: "Bricolage Grotesque", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif-editorial: "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-luxury: "Cinzel", Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+.hero-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+}
+
+/* Base styling overrides for premium feeling & zero layout shift */
+body {
+  font-family: var(--font-sans);
+  background-color: #030712; /* deep-dark rich obsidian */
+  overflow-x: hidden;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+/* Glassmorphism scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* GPU-Composited Skeleton Shimmer (transform-only, zero layout/paint thrash) */
+@keyframes skeletonShimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes skeletonProgressBar {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(320%, 0, 0);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  contain: paint;
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.055) 36%,
+    rgba(52, 211, 153, 0.09) 50%,
+    rgba(255, 255, 255, 0.055) 64%,
+    transparent 100%
+  );
+  animation: skeletonShimmer 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.skeleton-progress-bar {
+  position: relative;
+  overflow: hidden;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.skeleton-progress-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent 0%, #10b981 45%, #34d399 65%, transparent 100%);
+  animation: skeletonProgressBar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after,
+  .skeleton-progress-bar::after {
+    animation: none;
+  }
+}
+
+/* Sophisticated Multi-Layered Obsidian Card Surface (Zero backdrop-filter for locked 60fps scroll) */
+.glass-card {
+  position: relative;
+  background:
+    radial-gradient(120% 100% at 15% 0%, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.035) 45%, transparent 80%),
+    linear-gradient(145deg, rgba(22, 31, 52, 0.94) 0%, rgba(11, 18, 34, 0.96) 42%, rgba(4, 8, 20, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 18px 0 rgba(16, 185, 129, 0.05),
+    0 14px 32px -14px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(16, 185, 129, 0.05);
+}
+
+.glass-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 28%,
+    rgba(52, 211, 153, 0.38) 50%,
+    rgba(56, 189, 248, 0.24) 72%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-card-hover {
+  transition:
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card-hover:hover {
+  border-color: rgba(52, 211, 153, 0.32);
+  transform: translate3d(0, -3px, 0);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 22px 0 rgba(16, 185, 129, 0.1),
+    0 20px 44px -14px rgba(0, 0, 0, 0.8),
+    0 10px 26px -10px rgba(16, 185, 129, 0.18);
+}
+
+/* Luxury border glow animation */
+@keyframes borderGlow {
+  0%, 100% { border-color: rgba(255, 255, 255, 0.05); }
+  50% { border-color: rgba(16, 185, 129, 0.3); }
+}
+
+.glow-border {
+  animation: borderGlow 6s infinite ease-in-out;
+}
+
+/* Custom utility animations */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-spin-slow {
+  animation: spin-slow 20s linear infinite;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 36s linear infinite;
+  will-change: transform;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Smooth GPU-composited orbital ring & counter-rotating badge animations */
+@keyframes orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.orbit-ring-cw {
+  animation: orbit-cw 34s linear infinite;
+  will-change: transform;
+}
+
+.orbit-item-counter-cw {
+  animation: orbit-ccw 34s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-ccw-slow {
+  animation: orbit-ccw 46s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-cw-outer {
+  animation: orbit-cw 58s linear infinite;
+  will-change: transform;
+}
+
+/* Continuous uninterrupted orbital motion on hover */
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-ring-cw,
+  .orbit-item-counter-cw,
+  .orbit-ring-ccw-slow,
+  .orbit-ring-cw-outer {
+    animation: none;
+  }
+}
+
+/* =========================================================
+   LUXURY RUNNING WAVE & BORDER BEAM ANIMATIONS
+   ========================================================= */
+
+@keyframes border-beam {
+  0% {
+    offset-distance: 0%;
+  }
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes wave-aurora {
+  0%, 100% {
+    transform: rotate(0deg) scale(1.05);
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.18);
+    filter: hue-rotate(45deg) brightness(1.25);
+  }
+}
+
+.animate-wave-aurora {
+  animation: wave-aurora 8s ease-in-out infinite alternate;
+}
+
+@keyframes running-light {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-running-light {
+  animation: running-light 4.5s linear infinite;
+}
+
+@keyframes ripple-wave {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+.animate-ripple-wave {
+  animation: ripple-wave 3s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+@keyframes glass-sheen {
+  0% {
+    transform: translateX(-150%) skewX(-25deg);
+  }
+  30%, 100% {
+    transform: translateX(250%) skewX(-25deg);
+  }
+}
+
+.animate-glass-sheen {
+  animation: glass-sheen 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* =========================================================
+   PROJECT CYBERNETIC 3D & LASER SCAN ANIMATIONS
+   ========================================================= */
+@keyframes laser-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.animate-laser-sweep {
+  animation: laser-sweep 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* =========================================================
+   EDITORIAL JOURNAL & PUBLICATION ACCENTS
+   ========================================================= */
+@keyframes journal-sheen-sweep {
+  0% {
+    transform: translateX(-100%) rotate(25deg);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(200%) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+.animate-journal-sheen {
+  animation: journal-sheen-sweep 4s ease-in-out infinite;
+}
+
+/* =========================================================
+   PROJECT SPOTLIGHT ACTIVE PULSING BORDER & GRID CONTRAST
+   ========================================================= */
+@keyframes spotlight-border-pulse {
+  0%, 100% {
+    border-color: rgba(16, 185, 129, 0.55);
+    box-shadow:
+      inset 0 0 22px rgba(16, 185, 129, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      0 22px 50px -12px rgba(0, 0, 0, 0.85),
+      0 0 24px -2px rgba(16, 185, 129, 0.32),
+      0 0 0 1px rgba(16, 185, 129, 0.35);
+  }
+  50% {
+    border-color: rgba(52, 211, 153, 0.95);
+    box-shadow:
+      inset 0 0 34px rgba(16, 185, 129, 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.48),
+      0 26px 60px -12px rgba(0, 0, 0, 0.9),
+      0 0 42px 2px rgba(16, 185, 129, 0.52),
+      0 0 18px 0 rgba(56, 189, 248, 0.32),
+      0 0 0 1.5px rgba(52, 211, 153, 0.75);
+  }
+}
+
+@keyframes spotlight-ring-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.004);
+  }
+}
+
+.spotlight-card-active-pulse {
+  animation: spotlight-border-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.spotlight-ring-pulse {
+  animation: spotlight-ring-breathe 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ============================================================================
+ * MOBILE (< 768px) ACCESSIBILITY, VERTICAL GRID STACKING & 44PX TOUCH TARGETS
+ * ============================================================================
+ * 1. Refactor portfolio section grid containers to stack vertically on screens
+ *    smaller than 768px, ensuring full-width display for readability & touch.
+ * 2. Apply a base 44px touch target & padding footprint to all interactive
+ *    elements on mobile devices across portfolio sections.
+ */
+@media (max-width: 767.98px) {
+  main section .grid,
+  #hero .grid,
+  footer .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+  }
+
+  main section button,
+  main section a,
+  main section input:not([type="checkbox"]):not([type="radio"]),
+  main section select,
+  main section textarea,
+  main section [role="button"],
+  #hero button,
+  #hero a,
+  #hero [role="button"],
+  footer button,
+  footer a {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+
+  main section button:not(.p-0):not(.p-0\.5),
+  main section a:not(.p-0),
+  #hero button:not(.p-0):not(.p-0\.5),
+  #hero a:not(.p-0) {
+    padding-top: max(0.625rem, var(--tw-pad-y, 0.625rem));
+    padding-bottom: max(0.625rem, var(--tw-pad-y, 0.625rem));
+  }
+}
+
+/* ============================================================================
+ * ADMIN DASHBOARD 44PX MINIMUM TOUCH TARGET ACCESSIBILITY AUDIT ENFORCEMENT
+ * ============================================================================
+ * Guarantees all clickable interactive elements inside the Admin Dashboard
+ * (buttons, links, inputs, selects, role="button", and file upload triggers)
+ * meet the 44px minimum touch target requirement for mobile & touch accuracy.
+ */
+.admin-dashboard-shell button,
+.admin-dashboard-shell a,
+.admin-dashboard-shell [role="button"],
+.admin-dashboard-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.hidden),
+.admin-dashboard-shell select {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+
+/* ============================================================================
+ * REACT BITS 3D CIRCULAR CAROUSEL STYLES
+ * ============================================================================ */
+.circular-carousel {
+  --cc-fade: #120f17;
+  --cc-radius: 12px;
+  --cc-inner: 0.4;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.circular-carousel[data-axis='x'] {
+  touch-action: pan-x;
+}
+
+.circular-carousel[data-draggable] {
+  cursor: grab;
+}
+
+.circular-carousel[data-dragging] {
+  cursor: grabbing;
+}
+
+.circular-carousel:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(128, 128, 140, 0.55);
+}
+
+.circular-carousel__view {
+  position: absolute;
+  inset: 0;
+}
+
+.circular-carousel[data-shape='wheel'] .circular-carousel__view {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000000 18%, #000000 82%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000000 18%, #000000 82%, transparent);
+}
+
+.circular-carousel[data-shape='panorama'] .circular-carousel__view {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000000 12%, #000000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000000 12%, #000000 88%, transparent);
+}
+
+.circular-carousel__stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.circular-carousel[data-ready] .circular-carousel__stage {
+  opacity: 1;
+}
+
+.circular-carousel__camera,
+.circular-carousel__ring,
+.circular-carousel__card {
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.circular-carousel__camera {
+  position: relative;
+}
+
+.circular-carousel__ring,
+.circular-carousel__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.circular-carousel__tile {
+  position: absolute;
+  outline: 1px solid transparent;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.circular-carousel__frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #161320 0%, #0d1322 100%);
+}
+
+.circular-carousel__photo {
+  position: absolute;
+  display: block;
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.circular-carousel__fallback {
+  position: absolute;
+  background: radial-gradient(circle at 30% 25%, rgba(16, 185, 129, 0.25), rgba(15, 23, 42, 0.96) 72%);
+}
+
+.circular-carousel__photo--leaving {
+  animation: circular-carousel-leave 700ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+.circular-carousel__shade,
+.circular-carousel__inner {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.circular-carousel__shade {
+  background: var(--cc-fade);
+  opacity: var(--cc-depth, 0);
+}
+
+.circular-carousel__inner {
+  background: #000000;
+  opacity: var(--cc-inner);
+}
+
+.circular-carousel__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  color: inherit;
+  text-align: center;
+  pointer-events: none;
+  animation: circular-carousel-reveal 900ms ease both;
+}
+
+.circular-carousel__title {
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  animation: circular-carousel-title 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.circular-carousel__subtitle {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.circular-carousel__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  opacity: 0.5;
+}
+
+.circular-carousel__slash {
+  opacity: 0.6;
+}
+
+.circular-carousel__digits {
+  display: inline-flex;
+}
+
+.circular-carousel__digit {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+}
+
+.circular-carousel__reel {
+  display: flex;
+  flex-direction: column;
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.circular-carousel__reel > span {
+  height: 1em;
+}
+
+.circular-carousel__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes circular-carousel-title {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes circular-carousel-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes circular-carousel-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .circular-carousel__stage,
+  .circular-carousel__reel {
+    transition: none;
+  }
+
+  .circular-carousel__caption,
+  .circular-carousel__title {
+    animation: none;
+  }
+}
+
+
+
+
