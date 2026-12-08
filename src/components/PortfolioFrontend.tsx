@@ -27,6 +27,7 @@ import ArticlesShowcaseEngine from './ArticlesShowcaseEngine';
 import LiveCodingProfilesSection from './LiveCodingProfilesSection';
 import TestimonialsShowcase from './TestimonialsShowcase';
 import WelcomeOverlay from './WelcomeOverlay';
+import ProjectFullCaseStudyModal from './ProjectFullCaseStudyModal';
 import { soundFx } from '../utils/soundEffects';
 import { notifyCmsUpdate } from '../utils/notifyCmsSync';
 import { sanitizeSectionLayoutsConfig } from '../utils/sectionLayoutsConfig';
@@ -1737,10 +1738,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   };
 
   useEffect(() => {
-    if (settings && settings.welcomeEnabled === false && showWelcomeOverlay) {
+    if (settings && settings.welcomeEnabled === false && showWelcomeOverlay && welcomeReplayNonce === 0) {
       setShowWelcomeOverlay(false);
     }
-  }, [settings?.welcomeEnabled, showWelcomeOverlay]);
+  }, [settings?.welcomeEnabled, showWelcomeOverlay, welcomeReplayNonce]);
 
   useEffect(() => {
     const onReplayEvent = () => handleReplayWelcomeOverlay();
@@ -5374,273 +5375,16 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         );
       })()}
 
-      {/* Premium Glassmorphic Project Details Modal */}
-      {selectedProjectForModal && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 bg-slate-950/80 backdrop-blur-xl overflow-y-auto"
-          onClick={() => setSelectedProjectForModal(null)}
-        >
-          <div 
-            className="relative w-full max-w-4xl bg-slate-900/90 border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl shadow-emerald-500/5 my-auto max-h-[90vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.04] bg-slate-950/40">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-bold uppercase tracking-wider">
-                    {selectedProjectForModal.category || 'Full-Stack'}
-                  </span>
-                  <span className={`text-[9px] font-mono px-2 py-0.5 rounded uppercase font-bold border ${
-                    selectedProjectForModal.status === 'Completed' ? 'bg-emerald-950/40 text-emerald-400 border-emerald-500/15' :
-                    selectedProjectForModal.status === 'In Development' ? 'bg-amber-950/40 text-amber-400 border-amber-500/15' :
-                    selectedProjectForModal.status === 'Concept' ? 'bg-purple-950/40 text-purple-400 border-purple-500/15' :
-                    selectedProjectForModal.status === 'Maintained' ? 'bg-sky-950/40 text-sky-400 border-sky-500/15' :
-                    'bg-slate-950/40 text-slate-400 border-slate-500/15'
-                  }`}>
-                    {selectedProjectForModal.status || 'Completed'}
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-white font-display mt-2">{selectedProjectForModal.title}</h3>
-              </div>
-
-              <button
-                onClick={() => setSelectedProjectForModal(null)}
-                className="p-2 bg-white/[0.04] hover:bg-white/[0.1] text-slate-400 hover:text-white rounded-xl transition-all border border-white/[0.04] cursor-pointer"
-                title="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body (Scrollable) */}
-            <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 custom-scrollbar">
-              
-              {/* Media Segment: Video Embed OR Gallery Slider */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                
-                {/* Left Column: Media Slides / Video */}
-                <div className="lg:col-span-7 space-y-5">
-                  {selectedProjectForModal.videoUrl && (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
-                        <Video className="w-4 h-4" />
-                        <span className="font-bold uppercase tracking-wider font-semibold">Systems Demo Reel</span>
-                      </div>
-                      <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/[0.08] bg-black">
-                        <iframe
-                          src={selectedProjectForModal.videoUrl}
-                          title={`${selectedProjectForModal.title} Demo Video`}
-                          className="absolute inset-0 w-full h-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Image Gallery Slider */}
-                  {selectedProjectForModal.gallery && selectedProjectForModal.gallery.length > 0 ? (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs font-mono text-emerald-400">
-                        <div className="flex items-center gap-2">
-                          <ImageIcon className="w-4 h-4" />
-                          <span className="font-bold uppercase tracking-wider font-semibold">Media Blueprint Gallery</span>
-                        </div>
-                        <span className="text-slate-500">
-                          {activeSlideIndex + 1} of {selectedProjectForModal.gallery.length}
-                        </span>
-                      </div>
-
-                      {/* Display Viewport */}
-                      <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/[0.08] bg-slate-950">
-                        <SkillMediaRenderer
-                          src={selectedProjectForModal.gallery[activeSlideIndex]}
-                          alt={`${selectedProjectForModal.title} slide ${activeSlideIndex}`}
-                          variant="cover"
-                          className="transition-all duration-300"
-                        />
-
-                        {/* Slider Nav Controls */}
-                        {selectedProjectForModal.gallery.length > 1 && (
-                          <>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveSlideIndex(prev => Math.max(0, prev - 1));
-                              }}
-                              disabled={activeSlideIndex === 0}
-                              className="absolute left-3 top-1/2 -translate-y-1/2 p-2 bg-slate-950/60 backdrop-blur-md hover:bg-slate-950 border border-white/[0.08] rounded-xl text-slate-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
-                            >
-                              <ChevronLeft className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveSlideIndex(prev => Math.min(selectedProjectForModal.gallery.length - 1, prev + 1));
-                              }}
-                              disabled={activeSlideIndex === selectedProjectForModal.gallery.length - 1}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 p-2 bg-slate-950/60 backdrop-blur-md hover:bg-slate-950 border border-white/[0.08] rounded-xl text-slate-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
-                            >
-                              <ChevronRight className="w-4 h-4" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Slider dots indicator */}
-                      {selectedProjectForModal.gallery.length > 1 && (
-                        <div className="flex justify-center gap-1.5 pt-1">
-                          {selectedProjectForModal.gallery.map((_, i) => (
-                            <button
-                              key={i}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveSlideIndex(i);
-                              }}
-                              className={`w-1.5 h-1.5 rounded-full transition-all cursor-pointer ${
-                                activeSlideIndex === i ? 'bg-emerald-400 w-4' : 'bg-slate-700 hover:bg-slate-500'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    // Fallback to primary thumbnail if no gallery is populated
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
-                        <ImageIcon className="w-4 h-4" />
-                        <span className="font-bold uppercase tracking-wider font-semibold">Primary System Blueprint</span>
-                      </div>
-                      <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/[0.08] bg-slate-950">
-                        <SkillMediaRenderer
-                          src={selectedProjectForModal.imageUrl || ""}
-                          alt={selectedProjectForModal.title}
-                          variant="cover"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Right Column: Architectural Parameters / Tech Description */}
-                <div className="lg:col-span-5 space-y-6">
-                  
-                  {/* Scope of Work date ledger */}
-                  <div className="bg-slate-950/40 border border-white/[0.04] rounded-2xl p-4 space-y-2.5 font-mono text-xs text-slate-300">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-widest block font-bold">Case Study Metadata</span>
-                    
-                    <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                      <span className="text-slate-500">Timeline:</span>
-                      <span className="font-semibold text-slate-200 tabular-nums">
-                        {selectedProjectForModal.startDate} — {selectedProjectForModal.endDate || 'Present'}
-                      </span>
-                    </div>
-
-                    {selectedProjectForModal.role && (
-                      <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                        <span className="text-slate-500">Engineering Role:</span>
-                        <span className="font-semibold text-white">{selectedProjectForModal.role}</span>
-                      </div>
-                    )}
-
-                    {selectedProjectForModal.architectureType && (
-                      <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                        <span className="text-slate-500">Architecture:</span>
-                        <span className="font-semibold text-emerald-400">{selectedProjectForModal.architectureType}</span>
-                      </div>
-                    )}
-
-                    {selectedProjectForModal.metricsBadge && (
-                      <div className="flex justify-between py-1 border-b border-white/[0.03]">
-                        <span className="text-slate-500">Impact / Benchmark:</span>
-                        <span className="font-semibold text-cyan-300">{selectedProjectForModal.metricsBadge}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Project description */}
-                  <div className="space-y-2">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold">Case Study Overview</span>
-                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-sans">
-                      {selectedProjectForModal.description}
-                    </p>
-                  </div>
-
-                  {/* Key Engineering Highlights from Admin Panel */}
-                  {Array.isArray(selectedProjectForModal.highlights) && selectedProjectForModal.highlights.filter(Boolean).length > 0 && (
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-mono text-emerald-400 uppercase tracking-widest block font-bold">Key Engineering Highlights</span>
-                      <ul className="space-y-1.5">
-                        {selectedProjectForModal.highlights.filter(Boolean).map((hl, hIdx) => (
-                          <li key={hIdx} className="text-xs text-slate-200 flex items-start gap-2">
-                            <span className="text-emerald-400 font-mono font-bold shrink-0">0{hIdx + 1}.</span>
-                            <span>{hl}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Tech stack */}
-                  <div className="space-y-2.5">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold">Technology Stack</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedProjectForModal.skills.map((tag, i) => (
-                        <span
-                          key={i}
-                          className="text-[10px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 px-2.5 py-1 rounded-lg"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-
-              </div>
-
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-white/[0.04] bg-slate-950/40 flex flex-wrap items-center justify-between gap-4">
-              <span className="text-[11px] font-mono text-slate-400">
-                /{selectedProjectForModal.slug || selectedProjectForModal.title.toLowerCase().replace(/\s+/g, '-')}
-              </span>
-
-              <div className="flex items-center gap-3">
-                {selectedProjectForModal.githubUrl && (
-                  <a
-                    href={selectedProjectForModal.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackClick('project_repo_modal_' + selectedProjectForModal.slug, 'Repository: ' + selectedProjectForModal.title)}
-                    className="px-4 py-2 border border-white/[0.08] hover:border-white/[0.2] bg-white/[0.02] text-white hover:bg-white/[0.04] text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Github className="w-4 h-4 text-slate-400" />
-                    <span>View Repository</span>
-                  </a>
-                )}
-                {selectedProjectForModal.liveUrl && (
-                  <a
-                    href={selectedProjectForModal.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackClick('project_live_modal_' + selectedProjectForModal.slug, 'Live: ' + selectedProjectForModal.title)}
-                    className="px-4.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-xl shadow-emerald-500/10 hover:shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Globe className="w-4 h-4 stroke-[2.5]" />
-                    <span>Access Live System</span>
-                  </a>
-                )}
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
+      {/* Full Case Study Architectural Modal (Video, Gallery, Outcome Brief, System Architecture, Process & Stack) */}
+      <ProjectFullCaseStudyModal
+        project={selectedProjectForModal}
+        onClose={() => setSelectedProjectForModal(null)}
+        onTrackClick={(slugKey, label) => trackClick(slugKey, label)}
+        onSelectTech={(tech) => {
+          setProjectSearchQuery(tech);
+          scrollToSection('projects');
+        }}
+      />
 
       {/* Premium Glassmorphic Achievements Details Modal */}
       {selectedAchievementForModal && (
