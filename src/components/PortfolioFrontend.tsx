@@ -3865,14 +3865,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             <button
               onClick={onEnterCMS}
               className="group relative hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all duration-300 hover:shadow-[0_0_12px_rgba(16,185,129,0.25)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
-              title="Admin & Recruiter Portal"
-              aria-label="Admin & Recruiter Portal"
+              title="Recruiter Portal"
+              aria-label="Recruiter Portal"
               id="btn-access-cms-terminal"
             >
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
               <span className="text-[11px] font-mono font-semibold tracking-wide">Portal</span>
               <span className="absolute top-full right-0 mt-2 scale-0 group-hover:scale-100 transition-all duration-200 bg-slate-900 border border-slate-800 text-slate-200 text-[10px] font-mono py-1 px-2.5 rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none">
-                Admin & Recruiter Portal
+                Recruiter Portal
               </span>
             </button>
 
@@ -3932,11 +3932,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                     onEnterCMS();
                   }}
                   className="min-h-[44px] px-3.5 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all flex items-center gap-2 text-xs font-mono font-semibold cursor-pointer"
-                  title="Admin & Recruiter Portal"
-                  aria-label="Admin & Recruiter Portal"
+                  title="Recruiter Portal"
+                  aria-label="Recruiter Portal"
                 >
                   <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Admin Portal</span>
+                  <span>Recruiter Portal</span>
                 </button>
               </div>
             </motion.div>

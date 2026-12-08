@@ -190,11 +190,6 @@ export default function App() {
     navigate('/admin/dashboard');
   };
 
-  const handleAdminLoginRedirect = () => {
-    setShowDemoGate(false);
-    navigate('/admin/login');
-  };
-
   const handleLoginSuccess = () => {
     sessionStorage.removeItem('is_demo_session');
     localStorage.removeItem('is_demo_session');
@@ -255,7 +250,6 @@ export default function App() {
               isOpen={showDemoGate}
               onClose={() => setShowDemoGate(false)}
               onEnterDemo={handleConfirmDemoEntry}
-              onAdminLogin={handleAdminLoginRedirect}
             />
           </React.Suspense>
         )}

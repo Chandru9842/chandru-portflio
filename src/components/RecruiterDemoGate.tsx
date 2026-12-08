@@ -2,17 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Eye, Shield, Database, BarChart3, Palette, 
-  Cpu, ArrowRight, X, Sparkles, CheckCircle2, Lock, KeyRound
+  Cpu, ArrowRight, X, Sparkles, CheckCircle2
 } from 'lucide-react';
 
 interface RecruiterDemoGateProps {
   isOpen: boolean;
   onClose: () => void;
   onEnterDemo: () => void;
-  onAdminLogin?: () => void;
 }
 
-export default function RecruiterDemoGate({ isOpen, onClose, onEnterDemo, onAdminLogin }: RecruiterDemoGateProps) {
+export default function RecruiterDemoGate({ isOpen, onClose, onEnterDemo }: RecruiterDemoGateProps) {
   const [isEntering, setIsEntering] = useState(false);
 
   // Lock background body scroll while modal is open
@@ -100,10 +99,10 @@ export default function RecruiterDemoGate({ isOpen, onClose, onEnterDemo, onAdmi
                 </motion.div>
 
                 <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight mb-1.5">
-                  Recruiter & Admin Portal
+                  Recruiter Portal
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-400 max-w-sm leading-relaxed">
-                  Welcome! Choose how you would like to explore Chandru's full-stack CMS architecture.
+                  Welcome! Explore Chandru's full-stack CMS architecture with instant read-only recruiter access.
                 </p>
               </div>
 
@@ -167,17 +166,6 @@ export default function RecruiterDemoGate({ isOpen, onClose, onEnterDemo, onAdmi
                     </>
                   )}
                 </motion.button>
-
-                {/* Secondary: Master Admin Login */}
-                {onAdminLogin && (
-                  <button
-                    onClick={onAdminLogin}
-                    className="w-full py-3 px-4 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/30 text-slate-300 hover:text-emerald-400 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-                  >
-                    <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Master Admin Sign In (Full Write Access)</span>
-                  </button>
-                )}
 
                 <button
                   onClick={onClose}
