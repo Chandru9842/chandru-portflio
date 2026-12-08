@@ -1563,7 +1563,7 @@ export default function SocialLinksPage({
                         type="text"
                         value={seoTitle}
                         onChange={(e) => setSeoTitle(e.target.value)}
-                        placeholder="e.g. Alex Rivera | Official GitHub Profile"
+                        placeholder="e.g. Chandru Mohan | Official GitHub Profile"
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200"
                       />
                     </div>

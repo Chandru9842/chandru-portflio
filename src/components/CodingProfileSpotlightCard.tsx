@@ -357,32 +357,33 @@ export default function CodingProfileSpotlightCard({
         />
 
         {/* Card Top Chrome Bar */}
-        <div className="relative z-20 flex items-center justify-between px-4 py-2.5 bg-slate-950/90 border-b border-white/[0.06] text-[10px] font-mono">
+        <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-slate-950/90 border-b border-white/[0.06] text-[10px] font-mono">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className="font-bold tabular-nums"
+              className="font-bold tabular-nums whitespace-nowrap shrink-0"
               style={{ color: theme.primaryHex }}
             >
               TRACK #{String(index + 1).padStart(2, '0')}
             </span>
-            <span className="text-slate-600">·</span>
-            <span className="text-slate-300 truncate">{langText}</span>
+            <span className="text-slate-600 hidden sm:inline">·</span>
+            <span className="text-slate-300 truncate hidden sm:inline">{langText}</span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {p.featured && (
-              <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[9px] font-mono font-bold uppercase rounded flex items-center gap-1">
-                <Flame className="w-2.5 h-2.5 text-amber-400" />
+              <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[9px] font-mono font-bold uppercase rounded flex items-center gap-1 whitespace-nowrap">
+                <Flame className="w-2.5 h-2.5 text-amber-400 shrink-0" />
                 <span>Featured</span>
               </span>
             )}
             <button
               type="button"
+              data-compact-btn="true"
               onClick={() => {
                 soundFx.playClick(isExpanded ? 740 : 920);
                 onToggleExpand(p.id);
               }}
-              className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-semibold transition-all flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md border text-[10px] font-mono font-semibold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap touch-manipulation ${
                 isExpanded
                   ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
                   : 'bg-slate-900/90 border-white/[0.1] text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300'
@@ -390,22 +391,22 @@ export default function CodingProfileSpotlightCard({
             >
               <span>{isExpanded ? 'Collapse' : 'Dossier'}</span>
               {isExpanded ? (
-                <ChevronUp className="w-3 h-3" />
+                <ChevronUp className="w-3 h-3 shrink-0" />
               ) : (
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 shrink-0" />
               )}
             </button>
           </div>
         </div>
 
         {/* Main Card Body */}
-        <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5 relative z-20">
-          <div className="space-y-4">
+        <div className="p-4 sm:p-6 flex-1 flex flex-col justify-between gap-3.5 sm:gap-5 relative z-20">
+          <div className="space-y-3 sm:space-y-4">
             {/* Platform Identity Header + Tier Badge */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                 <div
-                  className="w-12 h-12 rounded-2xl bg-slate-950 border flex items-center justify-center p-2.5 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 shadow-lg"
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950 border flex items-center justify-center p-2 sm:p-2.5 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 shadow-lg"
                   style={{
                     borderColor: `${theme.primaryHex}55`,
                     boxShadow: `0 0 18px ${theme.primaryHex}28`,
@@ -421,76 +422,88 @@ export default function CodingProfileSpotlightCard({
                     />
                   ) : (
                     <IconComponent
-                      className="w-6 h-6"
+                      className="w-5 h-5 sm:w-6 sm:h-6"
                       style={{ color: theme.primaryHex }}
                     />
                   )}
                 </div>
 
-                <div className="min-w-0">
-                  <h3 className="text-lg font-extrabold text-white font-luxury tracking-wide truncate group-hover:text-emerald-300 transition-colors">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base sm:text-lg font-extrabold text-white font-luxury tracking-wide truncate group-hover:text-emerald-300 transition-colors">
                     {p.displayName}
                   </h3>
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
-                    <span style={{ color: theme.primaryHex }} className="font-bold">
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 min-w-0">
+                    <span style={{ color: theme.primaryHex }} className="font-bold truncate">
                       @{p.username}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <span
-                className={`px-2.5 py-1 rounded-xl border text-[10px] font-mono font-bold shrink-0 ${theme.badgeBgClass} ${theme.badgeTextClass}`}
-              >
-                {badgeText}
-              </span>
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <span
+                  className={`px-2.5 py-1 rounded-xl border text-[10px] font-mono font-bold whitespace-nowrap ${theme.badgeBgClass} ${theme.badgeTextClass}`}
+                >
+                  {badgeText}
+                </span>
+                <span className="text-[10px] font-mono text-slate-400 truncate sm:hidden">
+                  {langText}
+                </span>
+              </div>
             </div>
 
             {/* 3-Column Algorithmic KPI Strip */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-1">
-                <span className="text-[9px] font-mono text-slate-400 uppercase block truncate">
+            <div data-preserve-grid="true" className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
                   {theme.metricLabel1}
                 </span>
-                <span className="text-xs font-mono font-extrabold text-white tabular-nums block truncate">
+                <span
+                  className="text-[11px] sm:text-xs font-mono font-extrabold text-white tabular-nums block truncate"
+                  title={solvedText}
+                >
                   {solvedText}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-1">
-                <span className="text-[9px] font-mono text-slate-400 uppercase block truncate">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
                   {theme.metricLabel2}
                 </span>
                 <span
-                  className="text-xs font-mono font-extrabold tabular-nums block truncate"
+                  className="text-[11px] sm:text-xs font-mono font-extrabold tabular-nums block truncate"
                   style={{ color: theme.primaryHex }}
+                  title={ratingText}
                 >
                   {ratingText}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-1">
-                <span className="text-[9px] font-mono text-slate-400 uppercase block truncate">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
                   {theme.metricLabel3}
                 </span>
-                <span className="text-xs font-mono font-extrabold text-cyan-300 tabular-nums block truncate">
+                <span
+                  className="text-[11px] sm:text-xs font-mono font-extrabold text-cyan-300 tabular-nums block truncate"
+                  title={percentileText}
+                >
                   {percentileText}
                 </span>
               </div>
             </div>
 
             {/* Interactive D3.js Rating Trajectory + 28-Cell Activity Heatmap Matrix */}
-            <div className="rounded-2xl bg-[#040917]/95 border border-white/[0.07] p-3.5 space-y-3 shadow-inner">
-              <div className="flex items-center justify-between text-[10px] font-mono">
-                <div className="flex items-center gap-1.5 text-slate-300 font-bold">
+            <div className="rounded-2xl bg-[#040917]/95 border border-white/[0.07] p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 shadow-inner">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                <div className="flex items-center gap-1.5 text-slate-300 font-bold min-w-0">
                   <TrendingUp
-                    className="w-3.5 h-3.5"
+                    className="w-3.5 h-3.5 shrink-0"
                     style={{ color: theme.primaryHex }}
                   />
-                  <span>RATING &amp; SUBMISSION VELOCITY</span>
+                  <span className="truncate">RATING &amp; SUBMISSION VELOCITY</span>
                 </div>
                 <span
-                  className="font-bold tabular-nums"
+                  className="font-bold tabular-nums whitespace-nowrap shrink-0"
                   style={{ color: theme.primaryHex }}
                 >
                   {activePoint ? `${activePoint.val} pts` : ratingText}
@@ -498,7 +511,7 @@ export default function CodingProfileSpotlightCard({
               </div>
 
               {/* D3 Trajectory SVG */}
-              <div className="relative h-16 w-full select-none">
+              <div className="relative h-12 sm:h-16 w-full select-none">
                 <svg
                   viewBox="0 0 280 74"
                   className="w-full h-full overflow-visible cursor-crosshair"
@@ -559,21 +572,24 @@ export default function CodingProfileSpotlightCard({
                 </svg>
               </div>
 
-              {/* 28-Cell Algorithmic Activity Heatmap Strip */}
-              <div className="space-y-1.5 pt-1 border-t border-white/[0.05]">
-                <div className="flex items-center justify-between text-[9px] font-mono text-slate-400">
-                  <span>SUBMISSION CONSISTENCY MATRIX</span>
-                  <span className="text-emerald-400 font-semibold">
+              {/* 28-Cell Algorithmic Activity Heatmap Strip (2 rows x 14 columns) */}
+              <div className="space-y-1.5 pt-1.5 border-t border-white/[0.05]">
+                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-slate-400">
+                  <span className="truncate">SUBMISSION CONSISTENCY MATRIX</span>
+                  <span className="text-emerald-400 font-semibold whitespace-nowrap shrink-0">
                     {isLiveSynced ? 'LIVE SYNCED' : 'VERIFIED ACTIVE'}
                   </span>
                 </div>
-                <div className="grid grid-cols-14 gap-1">
+                <div
+                  data-preserve-grid="true"
+                  className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1"
+                >
                   {heatmapCells.map((lvl, cIdx) => {
-                    const opacities = [0.12, 0.28, 0.48, 0.72, 0.95];
+                    const opacities = [0.14, 0.3, 0.5, 0.74, 0.96];
                     return (
                       <div
                         key={cIdx}
-                        className="h-2.5 rounded-[3px] transition-transform duration-200 hover:scale-125"
+                        className="h-2.5 sm:h-3 rounded-[3px] transition-transform duration-200 hover:scale-125"
                         style={{
                           backgroundColor: theme.primaryHex,
                           opacity: opacities[lvl] || 0.25,
@@ -588,7 +604,7 @@ export default function CodingProfileSpotlightCard({
 
             {/* Description / Summary */}
             {p.description && (
-              <p className="text-xs font-mono text-slate-300 leading-relaxed bg-slate-950/75 border border-white/[0.05] rounded-xl px-3.5 py-2.5">
+              <p className="text-[11px] sm:text-xs font-mono text-slate-300 leading-relaxed bg-slate-950/75 border border-white/[0.05] rounded-xl px-3 sm:px-3.5 py-2 sm:py-2.5">
                 {p.description}
               </p>
             )}
@@ -699,7 +715,7 @@ export default function CodingProfileSpotlightCard({
           </div>
 
           {/* Handle Copy & Direct Launch Footer */}
-          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2.5">
+          <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -708,7 +724,7 @@ export default function CodingProfileSpotlightCard({
                 soundFx.playSuccess();
                 setTimeout(() => setIsCopied(false), 2200);
               }}
-              className={`px-3 py-2 rounded-xl border text-[11px] font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`min-w-0 max-w-[46%] px-2.5 sm:px-3 py-2 rounded-xl border text-[11px] font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
                 isCopied
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold'
                   : 'bg-slate-950/90 hover:bg-slate-900 text-slate-300 hover:text-white border-white/[0.08]'
@@ -717,13 +733,13 @@ export default function CodingProfileSpotlightCard({
             >
               {isCopied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Copied @{p.username}</span>
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-slate-400" />
-                  <span>@{p.username}</span>
+                  <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">@{p.username}</span>
                 </>
               )}
             </button>
@@ -733,10 +749,10 @@ export default function CodingProfileSpotlightCard({
               target={p.openInNewTab !== false ? '_blank' : '_self'}
               rel="noopener noreferrer"
               onClick={() => soundFx.playClick()}
-              className="flex-1 py-2 px-3.5 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-center font-mono text-[11px] font-extrabold uppercase tracking-wider rounded-xl transition-all duration-300 inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-500/20"
+              className="flex-1 min-w-0 py-2 px-3 sm:px-3.5 bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 text-center font-mono text-[11px] font-extrabold uppercase tracking-wider rounded-xl transition-all duration-300 inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-500/20 whitespace-nowrap"
             >
               <span>Launch Profile</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
           </div>
         </div>

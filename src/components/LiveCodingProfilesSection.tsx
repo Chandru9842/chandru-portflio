@@ -327,7 +327,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
             className="absolute top-0 left-0 right-0 h-[2px] skeleton-progress-bar"
           />
         )}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-10">
+        <div data-preserve-grid="true" className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-10">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
               Problems Solved
@@ -506,7 +506,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 py-4 border-y border-white/[0.07]">
+                  <div data-preserve-grid="true" className="grid grid-cols-2 gap-3 sm:gap-4 py-3.5 sm:py-4 border-y border-white/[0.07]">
                     <div className="min-w-0">
                       <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
                         {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
@@ -557,7 +557,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   )}
 
                   {v.extraMetrics.length > 0 && (
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                    <div data-preserve-grid="true" className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                       {v.extraMetrics.map((m, mIdx) => (
                         <div key={`${m.label}-${mIdx}`} className="flex items-baseline justify-between gap-2 min-w-0">
                           <span className="text-slate-500 font-mono text-[11px] truncate">{m.label}</span>
@@ -673,7 +673,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   </div>
 
                   {/* Col 2: Solved & Rating */}
-                  <div className="lg:col-span-4 grid grid-cols-2 gap-4">
+                  <div data-preserve-grid="true" className="lg:col-span-4 grid grid-cols-2 gap-4">
                     <div className="min-w-0">
                       <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
                         {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
@@ -934,7 +934,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     )}
 
                     {v.extraMetrics.length > 0 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/[0.07]">
+                      <div data-preserve-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/[0.07]">
                         {v.extraMetrics.map((m, i) => (
                           <div key={i}>
                             <div className="text-[11px] font-mono text-slate-500 truncate">{m.label}</div>

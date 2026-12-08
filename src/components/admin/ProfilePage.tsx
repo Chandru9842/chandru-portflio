@@ -1138,7 +1138,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                     value={profile.fullName} 
                     onChange={(e) => updateProfileStateWithHistory({ ...profile, fullName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
-                    placeholder="e.g. Alex Rivera"
+                    placeholder="e.g. Chandru Mohan"
                   />
                 </div>
 
@@ -1150,7 +1150,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                     value={profile.displayName} 
                     onChange={(e) => updateProfileStateWithHistory({ ...profile, displayName: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
-                    placeholder="e.g. Alex Dev"
+                    placeholder="e.g. Chandru Dev"
                   />
                 </div>
 
@@ -1201,7 +1201,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                     value={profile.email} 
                     onChange={(e) => updateProfileStateWithHistory({ ...profile, email: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
-                    placeholder="alex.dev@example.com"
+                    placeholder="chandrumohan550@gmail.com"
                   />
                 </div>
 
