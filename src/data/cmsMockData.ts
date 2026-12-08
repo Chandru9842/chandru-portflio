@@ -534,6 +534,7 @@ export interface ProfileItem {
   projectsSubtitle?: string;
   projectsShowcaseConfig?: {
     activeStyle?: 'outcome-cases' | 'split-sticky' | 'sticky-stack' | 'editorial-index' | 'kinetic-accordion' | 'magnetic-bento' | 'spotlight-stage' | '3d-carousel';
+    defaultCardTab?: 'ui' | 'process';
     entranceMotion?: 'reveal-up' | 'blur-focus' | 'curtain-wipe' | 'scale-spring' | 'none';
     hoverPhysics?: 'magnetic-tilt' | 'editorial-lift' | 'cinema-zoom' | 'subtle';
     motionSpeed?: 'snappy' | 'balanced' | 'cinematic';

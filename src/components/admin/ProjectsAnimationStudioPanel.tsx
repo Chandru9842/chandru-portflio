@@ -296,18 +296,39 @@ const ProjectsAnimationStudioPanel: React.FC<ProjectsAnimationStudioPanelProps> 
 
         {/* Admin-Only Controls Row */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-          <div className="p-3.5 rounded-xl bg-slate-900/70 border border-emerald-500/25 flex items-center justify-between gap-4 text-left">
+          <div className="p-3.5 rounded-xl bg-slate-900/70 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3 text-left">
             <div>
               <div className="text-xs font-semibold text-slate-200">
-                Admin-Controlled Live Layout
+                Default Case Card Panel
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
-                Public visitors only see the layout selected here. Preview any layout below before publishing.
+                Start Outcome Cases on Product UI or Process &amp; Notes by default.
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono font-semibold text-emerald-300 whitespace-nowrap shrink-0">
-              Admin Only
-            </span>
+            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-950 border border-white/[0.08] shrink-0">
+              <button
+                type="button"
+                onClick={() => updateShowcase('defaultCardTab', 'ui')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  showcaseConfig.defaultCardTab !== 'process'
+                    ? 'bg-emerald-500 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Product UI
+              </button>
+              <button
+                type="button"
+                onClick={() => updateShowcase('defaultCardTab', 'process')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  showcaseConfig.defaultCardTab === 'process'
+                    ? 'bg-emerald-500 text-slate-950 font-bold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Process &amp; Notes
+              </button>
+            </div>
           </div>
 
           <button

@@ -23,8 +23,11 @@ export type ProjectHoverPhysics =
 
 export type ProjectMotionSpeed = 'snappy' | 'balanced' | 'cinematic';
 
+export type ProjectCardDefaultTab = 'ui' | 'process';
+
 export interface ProjectsShowcaseConfig {
   activeStyle: ProjectShowcaseStyle;
+  defaultCardTab: ProjectCardDefaultTab;
   entranceMotion: ProjectEntranceMotion;
   hoverPhysics: ProjectHoverPhysics;
   motionSpeed: ProjectMotionSpeed;
@@ -135,6 +138,7 @@ export const MOTION_SPEED_OPTIONS: Array<{
 
 export const DEFAULT_PROJECTS_SHOWCASE_CONFIG: ProjectsShowcaseConfig = {
   activeStyle: 'outcome-cases',
+  defaultCardTab: 'ui',
   entranceMotion: 'reveal-up',
   hoverPhysics: 'magnetic-tilt',
   motionSpeed: 'balanced',
@@ -167,6 +171,10 @@ export function sanitizeProjectsShowcaseConfig(
       raw.activeStyle && VALID_STYLES.has(raw.activeStyle)
         ? raw.activeStyle
         : DEFAULT_PROJECTS_SHOWCASE_CONFIG.activeStyle,
+    defaultCardTab:
+      raw.defaultCardTab === 'process' || raw.defaultCardTab === 'ui'
+        ? raw.defaultCardTab
+        : DEFAULT_PROJECTS_SHOWCASE_CONFIG.defaultCardTab,
     entranceMotion:
       raw.entranceMotion && VALID_ENTRANCES.has(raw.entranceMotion)
         ? raw.entranceMotion

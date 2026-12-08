@@ -682,6 +682,20 @@ interface EditorialShowcaseViewProps {
   onSelectTech?: (tech: string) => void;
 }
 
+function getSafeLiveDemoUrl(url?: string): string | null {
+  if (!url || !url.trim()) return null;
+  const trimmed = url.trim();
+  const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 const OutcomeCaseCard: React.FC<{
   proj: ProjectItem;
   idx: number;
@@ -692,12 +706,19 @@ const OutcomeCaseCard: React.FC<{
   onSelectTech?: (tech: string) => void;
 }> = ({ proj, idx, config, reduced, onOpen, onLaunchDemo, onSelectTech }) => {
   const brief = useMemo(() => deriveProjectCaseBrief(proj), [proj]);
-  const [stageMode, setStageMode] = useState<'ui' | 'process'>('ui');
+  const defaultTab = config.defaultCardTab === 'process' ? 'process' : 'ui';
+  const [stageMode, setStageMode] = useState<'ui' | 'process'>(defaultTab);
   const [frameIdx, setFrameIdx] = useState(0);
+
+  useEffect(() => {
+    setStageMode(defaultTab);
+  }, [defaultTab]);
 
   const duration = getMotionDuration(config.motionSpeed);
   const enableTilt = !reduced && config.hoverPhysics === 'magnetic-tilt';
   const activeFrame = brief.frames[frameIdx] || brief.frames[0] || '';
+  const safeLiveUrl = getSafeLiveDemoUrl(proj.liveUrl);
+  const safeGithubUrl = getSafeLiveDemoUrl(proj.githubUrl);
 
   return (
     <motion.article
@@ -715,8 +736,8 @@ const OutcomeCaseCard: React.FC<{
       }}
       className="group rounded-2xl bg-[#0a0f1d] border border-white/[0.09] hover:border-white/[0.18] transition-colors overflow-hidden shadow-[0_24px_60px_rgba(2,6,23,0.45)]"
     >
-      {/* Top Editorial Hairline Header — Zero Pill Clutter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-7 py-3.5 border-b border-white/[0.08] bg-[#080c17]">
+      {/* Top Editorial Hairline Header — Metadata Left + Actions & Mode Switcher Right */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-7 py-3 border-b border-white/[0.08] bg-[#080c17]">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-400">
           <span className="text-emerald-400 font-bold tabular-nums">
             {String(idx + 1).padStart(2, '0')}
@@ -729,149 +750,166 @@ const OutcomeCaseCard: React.FC<{
           <span className="hidden sm:inline tabular-nums">{brief.timeline}</span>
         </div>
 
-        {/* Tactile Product UI vs Process Notes Switcher */}
-        <div
-          className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08]"
-          role="group"
-          aria-label={`Inspect mode for ${proj.title}`}
-        >
+        {/* Top Action Strip (Live Demo · Full Case Study · Code) + Product UI / Process & Notes Switcher */}
+        <div className="flex flex-wrap items-center gap-2">
+          {safeLiveUrl ? (
+            <a
+              href={safeLiveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-compact-btn="true"
+              className="min-h-[32px] px-3 py-1.5 rounded-lg bg-[#f4f2ec] hover:bg-white text-slate-950 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Play className="w-3 h-3 fill-current" />
+              <span>Live Demo</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onLaunchDemo(proj)}
+              data-compact-btn="true"
+              className="btn-unstyled min-h-[32px] px-3 py-1.5 rounded-lg bg-[#f4f2ec] hover:bg-white text-slate-950 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Play className="w-3 h-3 fill-current" />
+              <span>Live Demo</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setStageMode('ui')}
-            className={`btn-unstyled px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              stageMode === 'ui'
-                ? 'bg-[#f4f2ec] text-slate-950 font-semibold'
-                : 'text-slate-400 hover:text-white'
-            }`}
+            onClick={() => onOpen(proj)}
+            data-compact-btn="true"
+            className="btn-unstyled min-h-[32px] px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            Product UI
+            <span>Full Case Study</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={() => setStageMode('process')}
-            className={`btn-unstyled px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-              stageMode === 'process'
-                ? 'bg-[#f4f2ec] text-slate-950 font-semibold'
-                : 'text-slate-400 hover:text-white'
-            }`}
+
+          {safeGithubUrl && (
+            <a
+              href={safeGithubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-compact-btn="true"
+              className="min-h-[32px] px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-slate-300 hover:text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Github className="w-3.5 h-3.5" />
+              <span>Code</span>
+            </a>
+          )}
+
+          <span className="hidden sm:block h-4 w-px bg-white/[0.1] mx-0.5" aria-hidden="true" />
+
+          {/* Tactile Product UI vs Process & Notes Switcher */}
+          <div
+            className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08]"
+            role="group"
+            aria-label={`Inspect mode for ${proj.title}`}
           >
-            Process &amp; Notes
-          </button>
+            <button
+              type="button"
+              onClick={() => setStageMode('ui')}
+              data-compact-btn="true"
+              className={`btn-unstyled px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                stageMode === 'ui'
+                  ? 'bg-[#f4f2ec] text-slate-950 font-semibold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Product UI
+            </button>
+            <button
+              type="button"
+              onClick={() => setStageMode('process')}
+              data-compact-btn="true"
+              className={`btn-unstyled px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                stageMode === 'process'
+                  ? 'bg-[#f4f2ec] text-slate-950 font-semibold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Process &amp; Notes
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Main Editorial Split Body */}
-      <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left 6 Cols: Title + High-Contrast Outcome Sheet + Actions */}
-        <div className="lg:col-span-6 p-5 sm:p-7 flex flex-col justify-between gap-6">
-          <div className="space-y-5">
-            <h3 className="hero-editorial-serif text-2xl sm:text-3xl font-bold text-white tracking-tight leading-[1.14]">
-              {proj.title}
-            </h3>
+      {/* Main Editorial Split Body — Equal-Height Balanced Columns */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        {/* Left 6 Cols: Title + Full-Height Outcome Summary Sheet + Tech Stack */}
+        <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col gap-4">
+          <h3 className="hero-editorial-serif text-2xl sm:text-[28px] font-bold text-white tracking-tight leading-[1.14]">
+            {proj.title}
+          </h3>
 
-            {/* Editorial Contrast Sheet: Warm Archival Paper on Deep Obsidian */}
-            <div className="rounded-xl bg-[#f4f2ec] text-slate-950 border border-black/10 overflow-hidden">
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-950/12">
-                <div className="p-4 space-y-1.5">
-                  <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
-                    Problem
-                  </span>
-                  <p className="text-[13px] text-slate-800 leading-relaxed">{brief.problem}</p>
-                </div>
-                <div className="p-4 space-y-1.5">
-                  <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
-                    My Contribution
-                  </span>
-                  <p className="text-[13px] text-slate-800 leading-relaxed">{brief.contribution}</p>
-                </div>
+          {/* Expanded Editorial Contrast Sheet — Stretches to match Process & Architecture height */}
+          <div className="flex-1 flex flex-col rounded-xl bg-[#f4f2ec] text-slate-950 border border-black/10 overflow-hidden">
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-950/12">
+              <div className="p-4 sm:p-5 flex flex-col justify-center gap-2">
+                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
+                  Problem
+                </span>
+                <p className="text-[13.5px] text-slate-800 leading-relaxed">{brief.problem}</p>
               </div>
+              <div className="p-4 sm:p-5 flex flex-col justify-center gap-2">
+                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
+                  My Contribution
+                </span>
+                <p className="text-[13.5px] text-slate-800 leading-relaxed">{brief.contribution}</p>
+              </div>
+            </div>
 
-              {/* Measurable Result Strip */}
-              <div className="px-4 py-3.5 bg-[#ebe7dd] border-t border-slate-950/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-emerald-800">
-                    Measurable Result
-                  </span>
-                  <p className="text-[13px] font-medium text-slate-950 leading-snug">
-                    {brief.outcome}
-                  </p>
+            {/* Measurable Result Strip */}
+            <div className="px-4 sm:px-5 py-4 bg-[#ebe7dd] border-t border-slate-950/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-emerald-800">
+                  Measurable Result
+                </span>
+                <p className="text-[13.5px] font-medium text-slate-950 leading-snug">
+                  {brief.outcome}
+                </p>
+              </div>
+              <div className="sm:text-right shrink-0 sm:pl-4 sm:border-l sm:border-slate-950/15">
+                <div className="text-2xl sm:text-[26px] font-bold tracking-tight text-slate-950 tabular-nums leading-none">
+                  {brief.metricValue}
                 </div>
-                <div className="sm:text-right shrink-0 sm:pl-4 sm:border-l sm:border-slate-950/15">
-                  <div className="text-2xl font-bold tracking-tight text-slate-950 tabular-nums leading-none">
-                    {brief.metricValue}
-                  </div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.1em] text-slate-600 mt-1 whitespace-nowrap">
-                    {brief.metricLabel}
-                  </div>
+                <div className="text-[10px] font-mono uppercase tracking-[0.1em] text-slate-600 mt-1 whitespace-nowrap">
+                  {brief.metricLabel}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Tech Stack & Action Row */}
-          <div className="space-y-4 pt-1">
-            {proj.skills.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-mono text-slate-400">
-                {proj.skills.slice(0, 5).map((skill, sIdx) => (
-                  <React.Fragment key={skill}>
-                    {sIdx > 0 && (
-                      <span className="text-slate-700" aria-hidden="true">
-                        /
-                      </span>
-                    )}
-                    {onSelectTech ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectTech(skill)}
-                        className="btn-unstyled text-slate-300 hover:text-emerald-400 transition-colors cursor-pointer"
-                      >
-                        {skill}
-                      </button>
-                    ) : (
-                      <span className="text-slate-300">{skill}</span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => onLaunchDemo(proj)}
-                className="btn-unstyled min-h-[42px] px-4 py-2 rounded-xl bg-[#f4f2ec] hover:bg-white text-slate-950 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Live Demo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpen(proj)}
-                className="btn-unstyled min-h-[42px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span>Full Case Study</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-
-              {proj.githubUrl && (
-                <a
-                  href={proj.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[42px] px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/[0.05] text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Github className="w-3.5 h-3.5" />
-                  <span>Code</span>
-                </a>
-              )}
+          {/* Tech Stack Strip cleanly aligned at base of left column */}
+          {proj.skills.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-400 pt-0.5">
+              {proj.skills.slice(0, 6).map((skill, sIdx) => (
+                <React.Fragment key={skill}>
+                  {sIdx > 0 && (
+                    <span className="text-slate-700" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                  {onSelectTech ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTech(skill)}
+                      className="btn-unstyled text-slate-300 hover:text-emerald-400 transition-colors cursor-pointer"
+                    >
+                      {skill}
+                    </button>
+                  ) : (
+                    <span className="text-slate-300">{skill}</span>
+                  )}
+                </React.Fragment>
+              ))}
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Right 6 Cols: Tactile Interactive Product UI / Architecture Blueprint */}
-        <div className="lg:col-span-6 p-5 sm:p-7 lg:pl-0 flex flex-col justify-center">
-          <Subtle3DStage enabled={enableTilt} className="w-full h-full flex flex-col justify-center">
+        {/* Right 6 Cols: Compact Balanced Product UI / Architecture Blueprint */}
+        <div className="lg:col-span-6 p-5 sm:p-6 lg:pl-0 flex flex-col">
+          <Subtle3DStage enabled={enableTilt} className="w-full flex-1 flex flex-col">
             <AnimatePresence mode="wait">
               {stageMode === 'ui' ? (
                 <motion.div
@@ -880,44 +918,77 @@ const OutcomeCaseCard: React.FC<{
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.2 }}
-                  className="space-y-3"
+                  className="flex-1 flex flex-col justify-between gap-2.5"
                 >
-                  <div
-                    onClick={() => onLaunchDemo(proj)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onLaunchDemo(proj);
-                      }
-                    }}
-                    className="relative rounded-xl overflow-hidden bg-slate-950 border border-white/[0.1] aspect-[16/11] cursor-pointer group/img"
-                  >
-                    {activeFrame ? (
-                      <img
-                        src={activeFrame}
-                        alt={proj.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs font-mono">
-                        No preview image
-                      </div>
-                    )}
+                  {safeLiveUrl ? (
+                    <a
+                      href={safeLiveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative flex-1 min-h-[240px] max-h-[300px] lg:max-h-[320px] rounded-xl overflow-hidden bg-slate-950 border border-white/[0.1] block cursor-pointer group/img"
+                    >
+                      {activeFrame ? (
+                        <img
+                          src={activeFrame}
+                          alt={proj.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs font-mono">
+                          No preview image
+                        </div>
+                      )}
 
-                    {/* Bottom Scrim with Tactile Demo Action */}
-                    <div className="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent flex items-end justify-between gap-2">
-                      <span className="text-[11px] font-mono text-slate-200">
-                        Click to launch interactive preview
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#f4f2ec] text-slate-950 text-[11px] font-semibold">
-                        <Play className="w-3 h-3 fill-current" />
-                        Demo
-                      </span>
+                      {/* Bottom Scrim with Direct Live Website Demo Link */}
+                      <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent flex items-end justify-between gap-2">
+                        <span className="text-[11px] font-mono text-slate-200 truncate">
+                          Click to open live demo website
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#f4f2ec] text-slate-950 text-[11px] font-semibold shrink-0">
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Demo</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </span>
+                      </div>
+                    </a>
+                  ) : (
+                    <div
+                      onClick={() => onLaunchDemo(proj)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onLaunchDemo(proj);
+                        }
+                      }}
+                      className="relative flex-1 min-h-[240px] max-h-[300px] lg:max-h-[320px] rounded-xl overflow-hidden bg-slate-950 border border-white/[0.1] cursor-pointer group/img"
+                    >
+                      {activeFrame ? (
+                        <img
+                          src={activeFrame}
+                          alt={proj.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs font-mono">
+                          No preview image
+                        </div>
+                      )}
+
+                      <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent flex items-end justify-between gap-2">
+                        <span className="text-[11px] font-mono text-slate-200">
+                          Click to launch interactive preview
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#f4f2ec] text-slate-950 text-[11px] font-semibold shrink-0">
+                          <Play className="w-3 h-3 fill-current" />
+                          Demo
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Multi-screen thumbnail strip when gallery has >1 frame */}
                   {brief.frames.length > 1 && (
@@ -929,7 +1000,7 @@ const OutcomeCaseCard: React.FC<{
                             type="button"
                             onClick={() => setFrameIdx(fIdx)}
                             aria-label={`View screen ${fIdx + 1}`}
-                            className={`btn-unstyled w-16 h-10 rounded-md overflow-hidden border transition-all cursor-pointer ${
+                            className={`btn-unstyled w-14 h-9 rounded-md overflow-hidden border transition-all cursor-pointer ${
                               fIdx === frameIdx
                                 ? 'border-emerald-400 opacity-100'
                                 : 'border-white/10 opacity-50 hover:opacity-85'
@@ -952,9 +1023,9 @@ const OutcomeCaseCard: React.FC<{
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.2 }}
-                  className="rounded-xl border border-white/[0.1] bg-[#0c1222] bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:16px_16px] p-5 sm:p-6 space-y-4 min-h-[290px] flex flex-col justify-between"
+                  className="flex-1 rounded-xl border border-white/[0.1] bg-[#0c1222] bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:16px_16px] p-5 space-y-3.5 min-h-[290px] flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
                     <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
                       <Layers className="w-3.5 h-3.5" />
                       <span className="uppercase tracking-[0.12em]">Process &amp; Architecture</span>
@@ -962,7 +1033,7 @@ const OutcomeCaseCard: React.FC<{
                     <span className="text-[11px] font-mono text-slate-400">{proj.status}</span>
                   </div>
 
-                  <div className="space-y-3.5">
+                  <div className="space-y-3 flex-1 flex flex-col justify-center">
                     {brief.processSteps.map((step) => (
                       <div
                         key={step.step}
@@ -1199,14 +1270,26 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
 
               {/* Actions */}
               <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => onLaunchDemo(activeProj)}
-                  className="btn-unstyled min-h-[40px] px-4 py-2 rounded-xl bg-[#f4f2ec] hover:bg-white text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>Live Demo</span>
-                </button>
+                {getSafeLiveDemoUrl(activeProj.liveUrl) ? (
+                  <a
+                    href={getSafeLiveDemoUrl(activeProj.liveUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#f4f2ec] hover:bg-white text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Live Demo</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onLaunchDemo(activeProj)}
+                    className="btn-unstyled min-h-[40px] px-4 py-2 rounded-xl bg-[#f4f2ec] hover:bg-white text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Live Demo</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onOpen(activeProj)}

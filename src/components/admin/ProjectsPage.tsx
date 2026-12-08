@@ -9,7 +9,7 @@ import {
 import { ProjectItem } from '../../data/cmsMockData';
 import ImageUploader from '../ImageUploader';
 import MediaLibraryModal from './MediaLibraryModal';
-import { saveProfilePatch } from '../../utils/profileSync';
+import { readLocalProfileOverrides, saveProfilePatch } from '../../utils/profileSync';
 import {
   CircularCarouselConfig,
   DEFAULT_CAROUSEL_CONFIG,
@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_PROJECTS_SHOWCASE_CONFIG,
   PROJECTS_ANIMATION_STYLES,
+  ProjectCardDefaultTab,
   ProjectShowcaseStyle,
   ProjectsShowcaseConfig,
   sanitizeProjectsShowcaseConfig,
@@ -69,9 +70,10 @@ export default function ProjectsPage({
 
   // Projects Showcase & Animation Studio State (Synced with /api/profile)
   const [showCarouselConfig, setShowCarouselConfig] = useState(false);
-  const [showcaseConfig, setShowcaseConfig] = useState<ProjectsShowcaseConfig>(() => ({
-    ...DEFAULT_PROJECTS_SHOWCASE_CONFIG,
-  }));
+  const [showcaseConfig, setShowcaseConfig] = useState<ProjectsShowcaseConfig>(() => {
+    const localOverrides = readLocalProfileOverrides();
+    return sanitizeProjectsShowcaseConfig(localOverrides?.projectsShowcaseConfig);
+  });
   const [carouselConfig, setCarouselConfig] = useState<CircularCarouselConfig>(() => ({
     ...DEFAULT_CAROUSEL_CONFIG,
   }));
@@ -79,6 +81,11 @@ export default function ProjectsPage({
   const [carouselSavedSuccess, setCarouselSavedSuccess] = useState(false);
 
   useEffect(() => {
+    const parseTs = (v: unknown) => {
+      if (typeof v !== 'string' || !v) return 0;
+      const t = Date.parse(v);
+      return Number.isFinite(t) ? t : 0;
+    };
     fetch(`/api/profile?t=${Date.now()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -86,7 +93,12 @@ export default function ProjectsPage({
           if (data.projectsBadge !== undefined) setProjectsBadge(data.projectsBadge);
           if (data.projectsHeading !== undefined) setProjectsHeading(data.projectsHeading);
           if (data.projectsSubtitle !== undefined) setProjectsSubtitle(data.projectsSubtitle);
-          if (data.projectsShowcaseConfig) {
+          const localOverrides = readLocalProfileOverrides();
+          const localTs = parseTs(localOverrides?.updatedAt);
+          const serverTs = parseTs(data.updatedAt);
+          if (localOverrides?.projectsShowcaseConfig && localTs > serverTs) {
+            setShowcaseConfig(sanitizeProjectsShowcaseConfig(localOverrides.projectsShowcaseConfig));
+          } else if (data.projectsShowcaseConfig) {
             setShowcaseConfig(sanitizeProjectsShowcaseConfig(data.projectsShowcaseConfig));
           }
           if (data.projectsCarouselConfig) {
@@ -146,6 +158,15 @@ export default function ProjectsPage({
     await handleSaveCarouselConfig(nextShowcase);
   };
 
+  const handleQuickSelectDefaultTab = async (tab: ProjectCardDefaultTab) => {
+    const nextShowcase: ProjectsShowcaseConfig = {
+      ...showcaseConfig,
+      defaultCardTab: tab,
+    };
+    setShowcaseConfig(nextShowcase);
+    await handleSaveCarouselConfig(nextShowcase);
+  };
+
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
@@ -183,6 +204,10 @@ export default function ProjectsPage({
   const [role, setRole] = useState('');
   const [architectureType, setArchitectureType] = useState('');
   const [metricsBadge, setMetricsBadge] = useState('');
+  const [problemStatement, setProblemStatement] = useState('');
+  const [contributionSummary, setContributionSummary] = useState('');
+  const [outcomeSummary, setOutcomeSummary] = useState('');
+  const [processNotes, setProcessNotes] = useState<string[]>([]);
   const [highlights, setHighlights] = useState<string[]>([]);
   const [metrics, setMetrics] = useState<Array<{ label: string; value: string }>>([]);
   const [deploymentLogs, setDeploymentLogs] = useState<string[]>([]);
@@ -377,6 +402,10 @@ export default function ProjectsPage({
     setRole('');
     setArchitectureType('');
     setMetricsBadge('');
+    setProblemStatement('');
+    setContributionSummary('');
+    setOutcomeSummary('');
+    setProcessNotes([]);
     setHighlights([]);
     setMetrics([]);
     setDeploymentLogs([]);
@@ -411,6 +440,10 @@ export default function ProjectsPage({
     setRole(project.role || '');
     setArchitectureType(project.architectureType || '');
     setMetricsBadge(project.metricsBadge || '');
+    setProblemStatement(project.problemStatement || '');
+    setContributionSummary(project.contributionSummary || '');
+    setOutcomeSummary(project.outcomeSummary || '');
+    setProcessNotes(Array.isArray(project.processNotes) ? [...project.processNotes] : []);
     setHighlights(Array.isArray(project.highlights) ? [...project.highlights] : []);
     setMetrics(Array.isArray(project.metrics) ? [...project.metrics] : []);
     setDeploymentLogs(Array.isArray(project.deploymentLogs) ? [...project.deploymentLogs] : []);
@@ -602,6 +635,10 @@ export default function ProjectsPage({
         role: role.trim(),
         architectureType: architectureType.trim(),
         metricsBadge: metricsBadge.trim(),
+        problemStatement: problemStatement.trim(),
+        contributionSummary: contributionSummary.trim(),
+        outcomeSummary: outcomeSummary.trim(),
+        processNotes: processNotes.map((n) => n.trim()).filter(Boolean),
         highlights: highlights.map((h) => h.trim()).filter(Boolean),
         metrics: metrics.filter((m) => m.label.trim() || m.value.trim()),
         deploymentLogs: deploymentLogs.map((l) => l.trim()).filter(Boolean),
@@ -1048,6 +1085,98 @@ export default function ProjectsPage({
               {errors.description && (
                 <span className="text-[10px] font-mono text-rose-400">{errors.description}</span>
               )}
+            </div>
+
+            {/* Case Study Summary & Process Notes Editor */}
+            <div className="p-4 rounded-2xl bg-slate-950/50 border border-slate-800/80 space-y-4">
+              <div>
+                <h4 className="text-xs font-mono font-bold text-slate-200">
+                  Outcome Card Summary &amp; Process Notes
+                </h4>
+                <p className="text-[10px] font-mono text-slate-500">
+                  Customize the Problem, Contribution, Measurable Result, and Process &amp; Architecture notes shown on the project card.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-mono text-slate-400 block">Problem Statement</label>
+                  <textarea
+                    rows={2}
+                    value={problemStatement}
+                    onChange={(e) => setProblemStatement(e.target.value)}
+                    placeholder="What challenge did teams or users face before this system?"
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-mono text-slate-400 block">My Contribution</label>
+                  <textarea
+                    rows={2}
+                    value={contributionSummary}
+                    onChange={(e) => setContributionSummary(e.target.value)}
+                    placeholder="What did you architect, build, and ship?"
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-mono text-slate-400 block">Measurable Result</label>
+                <input
+                  type="text"
+                  value={outcomeSummary}
+                  onChange={(e) => setOutcomeSummary(e.target.value)}
+                  placeholder="e.g. Cut post-meeting documentation overhead by 78% with automated recaps."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
+                />
+              </div>
+
+              <div className="space-y-2 pt-1 border-t border-slate-800/60">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-semibold text-slate-300">
+                    Process &amp; Architecture Notes ({processNotes.length}/3)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setProcessNotes((prev) => (prev.length < 3 ? [...prev, ''] : prev))}
+                    disabled={processNotes.length >= 3}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Add Note
+                  </button>
+                </div>
+                {processNotes.length > 0 && (
+                  <div className="space-y-2">
+                    {processNotes.map((note, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-xs font-mono text-emerald-400 w-6 text-right">
+                          0{idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={note}
+                          onChange={(e) => {
+                            const next = [...processNotes];
+                            next[idx] = e.target.value;
+                            setProcessNotes(next);
+                          }}
+                          placeholder={`Step 0${idx + 1} architecture or process note...`}
+                          className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setProcessNotes(processNotes.filter((_, i) => i !== idx))}
+                          className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 cursor-pointer"
+                          title="Delete Note"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Key Engineering Highlights Builder (Add / Edit / Delete Bullet Points) */}
@@ -1697,6 +1826,38 @@ export default function ProjectsPage({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Instant Default Card View Toggle (Product UI vs Process & Notes) */}
+              <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="text-[11px] font-mono text-slate-400">
+                  <span className="text-slate-200 font-semibold">Default Case Card Panel:</span>{' '}
+                  Choose whether project cards open on <span className="text-slate-200">Product UI</span> or <span className="text-emerald-300">Process &amp; Notes</span> on the live portfolio.
+                </div>
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-white/[0.08]">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSelectDefaultTab('ui')}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      showcaseConfig.defaultCardTab !== 'process'
+                        ? 'bg-emerald-500 text-slate-950 font-bold'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Product UI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSelectDefaultTab('process')}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      showcaseConfig.defaultCardTab === 'process'
+                        ? 'bg-emerald-500 text-slate-950 font-bold'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Process &amp; Notes
+                  </button>
+                </div>
               </div>
             </div>
 
