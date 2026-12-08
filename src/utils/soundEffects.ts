@@ -1,20 +1,24 @@
 /**
  * Sound Effects & Ambient Space Audio Engine using Web Audio API
- * Generates tactile, sci-fi UI feedback and a subtle, low-volume continuous
- * 'ambient space' atmospheric drone loop without external audio dependencies.
+ * Mobile-safe (iOS Safari + Android Chrome) gesture unlocking, midrange-balanced
+ * atmospheric synthesis audible on smartphone speakers, and crisp tactile UI feedback.
  */
 
 class SoundEffectsEngine {
   private ctx: AudioContext | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private muted: boolean = false;
-  private volume: number = 0.15; // Pleasant, non-intrusive UI SFX volume
+  private volume: number = 0.24; // Crisp, audible UI SFX on mobile & desktop
 
   // Ambient Space Loop Nodes
   private ambientPlaying: boolean = false;
+  private pendingAutoResume: boolean = false;
   private ambientMasterGain: GainNode | null = null;
   private ambientOscillators: OscillatorNode[] = [];
   private ambientNoiseSource: AudioBufferSourceNode | null = null;
-  private ambientVolume: number = 0.038; // Subtle, low-volume atmospheric pad
+  private ambientChimeTimer: ReturnType<typeof setInterval> | null = null;
+  private ambientVolume: number = 0.22; // Balanced warm loudness audible on phone speakers
+  private gestureListenersBound: boolean = false;
 
   constructor() {
     try {
@@ -23,12 +27,61 @@ class SoundEffectsEngine {
         this.muted = saved === 'true';
       }
       const savedAmbient = localStorage.getItem('portfolio_ambient_space');
+      // Do NOT claim ambientPlaying=true before an AudioContext is actually running.
+      // Instead remember the user's preference and auto-resume cleanly on their first tap/click.
       if (savedAmbient === 'true' && !this.muted) {
-        this.ambientPlaying = true;
+        this.pendingAutoResume = true;
       }
     } catch {
       this.muted = false;
     }
+
+    this.bindLifecycleListeners();
+  }
+
+  private bindLifecycleListeners(): void {
+    if (typeof window === 'undefined' || this.gestureListenersBound) return;
+    this.gestureListenersBound = true;
+
+    const handleFirstGesture = () => {
+      if (this.pendingAutoResume && !this.muted && !this.ambientPlaying) {
+        this.pendingAutoResume = false;
+        this.startAmbientSpace();
+      } else if (this.ctx && this.isContextPaused(this.ctx)) {
+        this.unlockAudioContext(this.ctx);
+      }
+      if (!this.pendingAutoResume) {
+        window.removeEventListener('pointerdown', handleFirstGesture, true);
+        window.removeEventListener('touchstart', handleFirstGesture, true);
+        window.removeEventListener('click', handleFirstGesture, true);
+        window.removeEventListener('keydown', handleFirstGesture, true);
+      }
+    };
+
+    window.addEventListener('pointerdown', handleFirstGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', handleFirstGesture, { capture: true, passive: true });
+    window.addEventListener('click', handleFirstGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', handleFirstGesture, { capture: true, passive: true });
+
+    // Resume mobile AudioContext when returning from background / screen lock
+    const handleVisibilityResume = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        if (this.ambientPlaying && !this.muted && this.ctx) {
+          this.unlockAudioContext(this.ctx);
+          this.ensureAmbientGainAudible();
+        }
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityResume);
+    }
+    window.addEventListener('pageshow', handleVisibilityResume);
+  }
+
+  private isContextPaused(ctx: AudioContext): boolean {
+    const state = ctx.state as string;
+    return state === 'suspended' || state === 'interrupted';
   }
 
   private notifyListeners() {
@@ -37,24 +90,93 @@ class SoundEffectsEngine {
         new CustomEvent('ambient-audio-state-changed', {
           detail: {
             muted: this.muted,
-            ambientPlaying: this.ambientPlaying
-          }
+            ambientPlaying: this.ambientPlaying,
+          },
         })
       );
     }
   }
 
+  /**
+   * Standard iOS Safari & Android Chrome Web Audio unlock:
+   * resumes suspended/interrupted context and plays a 1-sample silent buffer synchronously
+   * inside the active user gesture so mobile hardware audio output engages immediately.
+   */
+  private unlockAudioContext(ctx: AudioContext): void {
+    try {
+      if (this.isContextPaused(ctx)) {
+        const resumePromise = ctx.resume();
+        if (resumePromise && typeof resumePromise.then === 'function') {
+          resumePromise
+            .then(() => {
+              if (this.ambientPlaying && !this.muted) {
+                this.ensureAmbientGainAudible();
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      const silentBuffer = ctx.createBuffer(1, 1, Math.max(22050, ctx.sampleRate || 44100));
+      const source = ctx.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      // Ignore unlock edge cases
+    }
+  }
+
+  private ensureAmbientGainAudible(): void {
+    if (!this.ctx || !this.ambientMasterGain || !this.ambientPlaying || this.muted) return;
+    try {
+      const now = this.ctx.currentTime;
+      const currentVal = this.ambientMasterGain.gain.value;
+      if (currentVal < this.ambientVolume * 0.5) {
+        this.ambientMasterGain.gain.cancelScheduledValues(now);
+        this.ambientMasterGain.gain.setValueAtTime(Math.max(0.0001, currentVal), now);
+        this.ambientMasterGain.gain.linearRampToValueAtTime(this.ambientVolume, now + 0.8);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private getOutputNode(ctx: AudioContext): AudioNode {
+    if (!this.compressor) {
+      try {
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-16, ctx.currentTime);
+        comp.knee.setValueAtTime(18, ctx.currentTime);
+        comp.ratio.setValueAtTime(4, ctx.currentTime);
+        comp.attack.setValueAtTime(0.01, ctx.currentTime);
+        comp.release.setValueAtTime(0.2, ctx.currentTime);
+        comp.connect(ctx.destination);
+        this.compressor = comp;
+      } catch {
+        return ctx.destination;
+      }
+    }
+    return this.compressor;
+  }
+
   private initContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     try {
-      if (!this.ctx) {
+      if (!this.ctx || this.ctx.state === 'closed') {
         const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
         if (AudioCtx) {
           this.ctx = new AudioCtx();
+          this.compressor = null;
+          this.ctx.onstatechange = () => {
+            if (this.ctx?.state === 'running' && this.ambientPlaying && !this.muted) {
+              this.ensureAmbientGainAudible();
+            }
+          };
         }
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume();
+      if (this.ctx) {
+        this.unlockAudioContext(this.ctx);
       }
       return this.ctx;
     } catch {
@@ -71,14 +193,49 @@ class SoundEffectsEngine {
   }
 
   /**
-   * Starts the subtle, low-volume 'ambient space' audio loop.
-   * Synthesizes a warm cosmic pad (A1/E2/A2/E3 harmonic drone + slow 0.08Hz LFO filter sweep + cosmic air texture).
+   * Plays a gentle, bell-like ambient shimmer note in A-minor pentatonic.
+   * Midrange frequencies (440–880 Hz) ensure clear, pleasant audibility on phone speakers.
+   */
+  private triggerAmbientShimmer(): void {
+    if (!this.ambientPlaying || this.muted || !this.ctx || !this.ambientMasterGain) return;
+    if (this.ctx.state !== 'running') return;
+
+    try {
+      const notes = [440.0, 523.25, 587.33, 659.25, 783.99, 880.0]; // A4, C5, D5, E5, G5, A5
+      const freq = notes[Math.floor(Math.random() * notes.length)];
+      const now = this.ctx.currentTime;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+
+      osc.connect(gain);
+      gain.connect(this.ambientMasterGain);
+
+      osc.start(now);
+      osc.stop(now + 2.7);
+    } catch {
+      // ignore transient note errors
+    }
+  }
+
+  /**
+   * Starts the ambient space atmospheric music loop.
+   * Midrange-rich A-minor9 cosmic pad + slow breathing filter + subtle pentatonic shimmer
+   * engineered to sound lush on both desktop speakers and mobile phone speakers.
    */
   public startAmbientSpace(): boolean {
     const ctx = this.initContext();
     if (!ctx) return false;
 
     this.muted = false;
+    this.pendingAutoResume = false;
     try {
       localStorage.setItem('portfolio_sound_muted', 'false');
       localStorage.setItem('portfolio_ambient_space', 'true');
@@ -91,9 +248,15 @@ class SoundEffectsEngine {
       try {
         const now = ctx.currentTime;
         this.ambientMasterGain.gain.cancelScheduledValues(now);
-        this.ambientMasterGain.gain.setValueAtTime(this.ambientMasterGain.gain.value, now);
-        this.ambientMasterGain.gain.linearRampToValueAtTime(this.ambientVolume, now + 0.8);
+        this.ambientMasterGain.gain.setValueAtTime(
+          Math.max(0.0001, this.ambientMasterGain.gain.value),
+          now
+        );
+        this.ambientMasterGain.gain.linearRampToValueAtTime(this.ambientVolume, now + 0.7);
         this.ambientPlaying = true;
+        if (!this.ambientChimeTimer) {
+          this.ambientChimeTimer = setInterval(() => this.triggerAmbientShimmer(), 3400);
+        }
         this.notifyListeners();
         return true;
       } catch {
@@ -103,36 +266,38 @@ class SoundEffectsEngine {
 
     try {
       const now = ctx.currentTime;
+      const outputNode = this.getOutputNode(ctx);
 
       const masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(0.0001, now);
-      masterGain.gain.linearRampToValueAtTime(this.ambientVolume, now + 1.4);
-      masterGain.connect(ctx.destination);
+      masterGain.gain.linearRampToValueAtTime(this.ambientVolume, now + 1.1);
+      masterGain.connect(outputNode);
       this.ambientMasterGain = masterGain;
 
-      // Low-pass filter modulated by a slow respiration LFO (0.085 Hz ~ 12s period)
+      // Warm low-pass filter tuned to midrange (780–1520 Hz) so mobile speakers reproduce the pad clearly
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
-      padFilter.frequency.setValueAtTime(260, now);
-      padFilter.Q.setValueAtTime(1.8, now);
+      padFilter.frequency.setValueAtTime(1150, now);
+      padFilter.Q.setValueAtTime(1.1, now);
       padFilter.connect(masterGain);
 
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(0.085, now); // Slow cosmic breathing pulse
-      lfoGain.gain.setValueAtTime(110, now); // Sweeps cutoff between 150Hz and 370Hz
+      lfo.frequency.setValueAtTime(0.08, now); // Slow cosmic breathing pulse (~12.5s cycle)
+      lfoGain.gain.setValueAtTime(370, now); // Sweeps cutoff smoothly between 780Hz and 1520Hz
       lfo.connect(lfoGain);
       lfoGain.connect(padFilter.frequency);
       lfo.start(now);
 
-      // Harmonic frequencies for a deep-space A-minor9 / suspended fifth chord pad
+      // Harmonic A-minor9 chord voiced in phone-audible midrange + gentle low-end body
       const layers: Array<{ freq: number; type: OscillatorType; detune: number; gain: number }> = [
-        { freq: 55.0, type: 'sine', detune: 0, gain: 0.45 },       // A1 deep sub-bass foundation
-        { freq: 82.41, type: 'sine', detune: -4, gain: 0.32 },     // E2 fifth harmonic
-        { freq: 110.0, type: 'triangle', detune: 5, gain: 0.22 },  // A2 warm body
-        { freq: 164.81, type: 'sine', detune: -6, gain: 0.16 },    // E3 celestial shimmer
-        { freq: 246.94, type: 'sine', detune: 8, gain: 0.09 }      // B3 airy 9th overtone
+        { freq: 110.0, type: 'sine', detune: 0, gain: 0.22 },       // A2 warm body (headphones/desktop)
+        { freq: 220.0, type: 'triangle', detune: -4, gain: 0.26 },  // A3 rich midrange core
+        { freq: 329.63, type: 'sine', detune: 5, gain: 0.24 },      // E4 warm fifth (audible on mobile)
+        { freq: 440.0, type: 'sine', detune: -6, gain: 0.16 },      // A4 luminous octave
+        { freq: 493.88, type: 'sine', detune: 7, gain: 0.11 },      // B4 dreamy 9th overtone
+        { freq: 659.25, type: 'sine', detune: -3, gain: 0.06 },     // E5 airy top shimmer
       ];
 
       const oscList: OscillatorNode[] = [lfo];
@@ -150,8 +315,8 @@ class SoundEffectsEngine {
         oscList.push(osc);
       });
 
-      // Subtle cosmic air texture using filtered noise loop
-      const bufferSize = ctx.sampleRate * 3;
+      // Subtle atmospheric air texture in phone-audible band
+      const bufferSize = Math.floor(ctx.sampleRate * 2.5);
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const output = noiseBuffer.getChannelData(0);
       let b0 = 0;
@@ -162,7 +327,7 @@ class SoundEffectsEngine {
         b0 = 0.99765 * b0 + white * 0.099046;
         b1 = 0.96300 * b1 + white * 0.2965164;
         b2 = 0.57000 * b2 + white * 1.0526913;
-        output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.04;
+        output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.035;
       }
 
       const noiseNode = ctx.createBufferSource();
@@ -171,11 +336,11 @@ class SoundEffectsEngine {
 
       const noiseFilter = ctx.createBiquadFilter();
       noiseFilter.type = 'bandpass';
-      noiseFilter.frequency.setValueAtTime(320, now);
-      noiseFilter.Q.setValueAtTime(3.5, now);
+      noiseFilter.frequency.setValueAtTime(680, now);
+      noiseFilter.Q.setValueAtTime(2.4, now);
 
       const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(0.08, now);
+      noiseGain.gain.setValueAtTime(0.06, now);
 
       noiseNode.connect(noiseFilter);
       noiseFilter.connect(noiseGain);
@@ -185,6 +350,15 @@ class SoundEffectsEngine {
       this.ambientNoiseSource = noiseNode;
       this.ambientOscillators = oscList;
       this.ambientPlaying = true;
+
+      // Play an immediate gentle opening shimmer note + soft periodic notes
+      setTimeout(() => this.triggerAmbientShimmer(), 450);
+      if (this.ambientChimeTimer) clearInterval(this.ambientChimeTimer);
+      this.ambientChimeTimer = setInterval(() => this.triggerAmbientShimmer(), 3400);
+
+      // Re-verify gain shortly after async resume resolves on iOS/Android
+      setTimeout(() => this.ensureAmbientGainAudible(), 250);
+
       this.notifyListeners();
       return true;
     } catch {
@@ -197,6 +371,11 @@ class SoundEffectsEngine {
    */
   public stopAmbientSpace(): void {
     this.ambientPlaying = false;
+    this.pendingAutoResume = false;
+    if (this.ambientChimeTimer) {
+      clearInterval(this.ambientChimeTimer);
+      this.ambientChimeTimer = null;
+    }
     try {
       localStorage.setItem('portfolio_ambient_space', 'false');
     } catch {
@@ -207,13 +386,16 @@ class SoundEffectsEngine {
       try {
         const now = this.ctx.currentTime;
         this.ambientMasterGain.gain.cancelScheduledValues(now);
-        this.ambientMasterGain.gain.setValueAtTime(this.ambientMasterGain.gain.value, now);
-        this.ambientMasterGain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
+        this.ambientMasterGain.gain.setValueAtTime(
+          Math.max(0.0001, this.ambientMasterGain.gain.value),
+          now
+        );
+        this.ambientMasterGain.gain.linearRampToValueAtTime(0.0001, now + 0.4);
         setTimeout(() => {
           if (!this.ambientPlaying) {
             this.cleanupAmbientNodes();
           }
-        }, 500);
+        }, 450);
       } catch {
         this.cleanupAmbientNodes();
       }
@@ -224,6 +406,11 @@ class SoundEffectsEngine {
   }
 
   private cleanupAmbientNodes(): void {
+    if (this.ambientChimeTimer) {
+      clearInterval(this.ambientChimeTimer);
+      this.ambientChimeTimer = null;
+    }
+
     this.ambientOscillators.forEach((osc) => {
       try {
         osc.stop();
@@ -262,9 +449,11 @@ class SoundEffectsEngine {
       this.stopAmbientSpace();
       return false;
     } else {
-      this.startAmbientSpace();
-      this.playToggle(true);
-      return true;
+      const started = this.startAmbientSpace();
+      if (started) {
+        this.playToggle(true);
+      }
+      return started;
     }
   }
 
@@ -304,24 +493,25 @@ class SoundEffectsEngine {
   public playHover(freq = 1600) {
     if (this.muted) return;
     const ctx = this.initContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
 
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      const now = ctx.currentTime;
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.7, ctx.currentTime + 0.02);
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.7, now + 0.02);
 
-      gain.gain.setValueAtTime(this.volume * 0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.025);
+      gain.gain.setValueAtTime(this.volume * 0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
-      osc.start();
-      osc.stop(ctx.currentTime + 0.03);
+      osc.start(now);
+      osc.stop(now + 0.03);
     } catch {
       // silent catch
     }
@@ -336,19 +526,20 @@ class SoundEffectsEngine {
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      const now = ctx.currentTime;
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.4, ctx.currentTime + 0.04);
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.4, now + 0.045);
 
-      gain.gain.setValueAtTime(this.volume * 0.8, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+      gain.gain.setValueAtTime(this.volume * 0.85, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
-      osc.start();
-      osc.stop(ctx.currentTime + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.055);
     } catch {
       // silent catch
     }
@@ -363,19 +554,20 @@ class SoundEffectsEngine {
     try {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      const now = ctx.currentTime;
 
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(freq * 1.2, ctx.currentTime + 0.05);
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.linearRampToValueAtTime(freq * 1.2, now + 0.05);
 
-      gain.gain.setValueAtTime(this.volume * 0.7, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+      gain.gain.setValueAtTime(this.volume * 0.75, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
-      osc.start();
-      osc.stop(ctx.currentTime + 0.07);
+      osc.start(now);
+      osc.stop(now + 0.07);
     } catch {
       // silent catch
     }
@@ -395,20 +587,20 @@ class SoundEffectsEngine {
       osc1.type = 'sine';
       if (isOn) {
         osc1.frequency.setValueAtTime(520, now);
-        osc1.frequency.exponentialRampToValueAtTime(980, now + 0.08);
+        osc1.frequency.exponentialRampToValueAtTime(980, now + 0.085);
       } else {
         osc1.frequency.setValueAtTime(980, now);
-        osc1.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+        osc1.frequency.exponentialRampToValueAtTime(520, now + 0.085);
       }
 
       gain1.gain.setValueAtTime(this.volume * 0.9, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
 
       osc1.connect(gain1);
-      gain1.connect(ctx.destination);
+      gain1.connect(this.getOutputNode(ctx));
 
       osc1.start(now);
-      osc1.stop(now + 0.1);
+      osc1.stop(now + 0.105);
     } catch {
       // silent catch
     }
@@ -436,7 +628,7 @@ class SoundEffectsEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
       osc.start(now);
       osc.stop(now + 0.08);
@@ -460,11 +652,11 @@ class SoundEffectsEngine {
       osc.frequency.setValueAtTime(320, now);
       osc.frequency.exponentialRampToValueAtTime(840, now + 0.12);
 
-      gain.gain.setValueAtTime(this.volume * 0.6, now);
+      gain.gain.setValueAtTime(this.volume * 0.65, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
       osc.start(now);
       osc.stop(now + 0.14);
@@ -488,11 +680,11 @@ class SoundEffectsEngine {
       osc.frequency.setValueAtTime(740, now);
       osc.frequency.exponentialRampToValueAtTime(280, now + 0.09);
 
-      gain.gain.setValueAtTime(this.volume * 0.5, now);
+      gain.gain.setValueAtTime(this.volume * 0.55, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getOutputNode(ctx));
 
       osc.start(now);
       osc.stop(now + 0.11);
@@ -508,7 +700,7 @@ class SoundEffectsEngine {
     if (!ctx) return;
 
     try {
-      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
       const now = ctx.currentTime;
 
       notes.forEach((freq, idx) => {
@@ -518,11 +710,11 @@ class SoundEffectsEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + idx * 0.05);
 
-        gain.gain.setValueAtTime(this.volume * 0.6, now + idx * 0.05);
+        gain.gain.setValueAtTime(this.volume * 0.65, now + idx * 0.05);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.18);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getOutputNode(ctx));
 
         osc.start(now + idx * 0.05);
         osc.stop(now + idx * 0.05 + 0.2);

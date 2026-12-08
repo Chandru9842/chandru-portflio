@@ -15,20 +15,89 @@ export function getAdminAuthToken(): string {
   }
 }
 
+export function readLocalProfileOverrides(): Record<string, any> {
+  try {
+    const raw = localStorage.getItem('cms_profile_overrides');
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function mergeProfileObjects(
+  base: Record<string, any>,
+  patch: Record<string, any>
+): Record<string, any> {
+  const next: Record<string, any> = {
+    ...(base || {}),
+    ...(patch || {}),
+  };
+
+  if (patch?.sectionLayouts && typeof patch.sectionLayouts === 'object') {
+    next.sectionLayouts = {
+      ...((base?.sectionLayouts && typeof base.sectionLayouts === 'object')
+        ? base.sectionLayouts
+        : {}),
+      ...patch.sectionLayouts,
+      allowVisitorLayoutSwitch: false,
+    };
+  }
+
+  if (
+    patch?.projectsShowcaseConfig &&
+    typeof patch.projectsShowcaseConfig === 'object'
+  ) {
+    next.projectsShowcaseConfig = {
+      ...((base?.projectsShowcaseConfig &&
+      typeof base.projectsShowcaseConfig === 'object')
+        ? base.projectsShowcaseConfig
+        : {}),
+      ...patch.projectsShowcaseConfig,
+    };
+  }
+
+  if (
+    patch?.articlesShowcaseConfig &&
+    typeof patch.articlesShowcaseConfig === 'object'
+  ) {
+    next.articlesShowcaseConfig = {
+      ...((base?.articlesShowcaseConfig &&
+      typeof base.articlesShowcaseConfig === 'object')
+        ? base.articlesShowcaseConfig
+        : {}),
+      ...patch.articlesShowcaseConfig,
+    };
+  }
+
+  return next;
+}
+
 export function mergeLocalProfileCache(patch: Record<string, unknown>) {
   try {
-    const existingOverrides = JSON.parse(
-      localStorage.getItem('cms_profile_overrides') || '{}'
-    );
+    const nowIso = new Date().toISOString();
+    const stampedPatch: Record<string, any> = {
+      ...patch,
+      updatedAt: (patch as any)?.updatedAt || nowIso,
+    };
+    if (patch?.sectionLayouts && typeof patch.sectionLayouts === 'object') {
+      stampedPatch.sectionLayoutsUpdatedAt =
+        (patch as any)?.sectionLayoutsUpdatedAt || nowIso;
+    }
+
+    const existingOverrides = readLocalProfileOverrides();
+    const mergedOverrides = mergeProfileObjects(existingOverrides, stampedPatch);
     localStorage.setItem(
       'cms_profile_overrides',
-      JSON.stringify({ ...existingOverrides, ...patch })
+      JSON.stringify(mergedOverrides)
     );
+
     const cachedCombined = localStorage.getItem('cms_portfolio_combined_cache');
     if (cachedCombined) {
       const parsed = JSON.parse(cachedCombined);
       if (parsed && typeof parsed === 'object') {
-        parsed.profile = { ...(parsed.profile || {}), ...patch };
+        parsed.profile = mergeProfileObjects(parsed.profile || {}, stampedPatch);
         localStorage.setItem(
           'cms_portfolio_combined_cache',
           JSON.stringify(parsed)
@@ -42,7 +111,7 @@ export function mergeLocalProfileCache(patch: Record<string, unknown>) {
 
 export async function saveProfilePatch(
   patch: Record<string, unknown>
-): Promise<{ ok: boolean; profile?: Record<string, unknown> }> {
+): Promise<{ ok: boolean; status?: number; profile?: Record<string, unknown> }> {
   const token = getAdminAuthToken();
   const res = await fetch('/api/profile', {
     method: 'PUT',
@@ -54,11 +123,23 @@ export async function saveProfilePatch(
   });
 
   if (!res.ok) {
-    return { ok: false };
+    return { ok: false, status: res.status };
   }
 
   const savedProfile = await res.json().catch(() => null);
-  mergeLocalProfileCache(savedProfile ? { ...savedProfile, ...patch } : patch);
+  const nowIso = new Date().toISOString();
+  const mergedResult = mergeProfileObjects(savedProfile || {}, {
+    ...patch,
+    updatedAt: savedProfile?.updatedAt || nowIso,
+    ...(patch?.sectionLayouts
+      ? {
+          sectionLayoutsUpdatedAt:
+            savedProfile?.sectionLayoutsUpdatedAt || nowIso,
+        }
+      : {}),
+  });
+
+  mergeLocalProfileCache(mergedResult);
   notifyCmsUpdate();
-  return { ok: true, profile: savedProfile || patch };
+  return { ok: true, status: res.status, profile: mergedResult };
 }

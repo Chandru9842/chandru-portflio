@@ -1760,12 +1760,32 @@ app.get(["/health", "/api/health"], (req, res) => {
     
     if (!db.profile) db.profile = { ...initialProfile };
 
-    // Merge incoming properties directly to db.profile
+    // Merge incoming properties directly to db.profile (deep-merging layout configs)
+    const nowIso = new Date().toISOString();
     Object.keys(updated).forEach((key) => {
-      if (updated[key] !== undefined) {
+      if (updated[key] === undefined) return;
+      if (key === "sectionLayouts" && updated.sectionLayouts && typeof updated.sectionLayouts === "object") {
+        db.profile.sectionLayouts = {
+          ...(db.profile.sectionLayouts || {}),
+          ...updated.sectionLayouts,
+          allowVisitorLayoutSwitch: false
+        };
+        db.profile.sectionLayoutsUpdatedAt = nowIso;
+      } else if (key === "projectsShowcaseConfig" && updated.projectsShowcaseConfig && typeof updated.projectsShowcaseConfig === "object") {
+        db.profile.projectsShowcaseConfig = {
+          ...(db.profile.projectsShowcaseConfig || {}),
+          ...updated.projectsShowcaseConfig
+        };
+      } else if (key === "articlesShowcaseConfig" && updated.articlesShowcaseConfig && typeof updated.articlesShowcaseConfig === "object") {
+        db.profile.articlesShowcaseConfig = {
+          ...(db.profile.articlesShowcaseConfig || {}),
+          ...updated.articlesShowcaseConfig
+        };
+      } else {
         db.profile[key] = updated[key];
       }
     });
+    db.profile.updatedAt = nowIso;
 
     // Only synchronize aliases when only one side is explicitly provided
     if (updated.fullName !== undefined && updated.heroName === undefined) {

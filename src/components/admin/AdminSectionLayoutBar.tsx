@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Eye, LayoutGrid, Loader2 } from 'lucide-react';
-import { saveProfilePatch } from '../../utils/profileSync';
+import { AlertCircle, Check, Eye, LayoutGrid, Loader2 } from 'lucide-react';
+import {
+  readLocalProfileOverrides,
+  saveProfilePatch,
+} from '../../utils/profileSync';
 import {
   ABOUT_HERO_LAYOUTS,
   ACHIEVEMENTS_LAYOUTS,
@@ -23,6 +26,8 @@ interface AdminSectionLayoutBarProps {
   title: string;
   accent?: 'emerald' | 'amber';
   onSaved?: (message: string) => void;
+  onError?: (message: string) => void;
+  onProfileUpdated?: (updatedProfile: Record<string, unknown>) => void;
 }
 
 const OPTIONS_MAP: Record<AdminLayoutSectionKey, LayoutOptionMeta[]> = {
@@ -36,28 +41,56 @@ const OPTIONS_MAP: Record<AdminLayoutSectionKey, LayoutOptionMeta[]> = {
   testimonials: TESTIMONIALS_LAYOUTS,
 };
 
+function parseTs(value: unknown): number {
+  if (typeof value !== 'string' || !value) return 0;
+  const t = Date.parse(value);
+  return Number.isFinite(t) ? t : 0;
+}
+
 export default function AdminSectionLayoutBar({
   sectionKey,
   title,
   accent = 'emerald',
   onSaved,
+  onError,
+  onProfileUpdated,
 }: AdminSectionLayoutBarProps) {
-  const [layouts, setLayouts] = useState<SectionLayoutsConfig>(() =>
-    sanitizeSectionLayoutsConfig(null)
-  );
+  const [layouts, setLayouts] = useState<SectionLayoutsConfig>(() => {
+    const localOverrides = readLocalProfileOverrides();
+    return sanitizeSectionLayoutsConfig(localOverrides?.sectionLayouts);
+  });
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
     fetch(`/api/profile?t=${Date.now()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => {
-        if (p && typeof p === 'object') {
+        if (!active || !p || typeof p !== 'object') return;
+        const localOverrides = readLocalProfileOverrides();
+        const localTs = Math.max(
+          parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+          parseTs(localOverrides?.updatedAt)
+        );
+        const serverTs = Math.max(
+          parseTs(p.sectionLayoutsUpdatedAt),
+          parseTs(p.updatedAt)
+        );
+        // Preserve newer local admin layout selection if serverless container served stale db.json
+        if (localOverrides?.sectionLayouts && localTs > serverTs) {
+          setLayouts(sanitizeSectionLayoutsConfig(localOverrides.sectionLayouts));
+        } else {
           setLayouts(sanitizeSectionLayoutsConfig(p.sectionLayouts));
         }
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const options = OPTIONS_MAP[sectionKey];
@@ -65,21 +98,39 @@ export default function AdminSectionLayoutBar({
 
   const publish = async (nextLayoutId: string) => {
     const matchedOption = options.find((o) => o.id === nextLayoutId);
+    const localLatest = sanitizeSectionLayoutsConfig(
+      readLocalProfileOverrides()?.sectionLayouts || layouts
+    );
     const next: SectionLayoutsConfig = {
-      ...layouts,
+      ...localLatest,
       allowVisitorLayoutSwitch: false,
       [sectionKey]: nextLayoutId,
     };
     setLayouts(next);
     setSaving(true);
     setSavedFlag(false);
+    setErrorMsg(null);
     try {
       const res = await saveProfilePatch({ sectionLayouts: next });
       if (res.ok) {
         setSavedFlag(true);
-        setTimeout(() => setSavedFlag(false), 1800);
+        setTimeout(() => setSavedFlag(false), 2000);
+        if (res.profile) {
+          onProfileUpdated?.(res.profile);
+        }
         onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId}`);
+      } else {
+        const msg =
+          res.status === 401 || res.status === 403
+            ? 'Session expired. Please sign in again to save layout.'
+            : `Failed to save ${title} layout. Please try again.`;
+        setErrorMsg(msg);
+        onError?.(msg);
       }
+    } catch {
+      const msg = `Network error saving ${title} layout.`;
+      setErrorMsg(msg);
+      onError?.(msg);
     } finally {
       setSaving(false);
     }
@@ -110,9 +161,15 @@ export default function AdminSectionLayoutBar({
                   <Check className="w-3 h-3" /> Live
                 </span>
               )}
+              {!saving && errorMsg && (
+                <span className="text-[11px] font-mono text-rose-400 inline-flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> Save failed
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-400 truncate">
-              Admin-only layout control. Preview all designs live or click any layout to publish.
+              {errorMsg ||
+                'Admin-only layout control. Preview all designs live or click any layout to publish.'}
             </p>
           </div>
         </div>

@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  ArrowUpRight,
   Check,
   Copy,
-  ExternalLink,
   Grid2x2,
   LayoutGrid,
   List,
@@ -45,16 +43,6 @@ interface DerivedToolDossier {
 }
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
-
-function isSafeExternalUrl(url?: string): boolean {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url.trim());
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
 
 function deriveToolDossier(tool: ToolItem): DerivedToolDossier {
   const nameLower = (tool.name || '').toLowerCase();
@@ -190,8 +178,8 @@ export default function ToolsEcosystemWorkbench({
   defaultLayout = 'desk',
   allowVisitorLayoutSwitch = true,
   prefersReduced = false,
-  onSelectToolForModal,
-  soundFx,
+  onSelectToolForModal: _onSelectToolForModal,
+  soundFx: _soundFx,
 }: ToolsEcosystemWorkbenchProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -293,17 +281,12 @@ export default function ToolsEcosystemWorkbench({
   const handleCopyCommand = (toolId: number, command: string) => {
     navigator.clipboard?.writeText(command).catch(() => {});
     setCopiedId(toolId);
-    soundFx.playClick(700);
     setTimeout(() => {
       setCopiedId((prev) => (prev === toolId ? null : prev));
     }, 1800);
   };
 
   const activeDossier = activeTool ? deriveToolDossier(activeTool) : null;
-  const activeSafeUrl =
-    activeTool && isSafeExternalUrl(activeTool.officialWebsite)
-      ? activeTool.officialWebsite
-      : '';
 
   return (
     <div className="space-y-8">
@@ -357,7 +340,6 @@ export default function ToolsEcosystemWorkbench({
             type="button"
             onClick={() => {
               setFeaturedOnly((prev) => !prev);
-              soundFx.playClick();
             }}
             className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               featuredOnly
@@ -397,7 +379,6 @@ export default function ToolsEcosystemWorkbench({
                     aria-selected={isActive}
                     onClick={() => {
                       setViewMode(opt.id);
-                      soundFx.playClick(580);
                     }}
                     className={`min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
@@ -430,7 +411,6 @@ export default function ToolsEcosystemWorkbench({
                 type="button"
                 onClick={() => {
                   setSelectedCategory(cat);
-                  soundFx.playClick();
                 }}
                 className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
@@ -448,10 +428,10 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 1: Precision 1px Hairline Developer Desk + Live Command Spotlight */}
+      {/* VIEW 1: Precision 1px Hairline Developer Desk (Clean 2-Col Mobile Grid, Zero External Links/Sounds) */}
       {activeViewMode === 'desk' && filteredTools.length > 0 && (
         <div className="space-y-6">
-          {/* Focused Command & Specification Spotlight Bar */}
+          {/* Desktop-only Focused Specification Bar */}
           {activeTool && activeDossier && (
             <AnimatePresence mode="wait">
               <motion.div
@@ -460,7 +440,7 @@ export default function ToolsEcosystemWorkbench({
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-                className="rounded-2xl bg-[#090e1a] border border-white/[0.09] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+                className="hidden lg:grid rounded-2xl bg-[#090e1a] border border-white/[0.09] p-6 lg:grid-cols-12 gap-6 items-center"
               >
                 <div className="lg:col-span-7 flex items-start gap-4 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-slate-950 border border-white/[0.1] flex items-center justify-center p-2.5 shrink-0">
@@ -496,8 +476,8 @@ export default function ToolsEcosystemWorkbench({
                   </div>
                 </div>
 
-                {/* Live Copyable CLI Snippet + Links */}
-                <div className="lg:col-span-5 space-y-3">
+                {/* Live Copyable CLI Snippet */}
+                <div className="lg:col-span-5 space-y-2.5">
                   <div className="rounded-xl bg-slate-950 border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-emerald-300">
                       <Terminal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -524,96 +504,51 @@ export default function ToolsEcosystemWorkbench({
                       )}
                     </button>
                   </div>
-
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    {activeSafeUrl ? (
-                      <a
-                        href={activeSafeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-slate-400 hover:text-white inline-flex items-center gap-1.5 transition-colors"
-                      >
-                        <span>Official Docs</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <span className="font-mono text-slate-500 truncate">
-                        {activeDossier.workflowStage}
-                      </span>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectToolForModal(activeTool);
-                        soundFx.playModalOpen();
-                      }}
-                      className="font-mono font-semibold text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <span>Details</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="text-[11px] font-mono text-slate-500 truncate px-1">
+                    {activeDossier.workflowStage}
                   </div>
                 </div>
               </motion.div>
             </AnimatePresence>
           )}
 
-          {/* 1px Hairline Precision Bento Dock Grid (Linear / Vercel / Raycast Aesthetic) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden">
+          {/* 1px Hairline Precision Bento Grid — 2 Columns on Mobile, Zero External Links or Sounds */}
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden">
             {filteredTools.map((tool) => {
               const dossier = deriveToolDossier(tool);
               const isSelected = activeTool?.id === tool.id;
               return (
-                <button
+                <div
                   key={tool.id}
-                  type="button"
-                  onMouseEnter={() => {
-                    setActiveToolId(tool.id);
-                    soundFx.playHover();
-                  }}
-                  onFocus={() => setActiveToolId(tool.id)}
-                  onClick={() => {
-                    setActiveToolId(tool.id);
-                    onSelectToolForModal(tool);
-                    soundFx.playModalOpen();
-                  }}
-                  className={`group text-left p-5 transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-5 ${
+                  onMouseEnter={() => setActiveToolId(tool.id)}
+                  onClick={() => setActiveToolId(tool.id)}
+                  className={`group text-left p-3.5 sm:p-5 transition-colors duration-150 flex flex-col justify-between gap-3 sm:gap-4 ${
                     isSelected
                       ? 'bg-[#0f172a]'
                       : 'bg-[#070b14] hover:bg-[#0c1322]'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-2 shrink-0 transition-transform duration-150 group-hover:scale-105">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0 transition-transform duration-150 group-hover:scale-105">
                       <ToolIconRenderer tool={tool} />
                     </div>
-                    <ArrowUpRight
-                      className={`w-4 h-4 transition-colors shrink-0 ${
-                        isSelected
-                          ? 'text-emerald-400'
-                          : 'text-slate-600 group-hover:text-slate-300'
-                      }`}
-                    />
+                    {tool.isFeatured && (
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                    )}
                   </div>
 
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3
-                        className={`text-sm font-semibold tracking-tight truncate transition-colors ${
-                          isSelected
-                            ? 'text-white'
-                            : 'text-slate-200 group-hover:text-white'
-                        }`}
-                      >
-                        {tool.name}
-                      </h3>
-                      {tool.isFeatured && (
-                        <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-                      )}
-                    </div>
+                  <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                    <h3
+                      className={`text-xs sm:text-sm font-semibold tracking-tight truncate transition-colors ${
+                        isSelected
+                          ? 'text-white'
+                          : 'text-slate-200 group-hover:text-white'
+                      }`}
+                    >
+                      {tool.name}
+                    </h3>
 
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 truncate">
+                    <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-500 truncate">
                       <span className="truncate">{tool.category}</span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums shrink-0">
@@ -622,12 +557,12 @@ export default function ToolsEcosystemWorkbench({
                     </div>
 
                     {tool.description && (
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed pt-1">
+                      <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
                         {tool.description}
                       </p>
                     )}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -640,7 +575,7 @@ export default function ToolsEcosystemWorkbench({
           {workflowGroups.map(([stageName, stageTools]) => (
             <div
               key={stageName}
-              className="py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+              className="py-6 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start"
             >
               <div className="lg:col-span-3 space-y-1">
                 <h3 className="text-sm font-semibold text-white tracking-tight">
@@ -655,18 +590,11 @@ export default function ToolsEcosystemWorkbench({
               <div className="lg:col-span-9 divide-y divide-white/[0.06]">
                 {stageTools.map((tool) => {
                   const dossier = deriveToolDossier(tool);
-                  const safeUrl = isSafeExternalUrl(tool.officialWebsite)
-                    ? tool.officialWebsite
-                    : '';
 
                   return (
                     <div
                       key={tool.id}
-                      onClick={() => {
-                        onSelectToolForModal(tool);
-                        soundFx.playModalOpen();
-                      }}
-                      className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer group"
+                      className="py-3.5 sm:py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-9 h-9 rounded-lg bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1.5 shrink-0">
@@ -674,7 +602,7 @@ export default function ToolsEcosystemWorkbench({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
+                            <span className="text-sm font-semibold text-white truncate">
                               {tool.name}
                             </span>
                             <span className="text-[11px] font-mono text-slate-500">
@@ -691,10 +619,9 @@ export default function ToolsEcosystemWorkbench({
                       <div className="flex items-center gap-4 shrink-0 text-xs font-mono">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCopyCommand(tool.id, dossier.cliCommand);
-                          }}
+                          onClick={() =>
+                            handleCopyCommand(tool.id, dossier.cliCommand)
+                          }
                           className="text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           {copiedId === tool.id ? (
@@ -709,19 +636,6 @@ export default function ToolsEcosystemWorkbench({
                             </>
                           )}
                         </button>
-
-                        {safeUrl && (
-                          <a
-                            href={safeUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-slate-400 hover:text-emerald-300 inline-flex items-center gap-1 transition-colors"
-                          >
-                            <span>Docs</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
                       </div>
                     </div>
                   );
@@ -732,45 +646,36 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 3: Minimal Dock (Clean Studio Cards Grid) */}
+      {/* VIEW 3: Minimal Dock (Clean 2-Column Mobile Studio Cards Grid) */}
       {activeViewMode === 'compact-dock' && filteredTools.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
           {filteredTools.map((tool) => {
             const dossier = deriveToolDossier(tool);
             return (
-              <button
+              <div
                 key={tool.id}
-                type="button"
-                onClick={() => {
-                  onSelectToolForModal(tool);
-                  soundFx.playModalOpen();
-                }}
-                onMouseEnter={() => soundFx.playHover()}
-                className="group text-left rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-5 flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                className="group text-left rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.18] p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 transition-colors"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-2 shrink-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                     <ToolIconRenderer tool={tool} />
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {tool.isFeatured && (
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    )}
-                    <ArrowUpRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 transition-colors" />
-                  </div>
+                  {tool.isFeatured && (
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                  )}
                 </div>
-                <div className="space-y-1.5 min-w-0">
-                  <h3 className="text-base font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
+                <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                  <h3 className="text-xs sm:text-base font-bold text-white truncate">
                     {tool.name}
                   </h3>
-                  <div className="text-[11px] font-mono text-slate-500">
+                  <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 truncate">
                     {tool.category} · {dossier.yearsLabel}
                   </div>
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed pt-1">
+                  <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
                     {tool.description || dossier.useCases.join(' · ')}
                   </p>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -781,17 +686,10 @@ export default function ToolsEcosystemWorkbench({
         <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
           {filteredTools.map((tool, idx) => {
             const dossier = deriveToolDossier(tool);
-            const safeUrl = isSafeExternalUrl(tool.officialWebsite)
-              ? tool.officialWebsite
-              : '';
             return (
               <div
                 key={tool.id}
-                onClick={() => {
-                  onSelectToolForModal(tool);
-                  soundFx.playModalOpen();
-                }}
-                className="py-4 px-2 -mx-2 rounded-xl hover:bg-white/[0.025] grid grid-cols-1 lg:grid-cols-12 gap-4 items-center cursor-pointer group transition-colors"
+                className="py-3.5 sm:py-4 px-2 -mx-2 rounded-xl hover:bg-white/[0.025] grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-center group transition-colors"
               >
                 <div className="lg:col-span-4 flex items-center gap-3 min-w-0">
                   <span className="text-xs font-mono text-slate-600 tabular-nums w-6 shrink-0">
@@ -801,7 +699,7 @@ export default function ToolsEcosystemWorkbench({
                     <ToolIconRenderer tool={tool} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
+                    <div className="text-sm font-semibold text-white truncate">
                       {tool.name}
                     </div>
                     <div className="text-[11px] font-mono text-slate-500 truncate">
@@ -819,10 +717,7 @@ export default function ToolsEcosystemWorkbench({
                 <div className="lg:col-span-2 flex items-center justify-end gap-3 text-xs font-mono">
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleCopyCommand(tool.id, dossier.cliCommand);
-                    }}
+                    onClick={() => handleCopyCommand(tool.id, dossier.cliCommand)}
                     className="text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                   >
                     {copiedId === tool.id ? (
@@ -837,18 +732,6 @@ export default function ToolsEcosystemWorkbench({
                       </>
                     )}
                   </button>
-                  {safeUrl && (
-                    <a
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-slate-400 hover:text-emerald-300"
-                      aria-label={`Open ${tool.name} documentation`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
                 </div>
               </div>
             );

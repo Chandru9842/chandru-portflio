@@ -1110,7 +1110,7 @@ export default function CertificationsAchievementsShowcase({
                   className="group grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl border border-white/[0.09] bg-[#090e1a] overflow-hidden cursor-pointer hover:border-white/[0.2] transition-colors"
                 >
                   {/* Left Visual Frame */}
-                  <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-[320px] bg-slate-950 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08]">
+                  <div className="lg:col-span-5 relative h-40 sm:h-52 lg:h-auto lg:min-h-[300px] bg-slate-950 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/[0.08]">
                     {leadAchievement.imageUrl ? (
                       <SkillMediaRenderer
                         src={leadAchievement.imageUrl}
@@ -1119,8 +1119,8 @@ export default function CertificationsAchievementsShowcase({
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                       />
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-950">
-                        <Trophy className="w-10 h-10 text-amber-300/70 mb-3" />
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-950">
+                        <Trophy className="w-8 h-8 sm:w-10 sm:h-10 text-amber-300/70 mb-2.5" />
                         <span className="text-xs font-mono text-slate-400">
                           {leadAchievement.organization}
                         </span>
@@ -1130,44 +1130,49 @@ export default function CertificationsAchievementsShowcase({
                   </div>
 
                   {/* Right Editorial Narrative */}
-                  <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                  <div className="lg:col-span-7 p-4 sm:p-7 flex flex-col justify-between gap-3.5 sm:gap-5">
+                    <div className="space-y-2 sm:space-y-3">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs font-mono text-slate-400">
                         <span className="text-amber-300 font-semibold">
                           {leadAchievement.badge ||
                             (leadAchievement.featured ? 'Featured Honor' : leadAchievement.category)}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{leadAchievement.organization}</span>
+                        <span className="truncate max-w-[180px] sm:max-w-none">{leadAchievement.organization}</span>
                         {dateLabel && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{dateLabel}</span>
+                            <span className="tabular-nums whitespace-nowrap">{dateLabel}</span>
                           </>
                         )}
                       </div>
 
-                      <h3 className="text-2xl sm:text-3xl font-bold text-white group-hover:text-amber-200 transition-colors tracking-tight leading-snug text-balance">
+                      <h3 className="text-lg sm:text-2xl lg:text-3xl font-bold text-white group-hover:text-amber-200 transition-colors tracking-tight leading-snug text-balance">
                         {leadAchievement.title}
                       </h3>
 
                       {leadAchievement.subtitle && (
-                        <p className="text-sm text-slate-300 font-medium">
+                        <p className="text-xs sm:text-sm text-slate-300 font-medium">
                           {leadAchievement.subtitle}
                         </p>
                       )}
 
-                      <p className="text-sm text-slate-400 leading-relaxed max-w-2xl">
+                      <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl line-clamp-3 sm:line-clamp-none">
                         {leadAchievement.description || leadAchievement.shortDescription}
                       </p>
 
                       {tags.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-slate-400 pt-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] sm:text-xs font-mono text-slate-400 pt-0.5">
                           {tags.map((t, i) => (
                             <React.Fragment key={`${t}-${i}`}>
-                              <span className="text-slate-300">{t}</span>
+                              <span className={`text-slate-300 ${i >= 3 ? 'hidden sm:inline' : ''}`}>{t}</span>
                               {i < tags.length - 1 && (
-                                <span className="text-slate-600" aria-hidden="true">·</span>
+                                <span
+                                  className={`text-slate-600 ${i >= 2 ? 'hidden sm:inline' : ''}`}
+                                  aria-hidden="true"
+                                >
+                                  ·
+                                </span>
                               )}
                             </React.Fragment>
                           ))}
@@ -1175,10 +1180,10 @@ export default function CertificationsAchievementsShowcase({
                       )}
                     </div>
 
-                    <div className="pt-4 border-t border-white/[0.08] flex items-center justify-between gap-4 text-xs font-mono">
-                      <span className="text-white group-hover:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors">
+                    <div className="pt-3 sm:pt-4 border-t border-white/[0.08] flex items-center justify-between gap-3 text-xs font-mono">
+                      <span className="text-white group-hover:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap">
                         <span>Read Full Story</span>
-                        <ArrowUpRight className="w-4 h-4" />
+                        <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </span>
 
                       {safeProofUrl && (
@@ -1186,10 +1191,11 @@ export default function CertificationsAchievementsShowcase({
                           href={safeProofUrl}
                           target="_blank"
                           rel="noopener noreferrer"
+                          data-compact-btn="true"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-slate-400 hover:text-white inline-flex items-center gap-1 transition-colors"
+                          className="text-slate-400 hover:text-white inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                         >
-                          <span>Verification</span>
+                          <span>Verify</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       )}
@@ -1220,11 +1226,11 @@ export default function CertificationsAchievementsShowcase({
                         soundFx.playModalOpen();
                       }}
                       onMouseEnter={() => soundFx.playHover()}
-                      className="group bg-[#070b14] hover:bg-[#0c1322] p-6 sm:p-7 flex flex-col justify-between gap-5 cursor-pointer transition-colors"
+                      className="group bg-[#070b14] hover:bg-[#0c1322] p-4 sm:p-6 flex flex-col justify-between gap-3.5 sm:gap-5 cursor-pointer transition-colors"
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                      <div className="space-y-2.5 sm:space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs font-mono text-slate-400">
                             <span className="text-amber-300 font-semibold">
                               {item.badge || item.category}
                             </span>
@@ -1241,9 +1247,9 @@ export default function CertificationsAchievementsShowcase({
                           <ArrowUpRight className="w-4 h-4 text-slate-600 group-hover:text-amber-300 transition-colors shrink-0" />
                         </div>
 
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-3 sm:gap-4">
                           {item.imageUrl && (
-                            <div className="w-20 h-16 rounded-lg overflow-hidden bg-slate-950 border border-white/[0.08] shrink-0">
+                            <div className="w-16 h-14 sm:w-20 sm:h-16 rounded-lg overflow-hidden bg-slate-950 border border-white/[0.08] shrink-0">
                               <SkillMediaRenderer
                                 src={item.imageUrl}
                                 alt={item.title}
@@ -1253,29 +1259,29 @@ export default function CertificationsAchievementsShowcase({
                             </div>
                           )}
 
-                          <div className="min-w-0 space-y-1">
-                            <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-amber-200 transition-colors leading-snug">
+                          <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                            <h3 className="text-sm sm:text-lg font-bold text-white group-hover:text-amber-200 transition-colors leading-snug">
                               {item.title}
                             </h3>
                             {item.subtitle && (
-                              <p className="text-xs text-slate-400">
+                              <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-1">
                                 {item.subtitle}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <p className="text-sm text-slate-400 leading-relaxed line-clamp-3">
+                        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed line-clamp-2 sm:line-clamp-3">
                           {item.shortDescription || item.description}
                         </p>
                       </div>
 
-                      <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between gap-4 text-xs font-mono">
-                        <div className="flex flex-wrap items-center gap-x-2 text-slate-500 truncate">
-                          {tags.map((t, i) => (
+                      <div className="pt-3 sm:pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3 text-[11px] sm:text-xs font-mono">
+                        <div className="flex flex-wrap items-center gap-x-1.5 text-slate-500 truncate">
+                          {tags.slice(0, 3).map((t, i) => (
                             <React.Fragment key={`${t}-${i}`}>
                               <span>{t}</span>
-                              {i < tags.length - 1 && (
+                              {i < Math.min(tags.length, 3) - 1 && (
                                 <span aria-hidden="true">·</span>
                               )}
                             </React.Fragment>
@@ -1287,6 +1293,7 @@ export default function CertificationsAchievementsShowcase({
                             href={safeProofUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            data-compact-btn="true"
                             onClick={(e) => e.stopPropagation()}
                             className="text-slate-400 hover:text-white inline-flex items-center gap-1 shrink-0 transition-colors"
                           >
@@ -1318,7 +1325,7 @@ export default function CertificationsAchievementsShowcase({
                   className="group rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] overflow-hidden flex flex-col justify-between cursor-pointer transition-colors"
                 >
                   <div>
-                    <div className="h-44 bg-slate-950 border-b border-white/[0.08] overflow-hidden relative">
+                    <div className="h-36 sm:h-44 bg-slate-950 border-b border-white/[0.08] overflow-hidden relative">
                       {item.imageUrl ? (
                         <SkillMediaRenderer
                           src={item.imageUrl}
@@ -1327,34 +1334,35 @@ export default function CertificationsAchievementsShowcase({
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+                        <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center">
                           <Trophy className="w-8 h-8 text-amber-300/70 mb-2" />
                           <span className="text-xs font-mono text-slate-400">{item.organization}</span>
                         </div>
                       )}
                     </div>
-                    <div className="p-5 space-y-2.5">
+                    <div className="p-4 sm:p-5 space-y-2">
                       <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                         <span className="text-amber-300 font-semibold truncate">
                           {item.badge || item.category}
                         </span>
                         {dateLabel && <span className="tabular-nums shrink-0">{dateLabel}</span>}
                       </div>
-                      <h3 className="text-base font-bold text-white group-hover:text-amber-200 transition-colors leading-snug">
+                      <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-amber-200 transition-colors leading-snug">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">
+                      <p className="text-xs text-slate-400 leading-relaxed line-clamp-2 sm:line-clamp-3">
                         {item.shortDescription || item.description}
                       </p>
                     </div>
                   </div>
-                  <div className="px-5 py-3.5 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono">
+                  <div className="px-4 sm:px-5 py-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono">
                     <span className="text-slate-400 truncate">{item.organization}</span>
                     {safeProofUrl ? (
                       <a
                         href={safeProofUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-compact-btn="true"
                         onClick={(e) => e.stopPropagation()}
                         className="text-amber-300 hover:text-amber-200 inline-flex items-center gap-1 shrink-0"
                       >

@@ -3027,11 +3027,57 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         }
       } catch (e) {}
 
-      // Server profile is authoritative so Admin edits always appear immediately on the live website
-      const finalProfile = data.profile || initialProfile;
+      // Merge server profile with any newer local Admin layout/config overrides
+      // (protects against ephemeral serverless containers returning older bundled db.json right after an Admin save)
+      let finalProfile = data.profile ? { ...data.profile } : { ...initialProfile };
       try {
+        const localOverrideRaw = localStorage.getItem('cms_profile_overrides');
+        if (localOverrideRaw) {
+          const localOverride = JSON.parse(localOverrideRaw);
+          if (localOverride && typeof localOverride === 'object') {
+            const parseTs = (v: unknown) => {
+              if (typeof v !== 'string' || !v) return 0;
+              const t = Date.parse(v);
+              return Number.isFinite(t) ? t : 0;
+            };
+            const localLayoutTs = Math.max(
+              parseTs(localOverride.sectionLayoutsUpdatedAt),
+              parseTs(localOverride.updatedAt)
+            );
+            const serverLayoutTs = Math.max(
+              parseTs(finalProfile.sectionLayoutsUpdatedAt),
+              parseTs(finalProfile.updatedAt)
+            );
+
+            if (localOverride.sectionLayouts && localLayoutTs > serverLayoutTs) {
+              finalProfile = {
+                ...finalProfile,
+                sectionLayouts: {
+                  ...(finalProfile.sectionLayouts || {}),
+                  ...localOverride.sectionLayouts,
+                  allowVisitorLayoutSwitch: false,
+                },
+                sectionLayoutsUpdatedAt:
+                  localOverride.sectionLayoutsUpdatedAt || localOverride.updatedAt,
+                updatedAt: localOverride.updatedAt || finalProfile.updatedAt,
+              };
+            }
+            if (localOverride.projectsShowcaseConfig && localLayoutTs > serverLayoutTs) {
+              finalProfile.projectsShowcaseConfig = {
+                ...(finalProfile.projectsShowcaseConfig || {}),
+                ...localOverride.projectsShowcaseConfig,
+              };
+            }
+            if (localOverride.articlesShowcaseConfig && localLayoutTs > serverLayoutTs) {
+              finalProfile.articlesShowcaseConfig = {
+                ...(finalProfile.articlesShowcaseConfig || {}),
+                ...localOverride.articlesShowcaseConfig,
+              };
+            }
+          }
+        }
         if (data.profile) {
-          localStorage.setItem('cms_profile_overrides', JSON.stringify(data.profile));
+          localStorage.setItem('cms_profile_overrides', JSON.stringify(finalProfile));
           localStorage.removeItem('cms_deleted_hero_assets');
         }
       } catch (e) {}
@@ -3221,17 +3267,44 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
   useEffect(() => {
 
-    // Active synchronization listener for CMS updates
+    // Active synchronization listener for CMS updates (instant local override apply + live re-fetch)
+    const applyLocalProfileImmediately = () => {
+      try {
+        const raw = localStorage.getItem('cms_profile_overrides');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            setProfile((prev: any) => ({
+              ...(prev || {}),
+              ...parsed,
+              ...(parsed.sectionLayouts
+                ? {
+                    sectionLayouts: {
+                      ...((prev && prev.sectionLayouts) || {}),
+                      ...parsed.sectionLayouts,
+                      allowVisitorLayoutSwitch: false,
+                    },
+                  }
+                : {}),
+            }));
+          }
+        }
+      } catch (e) {}
+    };
+
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'cms_update_timestamp') {
+      if (e.key === 'cms_update_timestamp' || e.key === 'cms_profile_overrides') {
+        applyLocalProfileImmediately();
         fetchAllDataWithRetry(1, false);
       }
     };
     const handleCustomCmsUpdate = () => {
+      applyLocalProfileImmediately();
       fetchAllDataWithRetry(1, false);
     };
     const handleMessageUpdate = (e: MessageEvent) => {
       if (e.data?.type === 'CMS_DATA_UPDATED') {
+        applyLocalProfileImmediately();
         fetchAllDataWithRetry(1, false);
       }
     };
@@ -4530,6 +4603,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               forceHydrate={forceHydrateAllSections}
             >
               <SkillsArchitectureShowcase
+                key={`skills-layout-${sectionLayouts.skills}`}
                 skills={skills}
                 projects={projects}
                 sectionCopy={{
@@ -5293,17 +5367,6 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   >
                     Get in touch
                   </a>
-                  <span className="text-slate-700" aria-hidden="true">
-                    ·
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                    className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <span>Back to top</span>
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             </div>

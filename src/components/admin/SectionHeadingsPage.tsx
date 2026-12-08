@@ -23,7 +23,11 @@ import AdminSectionLayoutPreviewModal, {
   PreviewableLayoutSection,
 } from './AdminSectionLayoutPreviewModal';
 import { ProfileItem } from '../../data/cmsMockData';
-import { saveProfilePatch } from '../../utils/profileSync';
+import {
+  mergeProfileObjects,
+  readLocalProfileOverrides,
+  saveProfilePatch,
+} from '../../utils/profileSync';
 import {
   PROJECTS_ANIMATION_STYLES,
   ProjectShowcaseStyle,
@@ -358,17 +362,56 @@ export default function SectionHeadingsPage({
     setArticlesStyle(sanitizeArticlesShowcaseConfig(src?.articlesShowcaseConfig).activeStyle);
   };
 
+  const parseTs = (value: unknown): number => {
+    if (typeof value !== 'string' || !value) return 0;
+    const t = Date.parse(value);
+    return Number.isFinite(t) ? t : 0;
+  };
+
   useEffect(() => {
-    hydrateFromProfile(profile || {});
+    const localOverrides = readLocalProfileOverrides();
+    const localTs = Math.max(
+      parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+      parseTs(localOverrides?.updatedAt)
+    );
+    const propTs = Math.max(
+      parseTs((profile as any)?.sectionLayoutsUpdatedAt),
+      parseTs((profile as any)?.updatedAt)
+    );
+    const merged =
+      localOverrides?.sectionLayouts && localTs > propTs
+        ? mergeProfileObjects(profile || {}, localOverrides)
+        : profile || {};
+    hydrateFromProfile(merged);
+  }, [profile]);
+
+  useEffect(() => {
+    let active = true;
     fetch(`/api/profile?t=${Date.now()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((serverProfile) => {
-        if (serverProfile && typeof serverProfile === 'object') {
-          hydrateFromProfile({ ...profile, ...serverProfile });
-        }
+        if (!active || !serverProfile || typeof serverProfile !== 'object') return;
+        const localOverrides = readLocalProfileOverrides();
+        const localTs = Math.max(
+          parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+          parseTs(localOverrides?.updatedAt)
+        );
+        const serverTs = Math.max(
+          parseTs(serverProfile.sectionLayoutsUpdatedAt),
+          parseTs(serverProfile.updatedAt)
+        );
+        const merged =
+          localOverrides?.sectionLayouts && localTs > serverTs
+            ? mergeProfileObjects({ ...(profile || {}), ...serverProfile }, localOverrides)
+            : { ...(profile || {}), ...serverProfile };
+        hydrateFromProfile(merged);
       })
       .catch(() => {});
-  }, [profile]);
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const setField = (key: string, value: string) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -450,7 +493,7 @@ export default function SectionHeadingsPage({
 
       const res = await saveProfilePatch(patch);
       if (res.ok) {
-        onProfileUpdated({ ...profile, ...patch } as ProfileItem);
+        onProfileUpdated({ ...profile, ...(res.profile || patch) } as ProfileItem);
         onTriggerToast?.(`${label} default layout published live!`, 'success');
       } else {
         onTriggerToast?.(`Failed to update ${label} layout.`, 'error');

@@ -2212,6 +2212,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="testimonials"
               title="Testimonials"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <TestimonialsPage
               testimonials={testimonials}
@@ -2281,6 +2283,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="skills"
               title="Skills & Technologies"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <SkillsPage 
               skills={skills}
@@ -2298,6 +2302,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="tools"
               title="Tools & Ecosystem"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <ToolsPage
               tools={tools}
@@ -2318,12 +2324,16 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                 sectionKey="certificates"
                 title="Certifications"
                 onSaved={(msg) => triggerToast(msg, 'success')}
+                onError={(msg) => triggerToast(msg, 'error')}
+                onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
               />
               <AdminSectionLayoutBar
                 sectionKey="achievements"
                 title="Achievements"
                 accent="amber"
                 onSaved={(msg) => triggerToast(msg, 'success')}
+                onError={(msg) => triggerToast(msg, 'error')}
+                onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
               />
             </div>
             <CertificationsAchievementsManagerPage
@@ -2349,6 +2359,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="certificates"
               title="Certifications"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <CertificatesPage 
               certificates={certificates}
@@ -2367,6 +2379,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Achievements"
               accent="amber"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <AchievementsPage 
               achievements={achievements}
@@ -2386,6 +2400,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="experienceEducation"
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <EducationExperienceManagerPage
               experiences={experiences}
@@ -2408,6 +2424,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="experienceEducation"
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <ExperiencePage 
               experiences={experiences}
@@ -2425,6 +2443,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="experienceEducation"
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <EducationPage 
               education={education}
@@ -2489,6 +2509,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               sectionKey="codingProfiles"
               title="Coding Profiles"
               onSaved={(msg) => triggerToast(msg, 'success')}
+              onError={(msg) => triggerToast(msg, 'error')}
+              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
             />
             <CodingProfilesPage
               profiles={codingProfiles}
