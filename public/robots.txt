@@ -1,6 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /api/
-Disallow: /admin
-
-Sitemap: https://chandru-dev-lime.vercel.app/sitemap.xml
+Sitemap: https://chandru-portflio.vercel.app/sitemap.xml
