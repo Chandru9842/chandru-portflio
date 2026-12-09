@@ -487,20 +487,20 @@ export default function ExperienceEducationShowcase({
         {/* Clean Controls: Search + 3-Track Segmented Control */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter roles, degrees..."
-              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-500"
+              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear timeline search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-0.5 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -585,7 +585,7 @@ export default function ExperienceEducationShowcase({
                 <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                   Experience
                 </h3>
-                <span className="text-xs font-mono text-slate-500 tabular-nums">
+                <span className="text-xs font-mono text-slate-400 tabular-nums">
                   {visibleExperiences.length}{' '}
                   {visibleExperiences.length === 1 ? 'position' : 'positions'}
                 </span>
@@ -661,7 +661,7 @@ export default function ExperienceEducationShowcase({
                                 )}
                                 {cleanEmpType && (
                                   <>
-                                    <span className="text-slate-500" aria-hidden="true">·</span>
+                                    <span className="text-slate-400" aria-hidden="true">·</span>
                                     <span className="text-slate-300">{cleanEmpType}</span>
                                   </>
                                 )}
@@ -776,7 +776,7 @@ export default function ExperienceEducationShowcase({
                             <span>{cleanEmpType}</span>
                             {combinedTenure && (
                               <>
-                                <span className="text-slate-500" aria-hidden="true">·</span>
+                                <span className="text-slate-400" aria-hidden="true">·</span>
                                 <span className="tabular-nums">{combinedTenure}</span>
                               </>
                             )}
@@ -941,7 +941,7 @@ export default function ExperienceEducationShowcase({
                 <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                   Education
                 </h3>
-                <span className="text-xs font-mono text-slate-500 tabular-nums">
+                <span className="text-xs font-mono text-slate-400 tabular-nums">
                   {visibleEducation.length}{' '}
                   {visibleEducation.length === 1 ? 'institution' : 'institutions'}
                 </span>
@@ -1069,7 +1069,7 @@ export default function ExperienceEducationShowcase({
             <h3 className="text-xs font-mono uppercase tracking-[0.16em] text-slate-400">
               01. Professional Experience
             </h3>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
+            <span className="text-xs font-mono text-slate-400 tabular-nums">
               {visibleExperiences.length}{' '}
               {visibleExperiences.length === 1 ? 'role' : 'roles'}
             </span>
@@ -1098,7 +1098,7 @@ export default function ExperienceEducationShowcase({
                       {dossier.periodLabel}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
                       {dossier.durationLabel && (
                         <span className="tabular-nums">{dossier.durationLabel}</span>
                       )}
@@ -1135,7 +1135,7 @@ export default function ExperienceEducationShowcase({
                             href={safeCompanyUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-slate-500 hover:text-white inline-flex items-center gap-0.5 transition-colors"
+                            className="text-slate-400 hover:text-white inline-flex items-center gap-0.5 transition-colors"
                           >
                             <ArrowUpRight className="w-3.5 h-3.5" />
                           </a>
@@ -1219,7 +1219,7 @@ export default function ExperienceEducationShowcase({
 
                           {matchedProjects.length > 0 && (
                             <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                              <span className="font-mono text-slate-500 inline-flex items-center gap-1.5">
+                              <span className="font-mono text-slate-400 inline-flex items-center gap-1.5">
                                 <FolderGit2 className="w-3.5 h-3.5 text-emerald-400" />
                                 <span>Related builds:</span>
                               </span>
@@ -1231,7 +1231,7 @@ export default function ExperienceEducationShowcase({
                                   className="font-medium text-slate-200 hover:text-emerald-300 inline-flex items-center gap-1 transition-colors"
                                 >
                                   <span>{proj.title}</span>
-                                  <ArrowUpRight className="w-3 h-3 text-slate-500" />
+                                  <ArrowUpRight className="w-3 h-3 text-slate-400" />
                                 </a>
                               ))}
                             </div>
@@ -1254,7 +1254,7 @@ export default function ExperienceEducationShowcase({
             <h3 className="text-xs font-mono uppercase tracking-[0.16em] text-slate-400">
               {showExperienceBlock ? '02. Academic Background' : '01. Academic Background'}
             </h3>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
+            <span className="text-xs font-mono text-slate-400 tabular-nums">
               {visibleEducation.length}{' '}
               {visibleEducation.length === 1 ? 'degree' : 'degrees'}
             </span>
@@ -1279,7 +1279,7 @@ export default function ExperienceEducationShowcase({
                       {dossier.periodLabel}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
                       {edu.isCurrent && (
                         <span className="text-emerald-400 font-semibold">Enrolled</span>
                       )}
@@ -1495,7 +1495,7 @@ export default function ExperienceEducationShowcase({
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2 text-xs font-mono">
                           <span className="text-emerald-400 font-semibold truncate">{exp.company}</span>
-                          <span className="text-slate-500 tabular-nums shrink-0">{dossier.periodLabel}</span>
+                          <span className="text-slate-400 tabular-nums shrink-0">{dossier.periodLabel}</span>
                         </div>
                         <h4 className="text-xl font-bold text-white tracking-tight">{exp.role}</h4>
                         {exp.description && (
@@ -1507,7 +1507,7 @@ export default function ExperienceEducationShowcase({
                           ))}
                         </ul>
                       </div>
-                      <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-500">
+                      <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-400">
                         {dossier.technologies.slice(0, 6).map((t, i) => (
                           <React.Fragment key={i}>
                             <span className="text-slate-300">{t}</span>
@@ -1540,7 +1540,7 @@ export default function ExperienceEducationShowcase({
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2 text-xs font-mono">
                           <span className="text-amber-300 font-semibold truncate">{edu.institution}</span>
-                          <span className="text-slate-500 tabular-nums shrink-0">{dossier.periodLabel}</span>
+                          <span className="text-slate-400 tabular-nums shrink-0">{dossier.periodLabel}</span>
                         </div>
                         <h4 className="text-xl font-bold text-white tracking-tight">{edu.degree}</h4>
                         {edu.fieldOfStudy && (
@@ -1571,7 +1571,7 @@ export default function ExperienceEducationShowcase({
                 <h3 className="text-xs font-mono uppercase tracking-[0.18em] text-emerald-400 font-semibold">
                   Experience
                 </h3>
-                <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                   {visibleExperiences.length} positions
                 </span>
               </div>
@@ -1583,7 +1583,7 @@ export default function ExperienceEducationShowcase({
                       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
                         <div>
                           <span className="text-base font-bold text-white">{exp.role}</span>
-                          <span className="text-slate-500 mx-2">·</span>
+                          <span className="text-slate-400 mx-2">·</span>
                           <span className="text-sm font-medium text-emerald-400">{exp.company}</span>
                         </div>
                         <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">
@@ -1608,7 +1608,7 @@ export default function ExperienceEducationShowcase({
                 <h3 className="text-xs font-mono uppercase tracking-[0.18em] text-amber-300 font-semibold">
                   Education
                 </h3>
-                <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                   {visibleEducation.length} degrees
                 </span>
               </div>
@@ -1648,7 +1648,7 @@ export default function ExperienceEducationShowcase({
           <p className="text-sm font-semibold text-slate-200">
             No matching timeline entries found
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Clear your search or switch tracks to view all roles and degrees.
           </p>
           <button

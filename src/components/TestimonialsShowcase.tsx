@@ -253,7 +253,7 @@ export default function TestimonialsShowcase({
                           <p className="text-xs font-mono text-slate-400">{item.authorCompany}</p>
                         )}
                         {item.relationship && (
-                          <p className="text-[11px] font-mono text-slate-500 pt-1">
+                          <p className="text-[11px] font-mono text-slate-400 pt-1">
                             {item.relationship}
                           </p>
                         )}
@@ -281,7 +281,7 @@ export default function TestimonialsShowcase({
                         &ldquo;{item.content}&rdquo;
                       </blockquote>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 pt-3 border-t border-white/[0.06]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 pt-3 border-t border-white/[0.06]">
                         <span>{item.formattedDate}</span>
                         <span className="text-emerald-400 inline-flex items-center gap-1 font-semibold">
                           <ShieldCheck className="w-3.5 h-3.5" /> Verified Recommendation
@@ -301,10 +301,10 @@ export default function TestimonialsShowcase({
                   key={idx}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
-                  className={`transition-all duration-300 rounded-full cursor-pointer ${
+                  className={`w-6 h-2 rounded-full cursor-pointer transition-[transform,background-color] duration-300 ${
                     activeIndex === idx
-                      ? 'w-7 h-2 bg-emerald-400'
-                      : 'w-2 h-2 bg-slate-700 hover:bg-slate-500'
+                      ? 'bg-emerald-400 scale-x-100'
+                      : 'bg-slate-700 hover:bg-slate-500 scale-x-40'
                   }`}
                   aria-label={`Go to testimonial ${idx + 1}`}
                 />
@@ -325,7 +325,7 @@ export default function TestimonialsShowcase({
                 className="bg-[#070b14] p-7 sm:p-9 flex flex-col justify-between gap-7"
               >
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                  <div className="flex items-center justify-between text-xs font-mono text-slate-400">
                     <span className="tabular-nums">{String(idx + 1).padStart(2, '0')} · {item.formattedDate}</span>
                     <span className="text-amber-300 tabular-nums">{item.rating}.0 ★</span>
                   </div>
@@ -392,7 +392,7 @@ export default function TestimonialsShowcase({
                         />
                       ))}
                     </div>
-                    <span className="text-[11px] font-mono text-slate-500">{item.formattedDate}</span>
+                    <span className="text-[11px] font-mono text-slate-400">{item.formattedDate}</span>
                   </div>
 
                   <blockquote className="text-sm text-slate-300 leading-relaxed">
@@ -415,7 +415,7 @@ export default function TestimonialsShowcase({
                       <div className="text-sm font-bold text-white truncate">{item.authorName}</div>
                       <div className="text-xs text-emerald-400/90 truncate">{item.authorRole}</div>
                       {item.authorCompany && (
-                        <div className="text-[11px] font-mono text-slate-500 truncate">{item.authorCompany}</div>
+                        <div className="text-[11px] font-mono text-slate-400 truncate">{item.authorCompany}</div>
                       )}
                     </div>
                   </div>
@@ -465,14 +465,15 @@ export default function TestimonialsShowcase({
                           href={item.linkedInUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-slate-500 hover:text-emerald-300"
+                          className="text-slate-400 hover:text-emerald-300"
+                          aria-label={`View ${item.authorName} on LinkedIn`}
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       )}
                     </div>
                     <p className="text-xs text-emerald-400 truncate">{item.authorRole}</p>
-                    <p className="text-[11px] font-mono text-slate-500 truncate">
+                    <p className="text-[11px] font-mono text-slate-400 truncate">
                       {item.authorCompany || item.relationship || item.formattedDate}
                     </p>
                   </div>
@@ -482,7 +483,7 @@ export default function TestimonialsShowcase({
                   <blockquote className="text-sm sm:text-base text-slate-200 leading-relaxed">
                     &ldquo;{item.content}&rdquo;
                   </blockquote>
-                  <div className="text-[11px] font-mono text-slate-500 flex items-center gap-3">
+                  <div className="text-[11px] font-mono text-slate-400 flex items-center gap-3">
                     <span className="text-amber-300 tabular-nums">{item.rating}.0 / 5.0</span>
                     <span aria-hidden="true">·</span>
                     <span>{item.formattedDate}</span>

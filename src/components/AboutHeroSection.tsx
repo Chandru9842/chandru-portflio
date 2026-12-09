@@ -256,11 +256,20 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
   liveCounts,
   topSkills = [],
 }) => {
-  const portraitSrc =
+  const rawPortraitSrc =
     (profile?.heroAvatar && profile.heroAvatar.trim()) ||
     (profile?.aboutImage && profile.aboutImage.trim()) ||
     (profile?.profileImage && profile.profileImage.trim()) ||
     '';
+  const isLocalCutoutPortrait =
+    rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.png' ||
+    rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.webp';
+  const portraitSrc = isLocalCutoutPortrait
+    ? '/assets/aistudio/chandru_portrait_cutout.webp'
+    : rawPortraitSrc;
+  const portraitSrcSet = isLocalCutoutPortrait
+    ? '/assets/aistudio/chandru_portrait_cutout_sm.webp 400w, /assets/aistudio/chandru_portrait_cutout.webp 560w'
+    : undefined;
 
   const [imgFailed, setImgFailed] = useState(false);
   const [isLandscapeImg, setIsLandscapeImg] = useState(false);
@@ -1226,7 +1235,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                 {/* Editorial Content Column */}
                 <div className="relative z-20 px-6 sm:px-8 pt-5">
-                  <p className="text-[13.5px] font-mono font-medium tracking-[0.04em] text-[#B38667] mb-1.5">
+                  <p className="text-[13.5px] font-mono font-medium tracking-[0.04em] text-[#7A5035] mb-1.5">
                     Hello, I&rsquo;m
                   </p>
 
@@ -1386,7 +1395,11 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     <div className="relative z-10 w-full h-full flex items-end justify-center pr-4">
                       {portraitSrc && !imgFailed ? (
                         <img
-                          src={portraitSrc}
+                          src={isLocalCutoutPortrait ? '/assets/aistudio/chandru_portrait_cutout_sm.webp' : portraitSrc}
+                          srcSet={portraitSrcSet}
+                          sizes="(max-width: 640px) 254px, 315px"
+                          width={400}
+                          height={446}
                           alt={displayName}
                           loading="eager"
                           decoding="sync"
@@ -1654,6 +1667,10 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     {portraitSrc && !imgFailed ? (
                       <img
                         src={portraitSrc}
+                        srcSet={portraitSrcSet}
+                        sizes="(max-width: 1280px) 495px, 535px"
+                        width={560}
+                        height={624}
                         alt={displayName}
                         loading="eager"
                         decoding="sync"

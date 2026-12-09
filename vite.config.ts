@@ -11,7 +11,11 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    esbuild: {
+      legalComments: 'none',
+    },
     build: {
+      sourcemap: true,
       modulePreload: {
         polyfill: false,
         resolveDependencies(_filename, deps) {
@@ -22,6 +26,13 @@ export default defineConfig(() => {
               !dep.includes('vendor-charts') &&
               !dep.includes('vendor-lottie') &&
               !dep.includes('ThreeDHero') &&
+              !dep.includes('ProjectsShowcaseEngine') &&
+              !dep.includes('ProjectsEditorialViews') &&
+              !dep.includes('ProjectFullCaseStudyModal') &&
+              !dep.includes('ArticlesShowcaseEngine') &&
+              !dep.includes('LiveCodingProfilesSection') &&
+              !dep.includes('TestimonialsShowcase') &&
+              !dep.includes('WelcomeOverlay') &&
               !dep.includes('ProjectPerformanceDashboard') &&
               !dep.includes('ProjectRechartsMetricsPanel') &&
               !dep.includes('AboutBiographyTimeline') &&

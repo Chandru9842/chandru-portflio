@@ -102,7 +102,7 @@ export function renderPresetOrbitalSvg(key?: OrbitalPresetIconKey): React.ReactN
       );
     case 'gfg':
       return (
-        <span className="font-mono font-extrabold text-[11px] tracking-tighter leading-none">
+        <span aria-hidden="true" className="font-mono font-extrabold text-[11px] tracking-tighter leading-none">
           GFG
         </span>
       );

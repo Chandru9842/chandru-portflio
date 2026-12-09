@@ -270,11 +270,16 @@ export default function ArticleMonographCard({
               <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-slate-950 border border-white/[0.08] group-hover:border-amber-400/35 transition-colors shadow-inner">
                 {coverImg ? (
                   <img
-                    src={coverImg}
+                    src={
+                      coverImg.includes('images.unsplash.com')
+                        ? coverImg.replace(/([?&])w=\d+/i, '$1w=640').replace(/([?&])q=\d+/i, '$1q=75') + (coverImg.includes('fm=') ? '' : '&fm=webp')
+                        : coverImg
+                    }
                     alt={art.title}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90 group-hover:opacity-100"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#13111c] via-[#090d1a] to-slate-950 p-6">
@@ -338,8 +343,17 @@ export default function ArticleMonographCard({
                   <div className="w-8 h-8 rounded-full overflow-hidden border border-amber-400/40 bg-slate-900 shrink-0">
                     {art.authorAvatar || profileAvatar ? (
                       <img
-                        src={art.authorAvatar || profileAvatar}
+                        src={(() => {
+                          const src = art.authorAvatar || profileAvatar || '';
+                          return src.includes('images.unsplash.com')
+                            ? src.replace(/([?&])w=\d+/i, '$1w=96').replace(/([?&])q=\d+/i, '$1q=75') + (src.includes('fm=') ? '' : '&fm=webp')
+                            : src;
+                        })()}
                         alt={authorName}
+                        width={32}
+                        height={32}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
@@ -362,7 +376,7 @@ export default function ArticleMonographCard({
                 {/* Editorial Readership Curve */}
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right font-mono">
-                    <span className="text-[9px] text-slate-500 block uppercase">
+                    <span className="text-[9px] text-slate-400 block uppercase">
                       CITATIONS
                     </span>
                     <span className="text-xs font-bold text-indigo-300 tabular-nums">

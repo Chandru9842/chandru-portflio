@@ -4945,10 +4945,16 @@ app.get(["/health", "/api/health"], (req, res) => {
         syncedAt: new Date().toISOString(),
         supportedPlatforms: SUPPORTED_CODING_PLATFORMS,
         byId,
+        profiles: db.codingProfiles || [],
       });
     } catch (err) {
-      console.error("Error fetching live coding stats:", err);
-      res.status(500).json({ error: "Failed to sync live coding profile stats." });
+      console.warn("Notice fetching live coding stats:", err);
+      res.json({
+        syncedAt: new Date().toISOString(),
+        supportedPlatforms: SUPPORTED_CODING_PLATFORMS,
+        byId: {},
+        profiles: [],
+      });
     }
   });
 
@@ -8394,7 +8400,16 @@ export async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    app.use("/.well-known", express.static(path.join(distPath, ".well-known"), {
+      dotfiles: "allow",
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith(".json")) {
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.setHeader("Access-Control-Allow-Origin", "*");
+        }
+      },
+    }));
+    app.use(express.static(distPath, { dotfiles: "allow" }));
     app.get("/admin*", nocache, (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });

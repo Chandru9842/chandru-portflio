@@ -37,14 +37,33 @@ interface ProjectCaseBrief {
   hasRealLiveEmbed: boolean;
 }
 
-function upgradeUnsplashWidth(url: string): string {
+function optimizeUnsplashUrl(url: string, width = 680, quality = 75): string {
   if (!url) return '';
   if (url.includes('images.unsplash.com')) {
-    return url
-      .replace(/([?&])w=\d+/i, '$1w=1200')
-      .replace(/([?&])q=\d+/i, '$1q=85');
+    let next = url
+      .replace(/([?&])w=\d+/i, `$1w=${width}`)
+      .replace(/([?&])q=\d+/i, `$1q=${quality}`);
+    if (!/[?&]w=\d+/i.test(next)) {
+      next += `${next.includes('?') ? '&' : '?'}w=${width}`;
+    }
+    if (!/[?&]q=\d+/i.test(next)) {
+      next += `&q=${quality}`;
+    }
+    if (!/[?&]fm=/i.test(next)) {
+      next += '&fm=webp';
+    }
+    return next;
   }
   return url;
+}
+
+function upgradeUnsplashWidth(url: string): string {
+  return optimizeUnsplashUrl(url, 680, 75);
+}
+
+function buildUnsplashSrcSet(url: string): string | undefined {
+  if (!url || !url.includes('images.unsplash.com')) return undefined;
+  return `${optimizeUnsplashUrl(url, 400, 72)} 400w, ${optimizeUnsplashUrl(url, 680, 75)} 680w, ${optimizeUnsplashUrl(url, 960, 78)} 960w`;
 }
 
 function formatYearSpan(start?: string, end?: string): string {
@@ -757,6 +776,7 @@ const OutcomeCaseCard: React.FC<{
               href={safeLiveUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Live Demo — ${proj.title}`}
               data-compact-btn="true"
               className="min-h-[32px] px-3 py-1.5 rounded-lg bg-[#f4f2ec] hover:bg-white text-slate-950 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
@@ -767,6 +787,7 @@ const OutcomeCaseCard: React.FC<{
             <button
               type="button"
               onClick={() => onLaunchDemo(proj)}
+              aria-label={`Live Demo — ${proj.title}`}
               data-compact-btn="true"
               className="btn-unstyled min-h-[32px] px-3 py-1.5 rounded-lg bg-[#f4f2ec] hover:bg-white text-slate-950 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -778,6 +799,7 @@ const OutcomeCaseCard: React.FC<{
           <button
             type="button"
             onClick={() => onOpen(proj)}
+            aria-label={`Full Case Study — ${proj.title}`}
             data-compact-btn="true"
             className="btn-unstyled min-h-[32px] px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
@@ -790,6 +812,7 @@ const OutcomeCaseCard: React.FC<{
               href={safeGithubUrl}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Source Code — ${proj.title}`}
               data-compact-btn="true"
               className="min-h-[32px] px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-slate-300 hover:text-white text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
@@ -846,13 +869,13 @@ const OutcomeCaseCard: React.FC<{
           <div className="flex-1 flex flex-col rounded-xl bg-[#f4f2ec] text-slate-950 border border-black/10 overflow-hidden">
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-950/12">
               <div className="p-4 sm:p-5 flex flex-col justify-center gap-2">
-                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
+                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-600">
                   Problem
                 </span>
                 <p className="text-[13.5px] text-slate-800 leading-relaxed">{brief.problem}</p>
               </div>
               <div className="p-4 sm:p-5 flex flex-col justify-center gap-2">
-                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-500">
+                <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-slate-600">
                   My Contribution
                 </span>
                 <p className="text-[13.5px] text-slate-800 leading-relaxed">{brief.contribution}</p>
@@ -930,12 +953,15 @@ const OutcomeCaseCard: React.FC<{
                       {activeFrame ? (
                         <img
                           src={activeFrame}
+                          srcSet={buildUnsplashSrcSet(activeFrame)}
+                          sizes="(max-width: 768px) 92vw, 560px"
                           alt={proj.title}
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs font-mono">
+                        <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs font-mono">
                           No preview image
                         </div>
                       )}
@@ -968,12 +994,15 @@ const OutcomeCaseCard: React.FC<{
                       {activeFrame ? (
                         <img
                           src={activeFrame}
+                          srcSet={buildUnsplashSrcSet(activeFrame)}
+                          sizes="(max-width: 768px) 92vw, 560px"
                           alt={proj.title}
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/img:scale-[1.03]"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs font-mono">
+                        <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs font-mono">
                           No preview image
                         </div>
                       )}
@@ -1006,11 +1035,11 @@ const OutcomeCaseCard: React.FC<{
                                 : 'border-white/10 opacity-50 hover:opacity-85'
                             }`}
                           >
-                            <img src={frame} alt="" className="w-full h-full object-cover" />
+                            <img src={optimizeUnsplashUrl(frame, 160, 70)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                           </button>
                         ))}
                       </div>
-                      <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                      <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                         0{frameIdx + 1} / 0{brief.frames.length}
                       </span>
                     </div>
@@ -1371,12 +1400,15 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
                     {brief.frames[0] ? (
                       <img
                         src={brief.frames[0]}
+                        srcSet={buildUnsplashSrcSet(brief.frames[0])}
+                        sizes="(max-width: 768px) 92vw, 600px"
                         alt={proj.title}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/board:scale-[1.03]"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-slate-500 text-xs">
+                      <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
                         Product visual
                       </div>
                     )}
@@ -1390,7 +1422,7 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
                       brief.frames.length > 1 ? 'sm:col-span-7' : 'sm:col-span-12'
                     } rounded-xl bg-[#f4f2ec] text-slate-950 p-4 space-y-2`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-slate-600">
                       <span>Process Note · {brief.processSteps[1]?.title || 'Architecture'}</span>
                       <span className="font-bold text-slate-950 tabular-nums">
                         {brief.metricValue}
@@ -1405,8 +1437,11 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
                     <div className="sm:col-span-5 rounded-xl overflow-hidden border border-white/[0.09] bg-slate-950 aspect-[16/10] sm:aspect-auto">
                       <img
                         src={brief.frames[1]}
+                        srcSet={buildUnsplashSrcSet(brief.frames[1])}
+                        sizes="(max-width: 768px) 92vw, 320px"
                         alt={`${proj.title} secondary view`}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>

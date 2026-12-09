@@ -181,9 +181,31 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
   useEffect(() => {
     isMountedRef.current = true;
-    syncLiveProfiles(false);
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+
+    const triggerSync = () => {
+      if (isMountedRef.current) {
+        syncLiveProfiles(false);
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      if ('requestIdleCallback' in window) {
+        idleId = (window as any).requestIdleCallback(triggerSync, { timeout: 4500 });
+      } else {
+        timerId = setTimeout(triggerSync, 3200) as unknown as number;
+      }
+    }
+
     return () => {
       isMountedRef.current = false;
+      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        (window as any).cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
     };
   }, [syncLiveProfiles]);
 
@@ -329,7 +351,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
         )}
         <div data-preserve-grid="true" className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-10">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+            <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
               Problems Solved
             </div>
             {isSyncing && summary.totalProblemsSolved === 0 ? (
@@ -345,7 +367,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
           {summary.githubRepos > 0 && (
             <div>
-              <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+              <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
                 GitHub Public Repos
               </div>
               <div className="text-2xl sm:text-3xl font-bold text-white tabular-nums tracking-tight mt-0.5">
@@ -355,7 +377,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
           )}
 
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+            <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
               Live Synced Platforms
             </div>
             {isSyncing && !lastSyncedAt ? (
@@ -363,7 +385,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
             ) : (
               <div className="text-2xl sm:text-3xl font-bold text-emerald-300 tabular-nums tracking-tight mt-0.5">
                 {summary.liveCount}
-                <span className="text-base font-normal text-slate-500">
+                <span className="text-base font-normal text-slate-400">
                   /{summary.totalCount}
                 </span>
               </div>
@@ -401,7 +423,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
           )}
 
           <div className="flex items-center gap-3">
-            <div className="text-xs font-mono text-slate-500 hidden sm:block">
+            <div className="text-xs font-mono text-slate-400 hidden sm:block">
               {isSyncing
                 ? 'Syncing...'
                 : lastSyncedAt
@@ -474,7 +496,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-[11px] font-mono">
-                          <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-500'}>
+                          <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
                             {v.isLive ? 'Live' : 'Synced'}
                           </span>
                           {v.badge && (
@@ -508,7 +530,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                   <div data-preserve-grid="true" className="grid grid-cols-2 gap-3 sm:gap-4 py-3.5 sm:py-4 border-y border-white/[0.07]">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                         {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
                       </div>
                       <div className="text-lg font-bold text-white tabular-nums mt-0.5 truncate" title={v.primarySolved}>
@@ -517,7 +539,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     </div>
 
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                         {v.platformName.toLowerCase().includes('github') ? 'Repositories' : 'Rating / Rank'}
                       </div>
                       <div className={`text-lg font-bold tabular-nums mt-0.5 truncate ${v.accentClass}`} title={v.primaryRank}>
@@ -527,7 +549,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                     {v.secondaryStat && (
                       <div className="col-span-2 pt-2 border-t border-white/[0.05] flex items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-500 font-mono">Standing</span>
+                        <span className="text-slate-400 font-mono">Standing</span>
                         <span className="text-slate-200 font-mono font-medium truncate">
                           {v.secondaryStat}
                         </span>
@@ -560,7 +582,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     <div data-preserve-grid="true" className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                       {v.extraMetrics.map((m, mIdx) => (
                         <div key={`${m.label}-${mIdx}`} className="flex items-baseline justify-between gap-2 min-w-0">
-                          <span className="text-slate-500 font-mono text-[11px] truncate">{m.label}</span>
+                          <span className="text-slate-400 font-mono text-[11px] truncate">{m.label}</span>
                           <span className="text-slate-200 font-mono font-semibold tabular-nums shrink-0">{m.value}</span>
                         </div>
                       ))}
@@ -569,14 +591,14 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                   {v.recentItems.length > 0 && (
                     <div className="space-y-2 pt-3 border-t border-white/[0.06]">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                         Recent Activity
                       </div>
                       <ul className="space-y-1.5">
                         {v.recentItems.slice(0, 3).map((item, rIdx) => (
                           <li key={`${item.title}-${rIdx}`} className="flex items-center justify-between gap-3 text-xs">
                             <span className="text-slate-300 truncate">{item.title}</span>
-                            <span className="text-[11px] font-mono text-slate-500 shrink-0 tabular-nums">
+                            <span className="text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
                               {formatActivityDate(item.timestamp) || item.status || ''}
                             </span>
                           </li>
@@ -601,7 +623,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-slate-500 truncate">
+                  <span className="font-mono text-slate-400 truncate">
                     {v.languages || (v.live?.syncedAt ? `Synced ${formatSyncTime(v.live.syncedAt)}` : v.platformName)}
                   </span>
 
@@ -662,7 +684,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm sm:text-base font-bold text-white truncate">{v.platformName}</h3>
-                        <span className={`text-[11px] font-mono ${v.isLive ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        <span className={`text-[11px] font-mono ${v.isLive ? 'text-emerald-400' : 'text-slate-400'}`}>
                           {v.isLive ? 'Live' : 'Synced'}
                         </span>
                       </div>
@@ -675,7 +697,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   {/* Col 2: Solved & Rating */}
                   <div data-preserve-grid="true" className="lg:col-span-4 grid grid-cols-2 gap-4">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                         {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
                       </div>
                       <div className="text-sm sm:text-base font-bold text-white tabular-nums truncate">
@@ -683,7 +705,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                         {v.platformName.toLowerCase().includes('github') ? 'Repos' : 'Rating / Rank'}
                       </div>
                       <div className={`text-sm sm:text-base font-bold tabular-nums truncate ${v.accentClass}`}>
@@ -728,7 +750,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   <div className="mt-4 pt-4 lg:pl-10 border-t border-white/[0.06] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
                     {v.diffTotal > 0 && (
                       <div className="space-y-2">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Problem Difficulty Breakdown
                         </div>
                         <div className="h-1.5 w-full rounded-full overflow-hidden bg-slate-900 flex">
@@ -746,13 +768,13 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                     {v.recentItems.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Recent Activity
                         </div>
                         {v.recentItems.slice(0, 3).map((item, rIdx) => (
                           <div key={rIdx} className="flex items-center justify-between gap-3">
                             <span className="text-slate-300 truncate">{item.title}</span>
-                            <span className="text-slate-500 font-mono tabular-nums shrink-0">
+                            <span className="text-slate-400 font-mono tabular-nums shrink-0">
                               {formatActivityDate(item.timestamp) || item.status || ''}
                             </span>
                           </div>
@@ -762,7 +784,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                     {v.highlights.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Highlights
                         </div>
                         <ul className="space-y-1 text-slate-300">
@@ -811,7 +833,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       <div className={`text-sm font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-300'}`}>
                         {v.platformName}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500 truncate">
+                      <div className="text-[11px] font-mono text-slate-400 truncate">
                         @{profile.username}
                       </div>
                     </div>
@@ -820,7 +842,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     <div className={`text-xs font-mono font-bold tabular-nums ${v.accentClass}`}>
                       {v.primaryRank}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 tabular-nums">
+                    <div className="text-[11px] font-mono text-slate-400 tabular-nums">
                       {v.primarySolved}
                     </div>
                   </div>
@@ -855,7 +877,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-xs font-mono">
-                            <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-500'}>
+                            <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
                               {v.isLive ? 'Live Verified' : 'Synced Snapshot'}
                             </span>
                             {v.badge && (
@@ -889,7 +911,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                       <div>
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
                         </div>
                         <div className="text-2xl font-bold text-white tabular-nums mt-1">
@@ -897,7 +919,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           {v.platformName.toLowerCase().includes('github') ? 'Repositories' : 'Rating / Rank'}
                         </div>
                         <div className={`text-2xl font-bold tabular-nums mt-1 ${v.accentClass}`}>
@@ -905,7 +927,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Standing
                         </div>
                         <div className="text-lg font-semibold text-slate-200 mt-1">
@@ -937,7 +959,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       <div data-preserve-grid="true" className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/[0.07]">
                         {v.extraMetrics.map((m, i) => (
                           <div key={i}>
-                            <div className="text-[11px] font-mono text-slate-500 truncate">{m.label}</div>
+                            <div className="text-[11px] font-mono text-slate-400 truncate">{m.label}</div>
                             <div className="text-sm font-mono font-bold text-white tabular-nums mt-0.5">{m.value}</div>
                           </div>
                         ))}
@@ -946,14 +968,14 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                     {v.recentItems.length > 0 && (
                       <div className="space-y-2.5 pt-4 border-t border-white/[0.07]">
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-500">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Recent Verified Submissions &amp; Commits
                         </div>
                         <ul className="divide-y divide-white/[0.05]">
                           {v.recentItems.map((item, i) => (
                             <li key={i} className="py-2 flex items-center justify-between gap-4 text-xs">
                               <span className="text-slate-200 truncate">{item.title}</span>
-                              <span className="font-mono text-slate-500 shrink-0 tabular-nums">
+                              <span className="font-mono text-slate-400 shrink-0 tabular-nums">
                                 {formatActivityDate(item.timestamp) || item.status || ''}
                               </span>
                             </li>
@@ -1002,7 +1024,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
                         {v.platformName}
                       </h3>
-                      <p className="text-[11px] font-mono text-slate-500 truncate">
+                      <p className="text-[11px] font-mono text-slate-400 truncate">
                         @{profile.username}
                       </p>
                     </div>
@@ -1018,7 +1040,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     {v.primaryRank}
                   </div>
                   {v.secondaryStat && (
-                    <div className="text-[11px] font-mono text-slate-500 truncate">
+                    <div className="text-[11px] font-mono text-slate-400 truncate">
                       {v.secondaryStat}
                     </div>
                   )}

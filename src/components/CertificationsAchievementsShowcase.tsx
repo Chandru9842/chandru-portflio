@@ -356,20 +356,20 @@ export default function CertificationsAchievementsShowcase({
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={certSearchQuery}
                 onChange={(e) => setCertSearchQuery(e.target.value)}
                 placeholder="Search credentials, issuers, IDs..."
-                className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-500"
+                className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-400"
               />
               {certSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setCertSearchQuery('')}
                   aria-label="Clear certification search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-0.5 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -461,7 +461,7 @@ export default function CertificationsAchievementsShowcase({
               <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
                 Licenses &amp; certifications
               </h3>
-              <span className="text-xs font-mono text-slate-500 tabular-nums">
+              <span className="text-xs font-mono text-slate-400 tabular-nums">
                 {filteredCertificates.length}{' '}
                 {filteredCertificates.length === 1 ? 'license' : 'licenses'}
               </span>
@@ -537,7 +537,7 @@ export default function CertificationsAchievementsShowcase({
                             type="button"
                             onClick={() => handleCopyCertId(cert.credentialId)}
                             aria-label="Copy credential ID"
-                            className="inline-flex items-center gap-1 text-slate-500 hover:text-emerald-300 transition-colors cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer shrink-0"
                             title="Copy Credential ID"
                           >
                             {copiedCertId === cert.credentialId ? (
@@ -670,10 +670,10 @@ export default function CertificationsAchievementsShowcase({
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start">
                     {/* Col 1: Index & Validity */}
                     <div className="lg:col-span-3 flex lg:flex-col justify-between gap-1 text-xs font-mono">
-                      <span className="text-slate-500 tabular-nums">
+                      <span className="text-slate-400 tabular-nums">
                         {String(idx + 1).padStart(2, '0')} · {cert.issueDate}
                       </span>
-                      <span className="text-slate-500">
+                      <span className="text-slate-400">
                         {cert.expirationDate
                           ? `Valid thru ${cert.expirationDate}`
                           : 'No expiration'}
@@ -817,7 +817,7 @@ export default function CertificationsAchievementsShowcase({
                   className="rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-6 flex flex-col justify-between gap-5 transition-colors"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs font-mono text-slate-500">
+                    <div className="flex items-center justify-between text-xs font-mono text-slate-400">
                       <span className="text-emerald-400 font-semibold truncate">
                         {cert.issuingOrganization}
                       </span>
@@ -842,7 +842,7 @@ export default function CertificationsAchievementsShowcase({
                     </ul>
                   </div>
                   <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-3 text-xs font-mono">
-                    <span className="text-slate-500 truncate">
+                    <span className="text-slate-400 truncate">
                       {cert.credentialId ? `ID ${cert.credentialId}` : `${String(idx + 1).padStart(2, '0')} Verified`}
                     </span>
                     <div className="flex items-center gap-3 shrink-0">
@@ -903,7 +903,7 @@ export default function CertificationsAchievementsShowcase({
                     </span>
                   </div>
                   <div className="flex items-center gap-4 text-xs font-mono shrink-0">
-                    <span className="text-slate-500 tabular-nums">{cert.issueDate}</span>
+                    <span className="text-slate-400 tabular-nums">{cert.issueDate}</span>
                     {cert.credentialId && (
                       <button
                         type="button"
@@ -965,20 +965,20 @@ export default function CertificationsAchievementsShowcase({
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={achSearchQuery}
                 onChange={(e) => setAchSearchQuery(e.target.value)}
                 placeholder="Search honors..."
-                className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-amber-400/50 transition-colors placeholder:text-slate-500"
+                className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-amber-400/50 transition-colors placeholder:text-slate-400"
               />
               {achSearchQuery && (
                 <button
                   type="button"
                   onClick={() => setAchSearchQuery('')}
                   aria-label="Clear achievements search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-0.5 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1277,7 +1277,7 @@ export default function CertificationsAchievementsShowcase({
                       </div>
 
                       <div className="pt-3 sm:pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3 text-[11px] sm:text-xs font-mono">
-                        <div className="flex flex-wrap items-center gap-x-1.5 text-slate-500 truncate">
+                        <div className="flex flex-wrap items-center gap-x-1.5 text-slate-400 truncate">
                           {tags.slice(0, 3).map((t, i) => (
                             <React.Fragment key={`${t}-${i}`}>
                               <span>{t}</span>
@@ -1370,7 +1370,7 @@ export default function CertificationsAchievementsShowcase({
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     ) : (
-                      <ArrowUpRight className="w-4 h-4 text-slate-500 group-hover:text-amber-300 shrink-0" />
+                      <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-amber-300 shrink-0" />
                     )}
                   </div>
                 </article>
@@ -1393,7 +1393,7 @@ export default function CertificationsAchievementsShowcase({
                   }}
                   className="py-5 px-2 -mx-2 rounded-xl hover:bg-white/[0.025] grid grid-cols-1 lg:grid-cols-12 gap-4 items-center cursor-pointer group transition-colors"
                 >
-                  <div className="lg:col-span-3 text-xs font-mono text-slate-500 tabular-nums">
+                  <div className="lg:col-span-3 text-xs font-mono text-slate-400 tabular-nums">
                     {String(idx + 1).padStart(2, '0')} · {dateLabel || 'Milestone'}
                   </div>
                   <div className="lg:col-span-6 space-y-1 min-w-0">

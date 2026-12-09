@@ -399,20 +399,20 @@ export default function SkillsArchitectureShowcase({
         {/* Minimal Controls: Search + View Switcher */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-56">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter stack..."
-              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-500"
+              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear skill search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-0.5 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -447,7 +447,7 @@ export default function SkillsArchitectureShowcase({
                 }`}
               >
                 <span>{cat}</span>
-                <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                <span className="text-[11px] font-mono tabular-nums text-slate-400">
                   {count}
                 </span>
               </button>
@@ -472,7 +472,7 @@ export default function SkillsArchitectureShowcase({
                       {group.domain}
                     </span>
                   </h3>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                  <span className="text-[11px] font-mono tabular-nums text-slate-400">
                     {group.items.length}{' '}
                     {group.items.length === 1 ? 'skill' : 'skills'}
                   </span>
@@ -531,7 +531,7 @@ export default function SkillsArchitectureShowcase({
                                   {skill.name}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 font-mono">
+                              <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 font-mono">
                                 <span className="tabular-nums">
                                   {dossier.years}+ yrs
                                 </span>
@@ -656,7 +656,7 @@ export default function SkillsArchitectureShowcase({
 
                   {/* Production Architecture Context */}
                   <div className="space-y-2">
-                    <div className="text-[11px] font-mono text-slate-500">
+                    <div className="text-[11px] font-mono text-slate-400">
                       Production Context
                     </div>
                     <p className="text-sm text-slate-300 leading-relaxed">
@@ -666,7 +666,7 @@ export default function SkillsArchitectureShowcase({
 
                   {/* Core Capabilities List (Clean Hairlines, No Pills) */}
                   <div className="space-y-2.5">
-                    <div className="text-[11px] font-mono text-slate-500">
+                    <div className="text-[11px] font-mono text-slate-400">
                       Applied Capabilities
                     </div>
                     <ul className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
@@ -686,7 +686,7 @@ export default function SkillsArchitectureShowcase({
 
                   {/* Proof: Real Linked Portfolio Projects */}
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                       <span className="inline-flex items-center gap-1.5">
                         <FolderGit2 className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Shipped In</span>
@@ -710,16 +710,16 @@ export default function SkillsArchitectureShowcase({
                               <div className="text-xs font-semibold text-slate-200 group-hover/proj:text-emerald-300 truncate transition-colors">
                                 {proj.title}
                               </div>
-                              <div className="text-[11px] text-slate-500 truncate">
+                              <div className="text-[11px] text-slate-400 truncate">
                                 {proj.architectureType || proj.category}
                               </div>
                             </div>
-                            <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 group-hover/proj:text-emerald-400 shrink-0 transition-colors" />
+                            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover/proj:text-emerald-400 shrink-0 transition-colors" />
                           </a>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-500 leading-relaxed">
+                      <p className="text-xs text-slate-400 leading-relaxed">
                         Applied across backend services, internal tooling, and
                         system architecture builds.
                       </p>
@@ -762,7 +762,7 @@ export default function SkillsArchitectureShowcase({
                 <h3 className="text-base font-bold text-white tracking-tight">
                   {group.domain}
                 </h3>
-                <p className="text-xs text-slate-500 tabular-nums">
+                <p className="text-xs text-slate-400 tabular-nums">
                   {group.items.length}{' '}
                   {group.items.length === 1 ? 'technology' : 'technologies'}
                 </p>
@@ -799,7 +799,7 @@ export default function SkillsArchitectureShowcase({
                             <div className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
                               {skill.name}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500">
+                            <div className="text-[11px] font-mono text-slate-400">
                               {dossier.years}+ yrs
                               {matched.length > 0
                                 ? ` · ${matched.length} ${
@@ -877,7 +877,7 @@ export default function SkillsArchitectureShowcase({
                   </ul>
                 </div>
 
-                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-slate-500">
+                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-slate-400">
                   <span className="tabular-nums">{dossier.years}+ yrs · {dossier.roleLabel}</span>
                   {matched.length > 0 && (
                     <span className="text-emerald-400 tabular-nums">
@@ -906,7 +906,7 @@ export default function SkillsArchitectureShowcase({
                   </span>
                   {group.domain}
                 </h3>
-                <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                   {group.items.length}
                 </span>
               </div>
@@ -939,7 +939,7 @@ export default function SkillsArchitectureShowcase({
                           {skill.name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2.5 text-[11px] font-mono text-slate-500 shrink-0 tabular-nums">
+                      <div className="flex items-center gap-2.5 text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
                         <span>{dossier.years}+ yrs</span>
                         {matched.length > 0 && (
                           <span className="text-emerald-400">{matched.length}p</span>
@@ -961,7 +961,7 @@ export default function SkillsArchitectureShowcase({
           <p className="text-sm font-semibold text-slate-200">
             No matching technologies found
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Clear your search or select another domain layer.
           </p>
           <button

@@ -316,20 +316,20 @@ export default function ToolsEcosystemWorkbench({
         {/* Clean Single-Row Toolbar */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full sm:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tools..."
-              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-500"
+              className="w-full min-h-[40px] bg-slate-950/80 border border-white/[0.09] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:border-emerald-400/50 transition-colors placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear tools search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 p-0.5 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -419,7 +419,7 @@ export default function ToolsEcosystemWorkbench({
                 }`}
               >
                 <span>{cat}</span>
-                <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                <span className={`text-[11px] font-mono tabular-nums ${isActive ? 'text-slate-300' : 'text-slate-400'}`}>
                   {count}
                 </span>
               </button>
@@ -480,7 +480,7 @@ export default function ToolsEcosystemWorkbench({
                 <div className="lg:col-span-5 space-y-2.5">
                   <div className="rounded-xl bg-slate-950 border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-emerald-300">
-                      <Terminal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <code className="truncate">{activeDossier.cliCommand}</code>
                     </div>
                     <button
@@ -504,7 +504,7 @@ export default function ToolsEcosystemWorkbench({
                       )}
                     </button>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 truncate px-1">
+                  <div className="text-[11px] font-mono text-slate-400 truncate px-1">
                     {activeDossier.workflowStage}
                   </div>
                 </div>
@@ -548,7 +548,7 @@ export default function ToolsEcosystemWorkbench({
                       {tool.name}
                     </h3>
 
-                    <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-500 truncate">
+                    <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
                       <span className="truncate">{tool.category}</span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums shrink-0">
@@ -581,7 +581,7 @@ export default function ToolsEcosystemWorkbench({
                 <h3 className="text-sm font-semibold text-white tracking-tight">
                   {stageName}
                 </h3>
-                <p className="text-xs font-mono text-slate-500 tabular-nums">
+                <p className="text-xs font-mono text-slate-400 tabular-nums">
                   {stageTools.length}{' '}
                   {stageTools.length === 1 ? 'utility' : 'utilities'}
                 </p>
@@ -605,7 +605,7 @@ export default function ToolsEcosystemWorkbench({
                             <span className="text-sm font-semibold text-white truncate">
                               {tool.name}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-500">
+                            <span className="text-[11px] font-mono text-slate-400">
                               {tool.experienceLevel || 'Expert'} ·{' '}
                               {dossier.yearsLabel}
                             </span>
@@ -668,7 +668,7 @@ export default function ToolsEcosystemWorkbench({
                   <h3 className="text-xs sm:text-base font-bold text-white truncate">
                     {tool.name}
                   </h3>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 truncate">
+                  <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
                     {tool.category} · {dossier.yearsLabel}
                   </div>
                   <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
@@ -702,7 +702,7 @@ export default function ToolsEcosystemWorkbench({
                     <div className="text-sm font-semibold text-white truncate">
                       {tool.name}
                     </div>
-                    <div className="text-[11px] font-mono text-slate-500 truncate">
+                    <div className="text-[11px] font-mono text-slate-400 truncate">
                       {tool.category} · {dossier.yearsLabel}
                     </div>
                   </div>
@@ -745,7 +745,7 @@ export default function ToolsEcosystemWorkbench({
           <p className="text-sm font-semibold text-slate-200">
             No matching tools found
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Reset your search or category filter to view the full setup.
           </p>
           <button

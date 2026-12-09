@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agenticresourcediscovery.org/schemas/ard-manifest.schema.json",
+  "specVersion": "0.91",
+  "host": {
+    "displayName": "Chandru Mohan — Principal Systems Architect Portfolio",
+    "identifier": "did:web:chandru-dev-lime.vercel.app"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:chandru-dev-lime.vercel.app:agent:portfolio-assistant",
+      "displayName": "Chandru Mohan Portfolio & Engineering Assistant",
+      "type": "application/a2a-agent-card+json",
+      "version": "1.0.0",
+      "url": "https://chandru-dev-lime.vercel.app/.well-known/portfolio-agent-card.json",
+      "description": "Structured engineering dossier and live Q&A agent covering Chandru Mohan's distributed systems projects, Java 21 / Spring Boot architecture, skills, certifications, and recruiter contact details.",
+      "representativeQueries": [
+        "Summarize Chandru Mohan's distributed systems and Java 21 architecture experience",
+        "List Chandru Mohan's featured full-stack projects and live demo links",
+        "How can a recruiter contact Chandru Mohan or download his latest resume"
+      ]
+    },
+    {
+      "identifier": "urn:air:chandru-dev-lime.vercel.app:api:portfolio-snapshot",
+      "displayName": "Live Portfolio Snapshot JSON API",
+      "type": "application/json",
+      "version": "1.0.0",
+      "url": "https://chandru-dev-lime.vercel.app/api/portfolio-combined",
+      "description": "Read-only machine-readable JSON snapshot of Chandru Mohan's projects, technical skills, tools, career timeline, certifications, articles, and contact profile.",
+      "representativeQueries": [
+        "Fetch Chandru Mohan's complete structured portfolio profile and projects JSON",
+        "Retrieve Chandru Mohan's technical skills, certifications, and work history"
+      ]
+    }
+  ]
+}

@@ -22,12 +22,12 @@ const ExperienceEducationShowcase = React.lazy(() => import('./ExperienceEducati
 const CertificationsAchievementsShowcase = React.lazy(() => import('./CertificationsAchievementsShowcase'));
 import { AnimatedProfileAvatar } from './AnimatedProfileAvatar';
 import AboutHeroSection from './AboutHeroSection';
-import ProjectsShowcaseEngine from './ProjectsShowcaseEngine';
-import ArticlesShowcaseEngine from './ArticlesShowcaseEngine';
-import LiveCodingProfilesSection from './LiveCodingProfilesSection';
-import TestimonialsShowcase from './TestimonialsShowcase';
-import WelcomeOverlay from './WelcomeOverlay';
-import ProjectFullCaseStudyModal from './ProjectFullCaseStudyModal';
+const ProjectsShowcaseEngine = React.lazy(() => import('./ProjectsShowcaseEngine'));
+const ArticlesShowcaseEngine = React.lazy(() => import('./ArticlesShowcaseEngine'));
+const LiveCodingProfilesSection = React.lazy(() => import('./LiveCodingProfilesSection'));
+const TestimonialsShowcase = React.lazy(() => import('./TestimonialsShowcase'));
+const WelcomeOverlay = React.lazy(() => import('./WelcomeOverlay'));
+const ProjectFullCaseStudyModal = React.lazy(() => import('./ProjectFullCaseStudyModal'));
 import { soundFx } from '../utils/soundEffects';
 import { notifyCmsUpdate } from '../utils/notifyCmsSync';
 import { sanitizeSectionLayoutsConfig } from '../utils/sectionLayoutsConfig';
@@ -39,15 +39,19 @@ import {
 const AIPortfolioChat = React.lazy(() => import('./AIPortfolioChat'));
 const DeveloperTerminalModal = React.lazy(() => import('./DeveloperTerminalModal'));
 
-// Background chunk preloader for instant section jumps and idle mobile hydration
+// Background chunk preloader triggered on first user scroll or navigation jump
 let hasPreloadedHeavyChunks = false;
 const preloadHeavyPortfolioChunks = () => {
   if (hasPreloadedHeavyChunks) return;
   hasPreloadedHeavyChunks = true;
+  import('./ProjectsShowcaseEngine');
+  import('./ArticlesShowcaseEngine');
+  import('./LiveCodingProfilesSection');
   import('./SkillsArchitectureShowcase');
   import('./ToolsEcosystemWorkbench');
   import('./ExperienceEducationShowcase');
   import('./CertificationsAchievementsShowcase');
+  import('./TestimonialsShowcase');
   import('./CodingProfileSpotlightCard');
   import('./ArticleMonographCard');
   import('./ProjectPerformanceDashboard');
@@ -108,7 +112,7 @@ const LazySectionBoundary: React.FC<{
           observer.disconnect();
         }
       },
-      { rootMargin: '1800px 0px' }
+      { rootMargin: '420px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -1274,7 +1278,7 @@ function ProjectCard({
                             key={lIdx}
                             className="flex items-start gap-2.5 leading-relaxed"
                           >
-                            <span className="text-slate-500 tabular-nums shrink-0">
+                            <span className="text-slate-400 tabular-nums shrink-0">
                               {entry.timestamp}
                             </span>
                             <span
@@ -1673,7 +1677,9 @@ const ScrollProgressBar = React.memo(function ScrollProgressBar() {
       }
     };
 
-    handleScroll();
+    if (window.scrollY > 0) {
+      handleScroll();
+    }
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll, { passive: true });
     return () => {
@@ -1718,12 +1724,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         window.history.replaceState(null, '', nextUrl);
         return true;
       }
-      const initialCfg = getInstantState('settings', initialSettings);
-      const enabled = initialCfg?.welcomeEnabled !== false;
-      if (!enabled) return false;
-      const oncePerSession = initialCfg?.showOncePerSession !== false;
-      const seenInSession = sessionStorage.getItem('portfolio_welcome_seen') === 'true';
-      return !oncePerSession || !seenInSession;
+      return false;
     } catch {
       return false;
     }
@@ -2153,50 +2154,22 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   const programmaticScrollTimerRef = useRef<any>(null);
   const [forceHydrateAllSections, setForceHydrateAllSections] = useState<boolean>(false);
 
-  // Eagerly hydrate lazy chunks right after first paint so scrolling never stalls
+  // Hydrate below-the-fold chunks smoothly on first user scroll or pointer interaction (never blocking initial LCP/TBT)
   useEffect(() => {
-    const isMobileViewport = window.innerWidth < 768;
-
-    const idleHydrateTimer = setTimeout(() => {
+    const triggerPreload = () => {
       preloadHeavyPortfolioChunks();
-      setForceHydrateAllSections(true);
-    }, isMobileViewport ? 180 : 90);
+    };
+
+    window.addEventListener('scroll', triggerPreload, { passive: true, once: true });
+    window.addEventListener('pointerdown', triggerPreload, { passive: true, once: true });
+    window.addEventListener('keydown', triggerPreload, { passive: true, once: true });
 
     return () => {
-      clearTimeout(idleHydrateTimer);
+      window.removeEventListener('scroll', triggerPreload);
+      window.removeEventListener('pointerdown', triggerPreload);
+      window.removeEventListener('keydown', triggerPreload);
     };
   }, []);
-
-  // Pre-warm above-the-fold portrait & top project/article cover imagery in browser cache
-  useEffect(() => {
-    const urlsToPrewarm: string[] = [];
-    const portrait =
-      profile?.profileImage || profile?.avatar || profile?.avatarUrl || '';
-    if (typeof portrait === 'string' && portrait.trim()) {
-      urlsToPrewarm.push(portrait.trim());
-    }
-    (projects || []).slice(0, 4).forEach((p: any) => {
-      const cover = p?.coverImage || p?.imageUrl || p?.thumbnail || '';
-      if (typeof cover === 'string' && cover.trim()) urlsToPrewarm.push(cover.trim());
-    });
-    (articles || []).slice(0, 3).forEach((a: any) => {
-      const cover = a?.coverImageUrl || a?.coverImage || '';
-      if (typeof cover === 'string' && cover.trim()) urlsToPrewarm.push(cover.trim());
-    });
-
-    if (urlsToPrewarm.length === 0) return;
-
-    const prewarmTimer = window.setTimeout(() => {
-      Array.from(new Set(urlsToPrewarm)).forEach((url) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.referrerPolicy = 'no-referrer';
-        img.src = url;
-      });
-    }, 60);
-
-    return () => window.clearTimeout(prewarmTimer);
-  }, [profile?.profileImage, profile?.avatar, profile?.avatarUrl, projects, articles]);
 
   useEffect(() => {
     const sections = ["hero", "home", "about", "projects", "articles", "coding-profiles", "skills", "tools", "timeline", "experience", "education", "credentials", "certificates", "achievements", "testimonials", "contact"];
@@ -3549,7 +3522,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           </div>
 
           <div className="border-t border-slate-800/60 pt-5 space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono text-slate-500 bg-slate-950/40 p-3 rounded-lg border border-slate-900">
+            <div className="flex items-center justify-between text-xs font-mono text-slate-400 bg-slate-950/40 p-3 rounded-lg border border-slate-900">
               <span>Host connection</span>
               <span className="text-red-400 font-bold uppercase tracking-wide">Offline</span>
             </div>
@@ -3679,23 +3652,27 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         />
       )}
 
-      {/* Lightweight GPU-Composited Interactive Welcome Overlay */}
-      <WelcomeOverlay
-        key={welcomeReplayNonce}
-        visible={showWelcomeOverlay}
-        title={settings?.welcomeTitle || initialSettings.welcomeTitle || 'Welcome to the world of Chandru'}
-        subtitle={settings?.welcomeSubtitle ?? initialSettings.welcomeSubtitle ?? ''}
-        durationMs={settings?.welcomeDurationMs ?? initialSettings.welcomeDurationMs ?? 1000}
-        onDismiss={() => {
-          setShowWelcomeOverlay(false);
-          try {
-            sessionStorage.setItem('portfolio_welcome_seen', 'true');
-          } catch {}
-        }}
-        onNavigateSection={(sectionId) => {
-          scrollToSection(sectionId);
-        }}
-      />
+      {/* Lightweight GPU-Composited Interactive Welcome Overlay (Lazy-loaded on demand) */}
+      {showWelcomeOverlay && (
+        <React.Suspense fallback={null}>
+          <WelcomeOverlay
+            key={welcomeReplayNonce}
+            visible={showWelcomeOverlay}
+            title={settings?.welcomeTitle || initialSettings.welcomeTitle || 'Welcome to the world of Chandru'}
+            subtitle={settings?.welcomeSubtitle ?? initialSettings.welcomeSubtitle ?? ''}
+            durationMs={settings?.welcomeDurationMs ?? initialSettings.welcomeDurationMs ?? 1000}
+            onDismiss={() => {
+              setShowWelcomeOverlay(false);
+              try {
+                sessionStorage.setItem('portfolio_welcome_seen', 'true');
+              } catch {}
+            }}
+            onNavigateSection={(sectionId) => {
+              scrollToSection(sectionId);
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Floating System-Wide Alerts/Toasts */}
       {feedbackToast && (
@@ -4040,7 +4017,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                       setActiveProjectIndex(0);
                     }}
                     placeholder="Filter by title, stack, role..."
-                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-500"
+                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-400"
                   />
                   {projectSearchQuery && (
                     <button
@@ -4105,7 +4082,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         <span>{cat}</span>
                         <span
                           className={`text-[10px] tabular-nums ${
-                            isActive ? "text-slate-950/80" : "text-slate-500"
+                            isActive ? "text-slate-950/80" : "text-slate-400"
                           }`}
                         >
                           ({count})
@@ -4138,26 +4115,33 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               </div>
             )}
 
-            {/* Top 1% Projects Showcase Engine (6 Admin-Controlled Animation Modes) */}
+            {/* Top 1% Projects Showcase Engine (Lazy-hydrated when scrolled near) */}
             {filteredProjects.length > 0 && (
-              <ProjectsShowcaseEngine
-                projects={filteredProjects}
-                showcaseConfig={{
-                  ...(profile.projectsShowcaseConfig || {}),
-                  allowVisitorStyleSwitch: false,
-                }}
-                carouselConfig={profile.projectsCarouselConfig}
-                prefersReducedMotion={prefersReduced}
-                onOpenProjectModal={(proj) => {
-                  setSelectedProjectForModal(proj);
-                  setActiveSlideIndex(0);
-                }}
-                onSelectTechTag={(tag) => {
-                  setProjectSearchQuery(tag);
-                  setActiveProjectIndex(0);
-                }}
-                trackProjectView={trackProjectView}
-              />
+              <LazySectionBoundary
+                minHeight="480px"
+                label="Projects"
+                variant="cards"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <ProjectsShowcaseEngine
+                  projects={filteredProjects}
+                  showcaseConfig={{
+                    ...(profile.projectsShowcaseConfig || {}),
+                    allowVisitorStyleSwitch: false,
+                  }}
+                  carouselConfig={profile.projectsCarouselConfig}
+                  prefersReducedMotion={prefersReduced}
+                  onOpenProjectModal={(proj) => {
+                    setSelectedProjectForModal(proj);
+                    setActiveSlideIndex(0);
+                  }}
+                  onSelectTechTag={(tag) => {
+                    setProjectSearchQuery(tag);
+                    setActiveProjectIndex(0);
+                  }}
+                  trackProjectView={trackProjectView}
+                />
+              </LazySectionBoundary>
             )}
 
             {/* Empty State when filter query yields zero projects */}
@@ -4167,7 +4151,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 <h3 className="text-sm font-bold text-slate-200">
                   No matching projects found
                 </h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
                   No projects match your current search query or category filter.
                 </p>
                 <button
@@ -4239,7 +4223,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 {/* Search & Featured Filter */}
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative w-full sm:w-64 shrink-0">
-                    <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={articleSearchQuery}
@@ -4248,7 +4232,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         setActiveArticleIndex(0);
                       }}
                       placeholder="Search essays, topics, tags..."
-                      className="w-full bg-slate-950/80 border border-white/[0.1] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-amber-400/60 transition-colors placeholder:text-slate-500"
+                      className="w-full bg-slate-950/80 border border-white/[0.1] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-amber-400/60 transition-colors placeholder:text-slate-400"
                     />
                     {articleSearchQuery && (
                       <button
@@ -4313,7 +4297,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                           <span>{cat}</span>
                           <span
                             className={`text-[10px] tabular-nums ${
-                              isActive ? "text-slate-950/80" : "text-slate-500"
+                              isActive ? "text-slate-950/80" : "text-slate-400"
                             }`}
                           >
                             ({count})
@@ -4362,22 +4346,29 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
               {/* Top 1% Admin-Controlled Editorial Articles Showcase Engine */}
               {filteredArticles.length > 0 && (
-                <ArticlesShowcaseEngine
-                  articles={filteredArticles}
-                  showcaseConfig={{
-                    ...(profile?.articlesShowcaseConfig || {}),
-                    allowVisitorStyleSwitch: false,
-                  }}
-                  prefersReducedMotion={prefersReduced}
-                  onOpenArticleModal={(article) => {
-                    setArticleReaderProgress(0);
-                    setSelectedArticleForModal(article);
-                  }}
-                  onSelectTag={(tag) => {
-                    setArticleSearchQuery(tag);
-                    setActiveArticleIndex(0);
-                  }}
-                />
+                <LazySectionBoundary
+                  minHeight="420px"
+                  label="Articles"
+                  variant="cards"
+                  forceHydrate={forceHydrateAllSections}
+                >
+                  <ArticlesShowcaseEngine
+                    articles={filteredArticles}
+                    showcaseConfig={{
+                      ...(profile?.articlesShowcaseConfig || {}),
+                      allowVisitorStyleSwitch: false,
+                    }}
+                    prefersReducedMotion={prefersReduced}
+                    onOpenArticleModal={(article) => {
+                      setArticleReaderProgress(0);
+                      setSelectedArticleForModal(article);
+                    }}
+                    onSelectTag={(tag) => {
+                      setArticleSearchQuery(tag);
+                      setActiveArticleIndex(0);
+                    }}
+                  />
+                </LazySectionBoundary>
               )}
 
               {/* Empty State when filter query yields zero articles */}
@@ -4387,7 +4378,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   <h3 className="text-sm font-semibold text-slate-200">
                     No matching monographs found
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                  <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
                     No publications match your filter query. Try searching for different keywords or reset the journal filter.
                   </p>
                   <button
@@ -4448,7 +4439,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                     value={codingProfileSearchQuery}
                     onChange={(e) => setCodingProfileSearchQuery(e.target.value)}
                     placeholder="Search handle, platform, language..."
-                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-500"
+                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-400"
                   />
                   {codingProfileSearchQuery && (
                     <button
@@ -4509,7 +4500,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         <span>{cat}</span>
                         <span
                           className={`text-[10px] tabular-nums ${
-                            isActive ? "text-slate-950/80" : "text-slate-500"
+                            isActive ? "text-slate-950/80" : "text-slate-400"
                           }`}
                         >
                           ({count})
@@ -4556,20 +4547,27 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
             {/* Live Auto-Updating Coding Profiles Grid */}
             {filteredCodingProfiles.length > 0 ? (
-              <LiveCodingProfilesSection
-                profiles={filteredCodingProfiles}
-                prefersReduced={prefersReduced}
-                defaultLayout={sectionLayouts.codingProfiles}
-                allowVisitorLayoutSwitch={false}
-                soundFx={soundFx}
-              />
+              <LazySectionBoundary
+                minHeight="440px"
+                label="Coding Profiles"
+                variant="cards"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <LiveCodingProfilesSection
+                  profiles={filteredCodingProfiles}
+                  prefersReduced={prefersReduced}
+                  defaultLayout={sectionLayouts.codingProfiles}
+                  allowVisitorLayoutSwitch={false}
+                  soundFx={soundFx}
+                />
+              </LazySectionBoundary>
             ) : (
               <div className="text-center py-14 px-4 bg-slate-900/40 rounded-2xl border border-white/[0.06] space-y-3">
                 <Code2 className="w-10 h-10 text-slate-600 mx-auto" />
                 <h4 className="text-sm font-bold text-slate-300">
                   No matching coding profiles found
                 </h4>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                <p className="text-xs text-slate-400 max-w-sm mx-auto">
                   No coding platforms match your current search or filter criteria.
                 </p>
                 <button
@@ -4732,18 +4730,25 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               viewport={{ once: true, amount: 0.01, margin: "120px" }}
               variants={sectionVariants}
             >
-              <TestimonialsShowcase
-                testimonials={displayTestimonials}
-                sectionCopy={{
-                  badge: profile?.testimonialsBadge,
-                  heading: profile?.testimonialsHeading,
-                  subtitle: profile?.testimonialsSubtitle,
-                }}
-                defaultLayout={sectionLayouts.testimonials}
-                allowVisitorLayoutSwitch={false}
-                prefersReduced={prefersReduced}
-                isSectionActive={true}
-              />
+              <LazySectionBoundary
+                minHeight="360px"
+                label="Testimonials"
+                variant="cards"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <TestimonialsShowcase
+                  testimonials={displayTestimonials}
+                  sectionCopy={{
+                    badge: profile?.testimonialsBadge,
+                    heading: profile?.testimonialsHeading,
+                    subtitle: profile?.testimonialsSubtitle,
+                  }}
+                  defaultLayout={sectionLayouts.testimonials}
+                  allowVisitorLayoutSwitch={false}
+                  prefersReduced={prefersReduced}
+                  isSectionActive={true}
+                />
+              </LazySectionBoundary>
             </motion.section>
           )}
 
@@ -4823,7 +4828,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 {/* Dynamic Social Links in Contact Section */}
                 {socialLinks.filter(l => l.showInContact !== false).length > 0 && (
                   <div className="space-y-2.5 pt-4 border-t border-white/[0.05] relative z-30">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold">Dynamic Channels</span>
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold">Dynamic Channels</span>
                     <div className="flex flex-wrap gap-2">
                       {socialLinks.filter(l => l.showInContact !== false).map((link) => (
                         <SocialLinkAnchor
@@ -4899,7 +4904,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
                   {socialLinks.filter(l => l.showInSystemConsole === true).length > 0 && (
                     <div className="space-y-1.5 pt-2 border-t border-white/[0.05]">
-                      <span className="text-[9px] text-slate-500 font-mono uppercase font-bold tracking-wider">Console Channels:</span>
+                      <span className="text-[9px] text-slate-400 font-mono uppercase font-bold tracking-wider">Console Channels:</span>
                       <div className="flex flex-wrap gap-1.5">
                         {socialLinks.filter(l => l.showInSystemConsole === true).map((link) => (
                           <SocialLinkAnchor
@@ -5048,7 +5053,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                       <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block font-bold">
                         Message Payload <span className="text-emerald-400">*</span>
                       </label>
-                      <span className="text-[9px] font-mono text-slate-500">
+                      <span className="text-[9px] font-mono text-slate-400">
                         {formMessage.length} characters
                       </span>
                     </div>
@@ -5227,14 +5232,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
                   <div className="space-y-2 pt-1 text-xs text-slate-300 w-full">
                     <div className="flex items-center gap-2.5 text-slate-400">
-                      <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>{ownerLocation}</span>
                     </div>
                     <a
                       href={`mailto:${profile?.email || 'chandrumohan550@gmail.com'}`}
                       className="inline-flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
                     >
-                      <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       <span>{profile?.email || 'chandrumohan550@gmail.com'}</span>
                     </a>
                   </div>
@@ -5319,7 +5324,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         {!isValidResumeUrl(profile?.resumeUrl) ? (
                           <button
                             disabled
-                            className="w-full justify-center inline-flex px-4 py-2.5 border border-white/[0.06] bg-white/[0.02] text-slate-500 font-sans text-xs rounded-xl items-center gap-2 cursor-not-allowed opacity-50"
+                            className="w-full justify-center inline-flex px-4 py-2.5 border border-white/[0.06] bg-white/[0.02] text-slate-400 font-sans text-xs rounded-xl items-center gap-2 cursor-not-allowed opacity-50"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             <span>Resume unavailable</span>
@@ -5353,7 +5358,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                       <span className="hidden sm:inline text-slate-700" aria-hidden="true">
                         ·
                       </span>
-                      <p className="text-slate-500">
+                      <p className="text-slate-400">
                         {taglineLine}
                       </p>
                     </>
@@ -5375,16 +5380,20 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         );
       })()}
 
-      {/* Full Case Study Architectural Modal (Video, Gallery, Outcome Brief, System Architecture, Process & Stack) */}
-      <ProjectFullCaseStudyModal
-        project={selectedProjectForModal}
-        onClose={() => setSelectedProjectForModal(null)}
-        onTrackClick={(slugKey, label) => trackClick(slugKey, label)}
-        onSelectTech={(tech) => {
-          setProjectSearchQuery(tech);
-          scrollToSection('projects');
-        }}
-      />
+      {/* Full Case Study Architectural Modal (Lazy-loaded on demand) */}
+      {selectedProjectForModal && (
+        <React.Suspense fallback={null}>
+          <ProjectFullCaseStudyModal
+            project={selectedProjectForModal}
+            onClose={() => setSelectedProjectForModal(null)}
+            onTrackClick={(slugKey, label) => trackClick(slugKey, label)}
+            onSelectTech={(tech) => {
+              setProjectSearchQuery(tech);
+              scrollToSection('projects');
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Premium Glassmorphic Achievements Details Modal */}
       {selectedAchievementForModal && (
@@ -5445,7 +5454,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 {/* Left side: Detailed descriptions */}
                 <div className="md:col-span-8 space-y-5">
                   <div className="space-y-2">
-                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold font-semibold">Short Summary</span>
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold font-semibold">Short Summary</span>
                     <p className="text-xs text-slate-300 leading-relaxed font-sans font-medium">
                       {selectedAchievementForModal.shortDescription}
                     </p>
@@ -5453,7 +5462,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
                   {selectedAchievementForModal.description && (
                     <div className="space-y-2 pt-2 border-t border-white/[0.02]">
-                      <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold font-semibold">Full Milestones Details & Scope</span>
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold font-semibold">Full Milestones Details & Scope</span>
                       <p className="text-xs text-slate-400 leading-relaxed font-sans whitespace-pre-wrap">
                         {selectedAchievementForModal.description}
                       </p>
@@ -5466,15 +5475,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   
                   {/* Metadata block */}
                   <div className="bg-slate-950/50 border border-white/[0.04] rounded-2xl p-4 space-y-3 font-mono text-xs text-slate-300">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-widest block font-bold font-semibold">Attributes</span>
+                    <span className="text-[10px] text-slate-400 uppercase tracking-widest block font-bold font-semibold">Attributes</span>
                     
                     <div className="flex flex-col py-1 border-b border-white/[0.02]">
-                      <span className="text-slate-500 text-[9px] uppercase">Organization:</span>
+                      <span className="text-slate-400 text-[9px] uppercase">Organization:</span>
                       <span className="font-semibold text-slate-200 mt-0.5">{selectedAchievementForModal.organization}</span>
                     </div>
 
                     <div className="flex flex-col py-1 border-b border-white/[0.02]">
-                      <span className="text-slate-500 text-[9px] uppercase">Date:</span>
+                      <span className="text-slate-400 text-[9px] uppercase">Date:</span>
                       <span className="font-semibold text-emerald-400 mt-0.5">
                         {new Date(selectedAchievementForModal.achievementDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric', day: 'numeric' })}
                       </span>
@@ -5482,14 +5491,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
                     {selectedAchievementForModal.position && (
                       <div className="flex flex-col py-1 border-b border-white/[0.02]">
-                        <span className="text-slate-500 text-[9px] uppercase">Position/Standing:</span>
+                        <span className="text-slate-400 text-[9px] uppercase">Position/Standing:</span>
                         <span className="font-semibold text-slate-200 mt-0.5">{selectedAchievementForModal.position}</span>
                       </div>
                     )}
 
                     {selectedAchievementForModal.awardType && (
                       <div className="flex flex-col py-1">
-                        <span className="text-slate-500 text-[9px] uppercase">Award Type:</span>
+                        <span className="text-slate-400 text-[9px] uppercase">Award Type:</span>
                         <span className="font-semibold text-slate-200 mt-0.5">{selectedAchievementForModal.awardType}</span>
                       </div>
                     )}
@@ -5498,7 +5507,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   {/* Skills tags */}
                   {selectedAchievementForModal.skills && selectedAchievementForModal.skills.length > 0 && (
                     <div className="space-y-2">
-                      <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold font-semibold">Acquired Talents</span>
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold font-semibold">Acquired Talents</span>
                       <div className="flex flex-wrap gap-1">
                         {selectedAchievementForModal.skills.map((sk, i) => (
                           <span key={i} className="text-[9px] font-mono text-slate-300 bg-slate-900 px-2 py-0.5 rounded border border-white/[0.04]">
@@ -5512,7 +5521,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   {/* Tech stack */}
                   {selectedAchievementForModal.technologies && selectedAchievementForModal.technologies.length > 0 && (
                     <div className="space-y-2">
-                      <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold font-semibold">Utilized Stack</span>
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold font-semibold">Utilized Stack</span>
                       <div className="flex flex-wrap gap-1">
                         {selectedAchievementForModal.technologies.map((tc, i) => (
                           <span key={i} className="text-[9px] font-mono text-emerald-400 bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/10">
@@ -5530,7 +5539,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               {/* Certificate PDF Preview Frame */}
               {selectedAchievementForModal.certificateUrl && (
                 <div className="space-y-2.5 pt-4 border-t border-white/[0.04]">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block font-bold font-semibold">Embedded Certification Blueprint</span>
+                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest block font-bold font-semibold">Embedded Certification Blueprint</span>
                   <div className="w-full aspect-video rounded-2xl border border-white/[0.08] bg-slate-950 overflow-hidden relative">
                     <iframe 
                       src={`${selectedAchievementForModal.certificateUrl}#toolbar=0&navpanes=0`}
@@ -5545,7 +5554,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
             {/* Modal Footer */}
             <div className="px-6 py-4 border-t border-white/[0.04] bg-slate-950/40 flex flex-wrap items-center justify-between gap-4">
-              <span className="text-[10px] font-mono text-slate-500">
+              <span className="text-[10px] font-mono text-slate-400">
                 Secure transaction from server file memory repository
               </span>
 
@@ -6110,7 +6119,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
               {/* Footer */}
               <div className="p-4 sm:p-5 bg-slate-950/90 border-t border-white/[0.06] flex items-center justify-between">
-                <span className="text-[10px] font-mono text-slate-500">
+                <span className="text-[10px] font-mono text-slate-400">
                   Verified Technical Skill Portfolio
                 </span>
                 <button
@@ -6309,14 +6318,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 {/* Dates & Validity */}
                 <div className="grid grid-cols-2 gap-3 font-mono text-xs">
                   <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-white/[0.04] space-y-1">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block">Issue Date</span>
+                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Issue Date</span>
                     <span className="text-slate-200 font-bold flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-emerald-400" />
                       {selectedCertForModal.issueDate}
                     </span>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-white/[0.04] space-y-1">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block">Expiration</span>
+                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Expiration</span>
                     <span className="text-emerald-400 font-bold flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                       {selectedCertForModal.expirationDate || 'Lifetime Active'}

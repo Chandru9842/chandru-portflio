@@ -30,133 +30,162 @@ export default React.memo(function DynamicBackground({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: true });
-    if (!ctx) return;
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+    let disposed = false;
     let animationFrameId = 0;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-    let isScrolling = false;
     let scrollTimeoutId: number | null = null;
-    let lastFrameTime = 0;
+    let idleId: number | null = null;
+    let bootTimerId: number | null = null;
+    let removeListeners: (() => void) | null = null;
 
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
+    const initCanvas = () => {
+      if (disposed || !canvasRef.current) return;
+      const el = canvasRef.current;
+      const ctx = el.getContext('2d', { alpha: true });
+      if (!ctx) return;
 
-    const isMobileViewport = width < 768;
-    const shouldAnimate = !prefersReducedMotion && !isMobileViewport;
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      el.width = width;
+      el.height = height;
+      let isScrolling = false;
+      let lastFrameTime = 0;
 
-    const palette = ['#10b981', '#34d399', '#06b6d4', '#38bdf8'];
-    const nodeCount = isMobileViewport
-      ? 10
-      : Math.min(Math.max(Math.floor((width * height) / 68000), 14), 24);
+      const handleResize = () => {
+        if (!canvasRef.current) return;
+        width = canvasRef.current.width = window.innerWidth;
+        height = canvasRef.current.height = window.innerHeight;
+      };
 
-    const nodes: ParticleNode[] = Array.from({ length: nodeCount }, (_, i) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.25,
-      vy: (Math.random() - 0.5) * 0.25,
-      radius: Math.random() * 1.4 + 0.9,
-      color: palette[i % palette.length],
-      alpha: Math.random() * 0.4 + 0.2,
-    }));
+      const isMobileViewport = width < 768;
+      const shouldAnimate = !prefersReducedMotion && !isMobileViewport;
 
-    const maxConnectDistSq = 135 * 135;
+      const palette = ['#10b981', '#34d399', '#06b6d4', '#38bdf8'];
+      const nodeCount = isMobileViewport
+        ? 8
+        : Math.min(Math.max(Math.floor((width * height) / 68000), 14), 22);
 
-    const drawFrame = () => {
-      ctx.clearRect(0, 0, width, height);
+      const nodes: ParticleNode[] = Array.from({ length: nodeCount }, (_, i) => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        radius: Math.random() * 1.4 + 0.9,
+        color: palette[i % palette.length],
+        alpha: Math.random() * 0.4 + 0.2,
+      }));
 
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        if (shouldAnimate) {
-          n.x += n.vx;
-          n.y += n.vy;
+      const maxConnectDistSq = 135 * 135;
 
-          if (n.x < 0) n.x = width;
-          if (n.x > width) n.x = 0;
-          if (n.y < 0) n.y = height;
-          if (n.y > height) n.y = 0;
-        }
+      const drawFrame = () => {
+        ctx.clearRect(0, 0, width, height);
 
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
-        ctx.fillStyle = n.color;
-        ctx.globalAlpha = n.alpha;
-        ctx.fill();
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (shouldAnimate) {
+            n.x += n.vx;
+            n.y += n.vy;
 
-        for (let j = i + 1; j < nodes.length; j++) {
-          const m = nodes[j];
-          const dx = n.x - m.x;
-          const dy = n.y - m.y;
-          const distSq = dx * dx + dy * dy;
-          if (distSq < maxConnectDistSq) {
-            ctx.beginPath();
-            ctx.moveTo(n.x, n.y);
-            ctx.lineTo(m.x, m.y);
-            ctx.strokeStyle = '#10b981';
-            ctx.globalAlpha = (1 - distSq / maxConnectDistSq) * 0.14;
-            ctx.lineWidth = 0.75;
-            ctx.stroke();
+            if (n.x < 0) n.x = width;
+            if (n.x > width) n.x = 0;
+            if (n.y < 0) n.y = height;
+            if (n.y > height) n.y = 0;
+          }
+
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+          ctx.fillStyle = n.color;
+          ctx.globalAlpha = n.alpha;
+          ctx.fill();
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const m = nodes[j];
+            const dx = n.x - m.x;
+            const dy = n.y - m.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < maxConnectDistSq) {
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.strokeStyle = '#10b981';
+              ctx.globalAlpha = (1 - distSq / maxConnectDistSq) * 0.14;
+              ctx.lineWidth = 0.75;
+              ctx.stroke();
+            }
           }
         }
-      }
 
-      ctx.globalAlpha = 1;
-    };
+        ctx.globalAlpha = 1;
+      };
 
-    const render = (timestamp: number) => {
-      if (!shouldAnimate || isScrolling || document.hidden) {
-        animationFrameId = 0;
-        return;
-      }
-      animationFrameId = window.requestAnimationFrame(render);
-
-      if (timestamp - lastFrameTime < 48) {
-        return;
-      }
-      lastFrameTime = timestamp;
-      drawFrame();
-    };
-
-    const handleScrollPause = () => {
-      if (!shouldAnimate) return;
-      isScrolling = true;
-      if (animationFrameId) {
-        window.cancelAnimationFrame(animationFrameId);
-        animationFrameId = 0;
-      }
-      if (scrollTimeoutId !== null) {
-        window.clearTimeout(scrollTimeoutId);
-      }
-      scrollTimeoutId = window.setTimeout(() => {
-        isScrolling = false;
-        if (!animationFrameId && shouldAnimate && !document.hidden) {
-          animationFrameId = window.requestAnimationFrame(render);
+      const render = (timestamp: number) => {
+        if (disposed || !shouldAnimate || isScrolling || document.hidden) {
+          animationFrameId = 0;
+          return;
         }
-      }, 180);
+        animationFrameId = window.requestAnimationFrame(render);
+
+        if (timestamp - lastFrameTime < 48) {
+          return;
+        }
+        lastFrameTime = timestamp;
+        drawFrame();
+      };
+
+      const handleScrollPause = () => {
+        if (!shouldAnimate) return;
+        isScrolling = true;
+        if (animationFrameId) {
+          window.cancelAnimationFrame(animationFrameId);
+          animationFrameId = 0;
+        }
+        if (scrollTimeoutId !== null) {
+          window.clearTimeout(scrollTimeoutId);
+        }
+        scrollTimeoutId = window.setTimeout(() => {
+          isScrolling = false;
+          if (!disposed && !animationFrameId && shouldAnimate && !document.hidden) {
+            animationFrameId = window.requestAnimationFrame(render);
+          }
+        }, 180);
+      };
+
+      window.addEventListener('resize', handleResize, { passive: true });
+      if (shouldAnimate) {
+        window.addEventListener('scroll', handleScrollPause, { passive: true });
+      }
+      removeListeners = () => {
+        window.removeEventListener('resize', handleResize);
+        window.removeEventListener('scroll', handleScrollPause);
+      };
+
+      drawFrame();
+      if (shouldAnimate) {
+        animationFrameId = window.requestAnimationFrame(render);
+      }
     };
 
-    window.addEventListener('resize', handleResize, { passive: true });
-    if (shouldAnimate) {
-      window.addEventListener('scroll', handleScrollPause, { passive: true });
-    }
+    const scheduleInit = () => {
+      if (typeof window === 'undefined') return;
+      if ('requestIdleCallback' in window) {
+        idleId = (window as any).requestIdleCallback(initCanvas, { timeout: 2200 });
+      } else {
+        bootTimerId = setTimeout(initCanvas, 600) as unknown as number;
+      }
+    };
 
-    // Draw initial crisp frame immediately
-    drawFrame();
-    if (shouldAnimate) {
-      animationFrameId = window.requestAnimationFrame(render);
-    }
+    scheduleInit();
 
     return () => {
+      disposed = true;
       if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
       if (scrollTimeoutId !== null) window.clearTimeout(scrollTimeoutId);
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('scroll', handleScrollPause);
+      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        (window as any).cancelIdleCallback(idleId);
+      }
+      if (bootTimerId !== null) clearTimeout(bootTimerId);
+      if (removeListeners) removeListeners();
     };
   }, []);
 
