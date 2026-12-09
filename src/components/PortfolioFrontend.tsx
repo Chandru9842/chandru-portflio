@@ -2866,9 +2866,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       }
       const data = await response.json();
 
-      // Configure document properties and title (SEO)
-      const seoTitle = data.profile?.seoTitle || (data.profile?.fullName ? `${data.profile.fullName} | ${data.profile.title || 'Engineering Portfolio'}` : (data.settings?.siteName || "Chandru Mohan Portfolio"));
-      document.title = seoTitle;
+      // Preserve static index.html SEO title unless an explicit CMS seoTitle override is configured
+      if (data.profile?.seoTitle) {
+        document.title = data.profile.seoTitle;
+      }
 
       // Dynamic Favicon (Strictly independent from Website Logo)
       const faviconTarget = data.profile?.faviconUrl || "/favicon.svg";
@@ -2882,40 +2883,48 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         linkFavicon.href = faviconTarget;
       }
 
-      // Dynamic Meta Description
-      let metaDesc = document.querySelector('meta[name="description"]');
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.setAttribute('name', 'description');
-        document.head.appendChild(metaDesc);
+      // Dynamic Meta Description (preserve static index.html tag unless explicitly overridden)
+      if (data.profile?.seoDescription) {
+        let metaDesc = document.querySelector('meta[name="description"]');
+        if (!metaDesc) {
+          metaDesc = document.createElement('meta');
+          metaDesc.setAttribute('name', 'description');
+          document.head.appendChild(metaDesc);
+        }
+        metaDesc.setAttribute('content', data.profile.seoDescription);
       }
-      metaDesc.setAttribute('content', data.profile?.seoDescription || data.settings?.siteDescription || "Professional Systems Architect and Engineering Portfolio.");
 
-      // Dynamic Meta Keywords
-      let metaKeywords = document.querySelector('meta[name="keywords"]');
-      if (!metaKeywords) {
-        metaKeywords = document.createElement('meta');
-        metaKeywords.setAttribute('name', 'keywords');
-        document.head.appendChild(metaKeywords);
+      // Dynamic Meta Keywords (preserve static index.html tag unless explicitly overridden)
+      if (data.profile?.seoKeywords) {
+        let metaKeywords = document.querySelector('meta[name="keywords"]');
+        if (!metaKeywords) {
+          metaKeywords = document.createElement('meta');
+          metaKeywords.setAttribute('name', 'keywords');
+          document.head.appendChild(metaKeywords);
+        }
+        metaKeywords.setAttribute('content', data.profile.seoKeywords);
       }
-      metaKeywords.setAttribute('content', data.profile?.seoKeywords || "portfolio, systems architect, full-stack, developer");
 
-      // Dynamic Open Graph Tags
-      let ogTitle = document.querySelector('meta[property="og:title"]');
-      if (!ogTitle) {
-        ogTitle = document.createElement('meta');
-        ogTitle.setAttribute('property', 'og:title');
-        document.head.appendChild(ogTitle);
+      // Dynamic Open Graph Tags (preserve static index.html tags unless explicitly overridden)
+      if (data.profile?.ogTitle) {
+        let ogTitle = document.querySelector('meta[property="og:title"]');
+        if (!ogTitle) {
+          ogTitle = document.createElement('meta');
+          ogTitle.setAttribute('property', 'og:title');
+          document.head.appendChild(ogTitle);
+        }
+        ogTitle.setAttribute('content', data.profile.ogTitle);
       }
-      ogTitle.setAttribute('content', data.profile?.ogTitle || seoTitle);
 
-      let ogDesc = document.querySelector('meta[property="og:description"]');
-      if (!ogDesc) {
-        ogDesc = document.createElement('meta');
-        ogDesc.setAttribute('property', 'og:description');
-        document.head.appendChild(ogDesc);
+      if (data.profile?.ogDescription) {
+        let ogDesc = document.querySelector('meta[property="og:description"]');
+        if (!ogDesc) {
+          ogDesc = document.createElement('meta');
+          ogDesc.setAttribute('property', 'og:description');
+          document.head.appendChild(ogDesc);
+        }
+        ogDesc.setAttribute('content', data.profile.ogDescription);
       }
-      ogDesc.setAttribute('content', data.profile?.ogDescription || data.profile?.seoDescription || data.settings?.siteDescription || "Professional Systems Architect and Engineering Portfolio.");
 
       let ogImage = document.querySelector('meta[property="og:image"]');
       if (!ogImage) {
@@ -3068,9 +3077,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(fullCachePayload));
       } catch (e) {}
 
-      // Dynamically sync Document Title and Favicon based on final hydrated profile
-      const dynamicTitle = finalProfile.seoTitle || (finalProfile.fullName ? `${finalProfile.fullName} | ${finalProfile.title || 'Principal Systems Architect'}` : "Chandru Mohan | Principal Systems Architect & Portfolio");
-      document.title = dynamicTitle;
+      // Preserve static index.html SEO title unless an explicit CMS seoTitle override is configured
+      if (finalProfile.seoTitle) {
+        document.title = finalProfile.seoTitle;
+      }
 
       const dynamicFavicon = finalProfile.faviconUrl || "/favicon.svg";
       if (dynamicFavicon) {

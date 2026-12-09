@@ -1239,16 +1239,16 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     Hello, I&rsquo;m
                   </p>
 
-                  <h1 className="text-[34px] sm:text-[46px] font-black uppercase tracking-[-0.025em] leading-[1.03] text-[#111318]">
-                    <span className="block">{mobileRoleLine1}</span>
+                  <h1 className="text-[36px] sm:text-[48px] font-black uppercase tracking-[-0.025em] leading-[1.03] text-[#111318]">
+                    <span className="block">{editorialSerifName}</span>
                     <span
-                      className="block mt-0.5 tracking-[-0.015em]"
+                      className="block mt-1 text-[22px] sm:text-[30px] tracking-[-0.015em]"
                       style={{
                         color: 'transparent',
-                        WebkitTextStroke: '1.35px #18181B',
+                        WebkitTextStroke: '1.2px #18181B',
                       }}
                     >
-                      {mobileRoleLine2}
+                      {mobileRoleLine1} {mobileRoleLine2}
                     </span>
                   </h1>
 
