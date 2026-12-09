@@ -1,11 +1,11 @@
 {
   "name": "Chandru Mohan Portfolio Assistant",
   "description": "Official AI portfolio and career assistant for Chandru Mohan (Principal Systems Architect & Full Stack Java Developer).",
-  "url": "https://chandru-dev-lime.vercel.app/",
+  "url": "https://chandrum.vercel.app/",
   "version": "1.0.0",
   "provider": {
     "organization": "Chandru Mohan",
-    "url": "https://chandru-dev-lime.vercel.app/"
+    "url": "https://chandrum.vercel.app/"
   },
   "capabilities": {
     "streaming": false,
@@ -21,5 +21,5 @@
       "tags": ["portfolio", "systems-architecture", "java", "spring-boot", "recruiter"]
     }
   ],
-  "documentationUrl": "https://chandru-dev-lime.vercel.app/llms.txt"
+  "documentationUrl": "https://chandrum.vercel.app/llms.txt"
 }

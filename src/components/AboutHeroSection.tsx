@@ -3246,6 +3246,30 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
             {renderFlagshipAboutBento()}
           </>
         )}
+
+        {/* Editorial About & Engineering Profile Summary (Semantic Entity Authority) */}
+        <article
+          aria-label="About Chandru (Chandru M / Chandru Mohan)"
+          className="mt-8 sm:mt-10 rounded-2xl bg-[#090e1a]/90 border border-white/[0.08] px-6 sm:px-8 py-6 sm:py-7 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+            <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+              About Chandru — Full-Stack, MERN &amp; AI Software Engineer
+            </h2>
+            <span className="text-[11px] font-mono text-emerald-400">
+              Tirupattur &amp; Tiruchirappalli, Tamil Nadu, India
+            </span>
+          </div>
+          <p className="text-sm sm:text-[15px] text-slate-300 leading-relaxed">
+            <strong className="text-white font-semibold">Chandru (Chandru M / Chandru Mohan)</strong> is a Full-Stack, MERN &amp; AI Software Engineer pursuing B.E. Computer Science and Engineering at{' '}
+            <strong className="text-slate-100 font-medium">SRM TRP Engineering College</strong> in Tiruchirappalli, Tamil Nadu (Batch of 2027), holding a Google Cloud AI Certification and an Honours Diploma in Computer Applications (HDCA). His engineering foundation spans core programming and computer science (C, C++, Java, Python, Data Structures and Algorithms, OOP, Operating Systems, DBMS, and Computer Networks), enterprise and MERN full-stack engineering (Spring Boot, Hibernate/JPA, Maven, MongoDB, Express.js, React.js, Node.js, FastAPI, Tailwind CSS, REST APIs, GraphQL, PostgreSQL, and MySQL), cloud, DevOps, and automated testing (Google Cloud, Docker, CI/CD, Git, GitHub, Playwright, JUnit, and Jest), and applied AI systems (Large Language Models, RAG pipelines, Agentic AI, Model Context Protocol (MCP), Explainable AI with SHAP, and OCR) built across flagship projects including{' '}
+            <span className="text-slate-100 font-medium">CodeTrack</span>,{' '}
+            <span className="text-slate-100 font-medium">PhishShield</span>,{' '}
+            <span className="text-slate-100 font-medium">OrderFlow Sentinel</span>,{' '}
+            <span className="text-slate-100 font-medium">Career-Ops</span>, and the{' '}
+            <span className="text-slate-100 font-medium">e-Governance Portal</span>.
+          </p>
+        </article>
       </div>
     </section>
   );

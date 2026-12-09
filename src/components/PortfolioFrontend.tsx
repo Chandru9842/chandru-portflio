@@ -4628,6 +4628,75 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 soundFx={soundFx}
               />
             </LazySectionBoundary>
+
+            {/* Semantic Technology & CS Foundations Index (Always Crawler-Readable) */}
+            <div
+              aria-label="Chandru full engineering technology stack"
+              className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.07] pb-3">
+                <h3 className="text-sm font-semibold text-white tracking-tight">
+                  Complete Engineering Stack &amp; Computer Science Foundations
+                </h3>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Chandru (Chandru M) · Core to Applied AI
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  {
+                    group: 'Core Languages & CS Foundations',
+                    items: [
+                      'C', 'C++', 'Java', 'Python', 'JavaScript', 'TypeScript', 'SQL', 'HTML5', 'CSS3',
+                      'Data Structures and Algorithms (DSA)', 'Object-Oriented Programming (OOP)',
+                      'Operating Systems (OS)', 'Database Management Systems (DBMS)', 'Computer Networks', 'System Design',
+                    ],
+                  },
+                  {
+                    group: 'MERN & Enterprise Full-Stack',
+                    items: [
+                      'MERN Stack', 'MongoDB', 'Express.js', 'React.js', 'Node.js',
+                      'Spring Boot', 'Hibernate', 'JPA', 'Maven', 'FastAPI',
+                      'Tailwind CSS', 'REST APIs', 'GraphQL', 'PostgreSQL', 'MySQL',
+                    ],
+                  },
+                  {
+                    group: 'Cloud, DevOps & Automated Testing',
+                    items: [
+                      'Google Cloud (GCP)', 'Docker', 'CI/CD', 'Git', 'GitHub',
+                      'JUnit', 'Jest', 'Playwright',
+                    ],
+                  },
+                  {
+                    group: 'Applied AI, LLMs & Agentic Systems',
+                    items: [
+                      'Artificial Intelligence', 'Machine Learning', 'Large Language Models (LLMs)',
+                      'RAG Pipelines', 'Agentic AI', 'Model Context Protocol (MCP)',
+                      'Explainable AI (SHAP)', 'Optical Character Recognition (OCR)',
+                    ],
+                  },
+                ].map((tier) => (
+                  <div
+                    key={tier.group}
+                    className="rounded-xl bg-[#0b1120]/80 border border-white/[0.06] p-4 space-y-2.5"
+                  >
+                    <h4 className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-[0.08em]">
+                      {tier.group}
+                    </h4>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {tier.items.map((tech) => (
+                        <li
+                          key={tech}
+                          className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.07] text-[11px] font-mono text-slate-200"
+                        >
+                          {tech}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
           </motion.section>
 
           {/* Tools & Technologies Section */}
@@ -5357,15 +5426,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </div>
               </div>
 
-              {/* Clean Editorial Bottom Bar — Auto-Updating Year, Zero AI Slop, Zero Telemetry Pills */}
-              <div className="border-t border-white/[0.08] pt-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+              {/* Clean Editorial Bottom Bar — Entity Copyright & Verified Developer Profiles */}
+              <div className="border-t border-white/[0.08] pt-7 flex flex-col lg:flex-row items-center justify-between gap-4 text-center lg:text-left">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 text-xs">
-                  <p className="text-slate-300 font-medium tabular-nums">
-                    {copyrightLine}
+                  <p className="text-slate-200 font-medium tabular-nums">
+                    © {currentYear} Chandru (Chandru M) • Full-Stack, MERN &amp; AI Software Engineer
                   </p>
                   {taglineLine && (
                     <>
-                      <span className="hidden sm:inline text-slate-700" aria-hidden="true">
+                      <span className="hidden sm:inline text-slate-600" aria-hidden="true">
                         ·
                       </span>
                       <p className="text-slate-400">
@@ -5375,7 +5444,34 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   )}
                 </div>
 
-                <div className="flex items-center gap-4 text-xs text-slate-400 shrink-0">
+                <nav aria-label="Verified developer profiles" className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-xs text-slate-300 shrink-0">
+                  <a
+                    href="https://github.com/Chandru9842"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-emerald-400 transition-colors whitespace-nowrap"
+                  >
+                    GitHub (Chandru9842)
+                  </a>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <a
+                    href="https://www.linkedin.com/in/chandru9842/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-emerald-400 transition-colors whitespace-nowrap"
+                  >
+                    LinkedIn (chandru9842)
+                  </a>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <a
+                    href="https://leetcode.com/u/Chandrum06/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-emerald-400 transition-colors whitespace-nowrap"
+                  >
+                    LeetCode (Chandrum06)
+                  </a>
+                  <span className="text-slate-600 hidden sm:inline" aria-hidden="true">·</span>
                   <a
                     href="#contact"
                     onClick={(e) => handleNavLinkClick(e, 'contact')}
@@ -5383,7 +5479,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   >
                     Get in touch
                   </a>
-                </div>
+                </nav>
               </div>
             </div>
           </footer>
