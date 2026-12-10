@@ -21,12 +21,14 @@ import {
   HeroOrbitalLinkItem,
   ORBITAL_PRESET_OPTIONS,
   OrbitalPresetIconKey,
-  buildDefaultHeroOrbitalLinks,
-  buildEqualSpacedOrbitSlots,
   renderOrbitalBadgeGlyph,
   renderPresetOrbitalSvg,
   sanitizeOrbitalSvg,
 } from '../../utils/heroOrbitalLinks';
+import {
+  buildDefaultHeroSocialLinks,
+  computeRightArcAngles,
+} from '../../utils/heroConfig';
 import { saveProfilePatch } from '../../utils/profileSync';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
@@ -34,9 +36,11 @@ import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
 interface HeroOrbitalLinksManagerProps {
   onTriggerToast: (message: string, type: 'success' | 'error') => void;
   onLinksSaved?: (links: HeroOrbitalLinkItem[]) => void;
+  externalLinks?: HeroOrbitalLinkItem[];
 }
 
 const COLOR_SWATCHES = [
+  '#18181b',
   '#0a66c2',
   '#ffffff',
   '#ffa116',
@@ -49,12 +53,12 @@ const COLOR_SWATCHES = [
   '#1769ff',
   '#25d366',
   '#10b981',
-  '#a855f7',
 ];
 
 export default function HeroOrbitalLinksManager({
   onTriggerToast,
   onLinksSaved,
+  externalLinks,
 }: HeroOrbitalLinksManagerProps) {
   const [links, setLinks] = useState<HeroOrbitalLinkItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,14 +71,26 @@ export default function HeroOrbitalLinksManager({
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
   const [iconType, setIconType] = useState<'preset' | 'svg' | 'image'>('preset');
-  const [presetIcon, setPresetIcon] = useState<OrbitalPresetIconKey>('instagram');
+  const [presetIcon, setPresetIcon] = useState<OrbitalPresetIconKey>('linkedin');
   const [customSvg, setCustomSvg] = useState('');
   const [iconImageUrl, setIconImageUrl] = useState('');
-  const [accentColor, setAccentColor] = useState('#e1306c');
+  const [accentColor, setAccentColor] = useState('#18181b');
   const [isVisible, setIsVisible] = useState(true);
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
+    if (Array.isArray(externalLinks)) {
+      setLinks(
+        [...externalLinks].sort(
+          (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
+        )
+      );
+      setLoading(false);
+    }
+  }, [externalLinks]);
+
+  useEffect(() => {
+    if (Array.isArray(externalLinks)) return;
     let active = true;
     Promise.all([
       fetch(`/api/profile?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
@@ -87,10 +103,12 @@ export default function HeroOrbitalLinksManager({
     ])
       .then(([profileData, socialData, codingData]) => {
         if (!active) return;
-        const existing = Array.isArray(profileData?.heroOrbitalLinks)
-          ? profileData.heroOrbitalLinks
-          : null;
-        if (existing && existing.length > 0) {
+        const existing = Array.isArray(profileData?.heroSocialLinks)
+          ? profileData.heroSocialLinks
+          : Array.isArray(profileData?.heroOrbitalLinks)
+            ? profileData.heroOrbitalLinks
+            : null;
+        if (existing) {
           setLinks(
             [...existing].sort(
               (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
@@ -98,7 +116,7 @@ export default function HeroOrbitalLinksManager({
           );
         } else {
           setLinks(
-            buildDefaultHeroOrbitalLinks(
+            buildDefaultHeroSocialLinks(
               profileData,
               Array.isArray(socialData) ? socialData : [],
               Array.isArray(codingData) ? codingData : []
@@ -113,7 +131,7 @@ export default function HeroOrbitalLinksManager({
     return () => {
       active = false;
     };
-  }, []);
+  }, [externalLinks]);
 
   const persistLinks = async (
     nextList: HeroOrbitalLinkItem[],
@@ -128,7 +146,10 @@ export default function HeroOrbitalLinksManager({
     setSaving(true);
     setSavedNotice(false);
     try {
-      const res = await saveProfilePatch({ heroOrbitalLinks: normalized });
+      const res = await saveProfilePatch({
+        heroSocialLinks: normalized,
+        heroOrbitalLinks: normalized,
+      });
       if (res.ok) {
         onLinksSaved?.(normalized);
         notifyCmsUpdate();
@@ -136,7 +157,7 @@ export default function HeroOrbitalLinksManager({
         setTimeout(() => setSavedNotice(false), 1800);
         onTriggerToast(successMsg, 'success');
       } else {
-        onTriggerToast('Failed to save rotating orbital links.', 'error');
+        onTriggerToast('Failed to save orbital social icons.', 'error');
       }
     } finally {
       setSaving(false);
@@ -305,14 +326,16 @@ export default function HeroOrbitalLinksManager({
   };
 
   const handleResetDefaults = async () => {
-    const defaults = buildDefaultHeroOrbitalLinks(null, [], []);
-    await persistLinks(defaults, 'Restored default orbital links');
+    const defaults = buildDefaultHeroSocialLinks(null, [], []);
+    await persistLinks(defaults, 'Restored default orbital social icons (Email, LinkedIn, GitHub, LeetCode)');
   };
 
   const visibleCount = links.filter((l) => l.isVisible !== false).length;
-  const previewSlots = buildEqualSpacedOrbitSlots(links, 0);
+  const arcAngles = computeRightArcAngles(visibleCount);
   const angleBetween =
-    previewSlots.length > 0 ? Math.round((360 / previewSlots.length) * 10) / 10 : 0;
+    arcAngles.length > 1
+      ? Math.round((arcAngles[1] - arcAngles[0]) * 10) / 10
+      : 0;
 
   const previewFormItem: HeroOrbitalLinkItem = {
     id: 'preview',
@@ -337,11 +360,11 @@ export default function HeroOrbitalLinksManager({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm sm:text-base font-bold text-white">
-                Rotating Orbital Links (Half-Arc &amp; Orbital Layouts)
+                Orbital Social Icons
               </h3>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
                 {visibleCount} active
-                {angleBetween > 0 ? ` · ${angleBetween}° equal spacing` : ''}
+                {angleBetween > 0 ? ` · ${angleBetween}° arc spacing` : ''}
               </span>
               {saving && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400">
@@ -355,7 +378,7 @@ export default function HeroOrbitalLinksManager({
               )}
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Add unlimited links (Instagram, Facebook, LinkedIn, GitHub, LeetCode, YouTube, or custom SVG / image icons). Every link is automatically spaced at the exact same distance around the rotating ring.
+              Add, edit, delete, or reorder icons along the right portrait orbital arc (Email, LinkedIn, GitHub, LeetCode, GeeksforGeeks, Instagram, X/Twitter, Website, or custom SVG/image). Active icons distribute evenly automatically.
             </p>
           </div>
         </div>
@@ -375,12 +398,12 @@ export default function HeroOrbitalLinksManager({
             className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-md shadow-emerald-500/15"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Add Orbital Link</span>
+            <span>Add Social Icon</span>
           </button>
           <button
             type="button"
             onClick={handleResetDefaults}
-            title="Restore default orbital links"
+            title="Restore default orbital social icons"
             className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-800 hover:border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200 text-xs font-mono inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />

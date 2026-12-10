@@ -181,31 +181,9 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
   useEffect(() => {
     isMountedRef.current = true;
-    let idleId: number | null = null;
-    let timerId: number | null = null;
-
-    const triggerSync = () => {
-      if (isMountedRef.current) {
-        syncLiveProfiles(false);
-      }
-    };
-
-    if (typeof window !== 'undefined') {
-      if ('requestIdleCallback' in window) {
-        idleId = (window as any).requestIdleCallback(triggerSync, { timeout: 4500 });
-      } else {
-        timerId = setTimeout(triggerSync, 3200) as unknown as number;
-      }
-    }
-
+    syncLiveProfiles(false);
     return () => {
       isMountedRef.current = false;
-      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
-        (window as any).cancelIdleCallback(idleId);
-      }
-      if (timerId !== null) {
-        clearTimeout(timerId);
-      }
     };
   }, [syncLiveProfiles]);
 
@@ -223,8 +201,16 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
   }, [syncLiveProfiles]);
 
   const mergedProfiles = useMemo(() => {
+    const liveList = Object.values(liveById);
     return profiles.map((p) => {
-      const liveRecord = liveById[p.id];
+      const liveRecord =
+        liveById[p.id] ||
+        liveList.find(
+          (l) =>
+            l.profileUrl?.trim().toLowerCase() === p.profileUrl?.trim().toLowerCase() ||
+            (l.platformType?.toLowerCase() === p.platformType?.toLowerCase() &&
+              l.username?.toLowerCase() === p.username?.toLowerCase())
+        );
       if (!liveRecord) return p;
       return {
         ...p,
@@ -292,26 +278,60 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
   const extractProfileView = (profile: CodingProfileItem) => {
     const platformName = profile.displayName || profile.platformType || 'Coding Profile';
-    const IconComponent = getPlatformIcon(platformName);
-    const accentClass = getPlatformAccent(platformName);
+    const platformKey = (profile.platformType || platformName).toLowerCase();
+    const IconComponent = getPlatformIcon(platformKey);
+    const accentClass = getPlatformAccent(platformKey);
     const live = profile.liveStats;
     const isLive = live?.syncStatus === 'live' || live?.syncStatus === 'cached';
     const safeUrl = isSafeExternalUrl(profile.profileUrl) ? profile.profileUrl : '';
-    const primarySolved = live?.problemsSolvedLabel || profile.problemsSolved || 'Active';
-    const primaryRank = live?.rankLabel || profile.ratingOrRank || 'Verified Profile';
-    const secondaryStat = live?.streakOrPercentile || profile.streakOrPercentile || '';
+
+    const pm = Array.isArray(live?.primaryMetrics) && live.primaryMetrics.length >= 3
+      ? live.primaryMetrics
+      : null;
+
+    const metric1Label = pm
+      ? pm[0].label
+      : platformKey.includes('github')
+      ? 'Public Repos'
+      : platformKey.includes('codeforces') || platformKey.includes('codechef')
+      ? 'Rating'
+      : 'Problems Solved';
+    const metric2Label = pm
+      ? pm[1].label
+      : platformKey.includes('github')
+      ? 'Stars Earned'
+      : platformKey.includes('geeksforgeeks') || platformKey.includes('gfg')
+      ? 'Coding Score'
+      : platformKey.includes('leetcode')
+      ? 'Contest Rating'
+      : 'Rating / Rank';
+    const metric3Label = pm
+      ? pm[2].label
+      : platformKey.includes('github')
+      ? 'Followers'
+      : platformKey.includes('leetcode')
+      ? 'Global Ranking'
+      : platformKey.includes('geeksforgeeks') || platformKey.includes('gfg')
+      ? 'Institute Rank'
+      : 'Standing';
+
+    const primarySolved = pm ? pm[0].value : (live?.problemsSolvedLabel || profile.problemsSolved || '—');
+    const primaryRank = pm ? pm[1].value : (live?.rankLabel || profile.ratingOrRank || '—');
+    const secondaryStat = pm ? pm[2].value : (live?.streakOrPercentile || profile.streakOrPercentile || '—');
+
     const languages = live?.primaryLanguage || profile.primaryLanguage || '';
     const badge = live?.badgeLabel || profile.badgeLabel || '';
     const diff = live?.difficultyBreakdown;
+    const diffBasic = (diff?.school ?? 0) + (diff?.basic ?? 0);
     const diffEasy = diff?.easy ?? 0;
     const diffMedium = diff?.medium ?? 0;
     const diffHard = diff?.hard ?? 0;
-    const diffTotal = diffEasy + diffMedium + diffHard;
+    const diffTotal = diffBasic + diffEasy + diffMedium + diffHard;
     const recentItems = Array.isArray(live?.recentActivity)
       ? live.recentActivity.slice(0, 4)
       : [];
     const extraMetrics = Array.isArray(live?.extraMetrics)
-      ? live.extraMetrics.slice(0, 4)
+      ? live.extraMetrics.slice(0, 6)
       : [];
     const highlights = Array.isArray(profile.highlights)
       ? profile.highlights.filter(Boolean)
@@ -324,11 +344,15 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
       live,
       isLive,
       safeUrl,
+      metric1Label,
+      metric2Label,
+      metric3Label,
       primarySolved,
       primaryRank,
       secondaryStat,
       languages,
       badge,
+      diffBasic,
       diffEasy,
       diffMedium,
       diffHard,
@@ -444,7 +468,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
         </div>
       </div>
 
-      {/* LAYOUT 0: ARENA CARDS (Signature Rating Velocity Sparkline + Consistency Matrix Cards) */}
+      {/* LAYOUT 0: ARENA CARDS (Platform-Unique Live Telemetry Cards) */}
       {activeLayout === 'arena-cards' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {mergedProfiles.map((profile, idx) => (
@@ -454,6 +478,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
               index={idx}
               prefersReduced={prefersReduced}
               isExpanded={expandedId === profile.id}
+              isSyncing={isSyncing}
               onToggleExpand={(id) =>
                 setExpandedId((prev) => (prev === id ? null : id))
               }
@@ -530,8 +555,8 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                   <div data-preserve-grid="true" className="grid grid-cols-2 gap-3 sm:gap-4 py-3.5 sm:py-4 border-y border-white/[0.07]">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                        {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400 truncate">
+                        {v.metric1Label}
                       </div>
                       <div className="text-lg font-bold text-white tabular-nums mt-0.5 truncate" title={v.primarySolved}>
                         {v.primarySolved}
@@ -539,18 +564,18 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     </div>
 
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                        {v.platformName.toLowerCase().includes('github') ? 'Repositories' : 'Rating / Rank'}
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400 truncate">
+                        {v.metric2Label}
                       </div>
                       <div className={`text-lg font-bold tabular-nums mt-0.5 truncate ${v.accentClass}`} title={v.primaryRank}>
                         {v.primaryRank}
                       </div>
                     </div>
 
-                    {v.secondaryStat && (
+                    {v.secondaryStat && v.secondaryStat !== '—' && (
                       <div className="col-span-2 pt-2 border-t border-white/[0.05] flex items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-400 font-mono">Standing</span>
-                        <span className="text-slate-200 font-mono font-medium truncate">
+                        <span className="text-slate-400 font-mono uppercase text-[10px] tracking-wider">{v.metric3Label}</span>
+                        <span className="text-slate-200 font-mono font-semibold truncate tabular-nums">
                           {v.secondaryStat}
                         </span>
                       </div>
@@ -560,6 +585,9 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   {v.diffTotal > 0 && (
                     <div className="space-y-2">
                       <div className="h-1.5 w-full rounded-full overflow-hidden bg-slate-900 flex">
+                        {v.diffBasic > 0 && (
+                          <div className="h-full bg-sky-400" style={{ width: `${(v.diffBasic / v.diffTotal) * 100}%` }} />
+                        )}
                         {v.diffEasy > 0 && (
                           <div className="h-full bg-emerald-400" style={{ width: `${(v.diffEasy / v.diffTotal) * 100}%` }} />
                         )}
@@ -570,7 +598,8 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                           <div className="h-full bg-rose-400" style={{ width: `${(v.diffHard / v.diffTotal) * 100}%` }} />
                         )}
                       </div>
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-400">
+                        {v.diffBasic > 0 && <span>Basic <strong className="text-sky-300">{v.diffBasic}</strong></span>}
                         <span>Easy <strong className="text-emerald-300">{v.diffEasy}</strong></span>
                         <span>Med <strong className="text-amber-300">{v.diffMedium}</strong></span>
                         <span>Hard <strong className="text-rose-300">{v.diffHard}</strong></span>
@@ -694,19 +723,19 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* Col 2: Solved & Rating */}
+                  {/* Col 2: Platform-Unique Primary Metrics */}
                   <div data-preserve-grid="true" className="lg:col-span-4 grid grid-cols-2 gap-4">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                        {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400 truncate">
+                        {v.metric1Label}
                       </div>
                       <div className="text-sm sm:text-base font-bold text-white tabular-nums truncate">
                         {v.primarySolved}
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                        {v.platformName.toLowerCase().includes('github') ? 'Repos' : 'Rating / Rank'}
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400 truncate">
+                        {v.metric2Label}
                       </div>
                       <div className={`text-sm sm:text-base font-bold tabular-nums truncate ${v.accentClass}`}>
                         {v.primaryRank}
@@ -716,12 +745,12 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                   {/* Col 3: Standing + Actions */}
                   <div className="lg:col-span-4 flex items-center justify-between lg:justify-end gap-4 text-xs font-mono">
-                    <span className="text-slate-400 truncate max-w-[180px]">
-                      {v.secondaryStat || v.languages || 'Verified'}
+                    <span className="text-slate-400 truncate max-w-[180px]" title={`${v.metric3Label}: ${v.secondaryStat}`}>
+                      {v.secondaryStat && v.secondaryStat !== '—' ? `${v.metric3Label}: ${v.secondaryStat}` : v.languages || 'Verified'}
                     </span>
 
                     <div className="flex items-center gap-3 shrink-0">
-                      {(v.diffTotal > 0 || v.recentItems.length > 0 || v.highlights.length > 0) && (
+                      {(v.diffTotal > 0 || v.extraMetrics.length > 0 || v.recentItems.length > 0 || v.highlights.length > 0) && (
                         <button
                           type="button"
                           onClick={() => setExpandedId((prev) => (prev === profile.id ? null : profile.id))}
@@ -748,17 +777,35 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                 {isExpanded && (
                   <div className="mt-4 pt-4 lg:pl-10 border-t border-white/[0.06] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                    {v.extraMetrics.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
+                          {v.platformName} Live Metrics
+                        </div>
+                        <div data-preserve-grid="true" className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                          {v.extraMetrics.map((m, mIdx) => (
+                            <div key={`${m.label}-${mIdx}`} className="flex items-baseline justify-between gap-2 min-w-0">
+                              <span className="text-slate-400 font-mono text-[11px] truncate">{m.label}</span>
+                              <span className="text-slate-200 font-mono font-semibold tabular-nums shrink-0 truncate max-w-[55%]" title={m.value}>{m.value}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {v.diffTotal > 0 && (
                       <div className="space-y-2">
                         <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400">
                           Problem Difficulty Breakdown
                         </div>
                         <div className="h-1.5 w-full rounded-full overflow-hidden bg-slate-900 flex">
+                          {v.diffBasic > 0 && <div className="h-full bg-sky-400" style={{ width: `${(v.diffBasic / v.diffTotal) * 100}%` }} />}
                           {v.diffEasy > 0 && <div className="h-full bg-emerald-400" style={{ width: `${(v.diffEasy / v.diffTotal) * 100}%` }} />}
                           {v.diffMedium > 0 && <div className="h-full bg-amber-400" style={{ width: `${(v.diffMedium / v.diffTotal) * 100}%` }} />}
                           {v.diffHard > 0 && <div className="h-full bg-rose-400" style={{ width: `${(v.diffHard / v.diffTotal) * 100}%` }} />}
                         </div>
-                        <div className="flex items-center gap-5 font-mono tabular-nums text-slate-400">
+                        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-slate-400">
+                          {v.diffBasic > 0 && <span>Basic <strong className="text-sky-300">{v.diffBasic}</strong></span>}
                           <span>Easy <strong className="text-emerald-300">{v.diffEasy}</strong></span>
                           <span>Med <strong className="text-amber-300">{v.diffMedium}</strong></span>
                           <span>Hard <strong className="text-rose-300">{v.diffHard}</strong></span>
@@ -912,7 +959,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                       <div>
                         <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                          {v.platformName.toLowerCase().includes('github') ? 'Activity' : 'Solved'}
+                          {v.metric1Label}
                         </div>
                         <div className="text-2xl font-bold text-white tabular-nums mt-1">
                           {v.primarySolved}
@@ -920,7 +967,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       </div>
                       <div>
                         <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                          {v.platformName.toLowerCase().includes('github') ? 'Repositories' : 'Rating / Rank'}
+                          {v.metric2Label}
                         </div>
                         <div className={`text-2xl font-bold tabular-nums mt-1 ${v.accentClass}`}>
                           {v.primaryRank}
@@ -928,10 +975,10 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                       </div>
                       <div>
                         <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
-                          Standing
+                          {v.metric3Label}
                         </div>
-                        <div className="text-lg font-semibold text-slate-200 mt-1">
-                          {v.secondaryStat || 'Active Competitor'}
+                        <div className="text-lg font-semibold text-slate-200 mt-1 tabular-nums">
+                          {v.secondaryStat}
                         </div>
                       </div>
                     </div>
@@ -943,11 +990,13 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                           <span className="tabular-nums text-white">{v.diffTotal} categorized</span>
                         </div>
                         <div className="h-2 w-full rounded-full overflow-hidden bg-slate-900 flex">
+                          {v.diffBasic > 0 && <div className="h-full bg-sky-400" style={{ width: `${(v.diffBasic / v.diffTotal) * 100}%` }} />}
                           {v.diffEasy > 0 && <div className="h-full bg-emerald-400" style={{ width: `${(v.diffEasy / v.diffTotal) * 100}%` }} />}
                           {v.diffMedium > 0 && <div className="h-full bg-amber-400" style={{ width: `${(v.diffMedium / v.diffTotal) * 100}%` }} />}
                           {v.diffHard > 0 && <div className="h-full bg-rose-400" style={{ width: `${(v.diffHard / v.diffTotal) * 100}%` }} />}
                         </div>
-                        <div className="flex items-center gap-6 text-xs font-mono tabular-nums text-slate-400">
+                        <div className="flex flex-wrap items-center gap-6 text-xs font-mono tabular-nums text-slate-400">
+                          {v.diffBasic > 0 && <span>Basic <strong className="text-sky-300">{v.diffBasic}</strong></span>}
                           <span>Easy <strong className="text-emerald-300">{v.diffEasy}</strong></span>
                           <span>Medium <strong className="text-amber-300">{v.diffMedium}</strong></span>
                           <span>Hard <strong className="text-rose-300">{v.diffHard}</strong></span>

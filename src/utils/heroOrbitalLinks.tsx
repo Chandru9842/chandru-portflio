@@ -59,7 +59,7 @@ export const ORBITAL_PRESET_OPTIONS: OrbitalPresetOption[] = [
   { key: 'whatsapp', label: 'WhatsApp', defaultColor: '#25d366', placeholderUrl: 'https://wa.me/919655384140' },
   { key: 'medium', label: 'Medium', defaultColor: '#ffffff', placeholderUrl: 'https://medium.com/@your-handle' },
   { key: 'email', label: 'Email', defaultColor: '#38bdf8', placeholderUrl: 'mailto:chandrumohan550@gmail.com' },
-  { key: 'globe', label: 'Website', defaultColor: '#10b981', placeholderUrl: 'https://chandru-dev-lime.vercel.app/' },
+  { key: 'globe', label: 'Website', defaultColor: '#10b981', placeholderUrl: 'https://chandrum.vercel.app/' },
   { key: 'code', label: 'Coding', defaultColor: '#34d399', placeholderUrl: '#coding-profiles' },
 ];
 

@@ -17,7 +17,6 @@ import {
   Github,
   Layers,
   Link,
-  Sparkles,
   Terminal,
   TrendingUp,
 } from 'lucide-react';
@@ -28,6 +27,7 @@ interface CodingProfileSpotlightCardProps {
   index: number;
   prefersReduced: boolean;
   isExpanded: boolean;
+  isSyncing?: boolean;
   onToggleExpand: (id: number) => void;
   soundFx: {
     playClick: (freq?: number) => void;
@@ -35,15 +35,6 @@ interface CodingProfileSpotlightCardProps {
     playSuccess: () => void;
     playTab: (freq?: number) => void;
   };
-}
-
-function hashSeed(input: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Math.abs(hash);
 }
 
 export function getCodingPlatformIcon(platform: string) {
@@ -61,23 +52,16 @@ export function getCodingPlatformIcon(platform: string) {
   return Link;
 }
 
-interface PlatformTheme {
+interface PlatformVisualTheme {
   primaryHex: string;
   secondaryHex: string;
   borderClass: string;
   badgeBgClass: string;
   badgeTextClass: string;
-  defaultBadge: string;
-  defaultSolved: string;
-  defaultRating: string;
-  defaultPercentile: string;
-  defaultLang: string;
-  metricLabel1: string;
-  metricLabel2: string;
-  metricLabel3: string;
+  fallbackLabels: [string, string, string];
 }
 
-function getPlatformTheme(platform: string): PlatformTheme {
+function getPlatformVisualTheme(platform: string): PlatformVisualTheme {
   const key = (platform || '').toLowerCase();
   if (key.includes('github')) {
     return {
@@ -86,14 +70,47 @@ function getPlatformTheme(platform: string): PlatformTheme {
       borderClass: 'hover:border-purple-400/70',
       badgeBgClass: 'bg-purple-500/15 border-purple-400/35',
       badgeTextClass: 'text-purple-300',
-      defaultBadge: 'Open-Source Architect',
-      defaultSolved: '45+ Repositories',
-      defaultRating: '1,420+ Commits',
-      defaultPercentile: '99.2% Active',
-      defaultLang: 'Java 21 · TypeScript',
-      metricLabel1: 'REPOSITORIES',
-      metricLabel2: 'COMMIT VELOCITY',
-      metricLabel3: 'UPTIME STREAK',
+      fallbackLabels: ['PUBLIC REPOS', 'STARS EARNED', 'FOLLOWERS'],
+    };
+  }
+  if (key.includes('leetcode')) {
+    return {
+      primaryHex: '#f59e0b',
+      secondaryHex: '#10b981',
+      borderClass: 'hover:border-amber-400/70',
+      badgeBgClass: 'bg-amber-500/15 border-amber-400/35',
+      badgeTextClass: 'text-amber-300',
+      fallbackLabels: ['PROBLEMS SOLVED', 'CONTEST RATING', 'GLOBAL RANKING'],
+    };
+  }
+  if (key.includes('geeksforgeeks') || key.includes('gfg')) {
+    return {
+      primaryHex: '#10b981',
+      secondaryHex: '#06b6d4',
+      borderClass: 'hover:border-emerald-400/70',
+      badgeBgClass: 'bg-emerald-500/15 border-emerald-400/35',
+      badgeTextClass: 'text-emerald-300',
+      fallbackLabels: ['PROBLEMS SOLVED', 'CODING SCORE', 'INSTITUTE RANK'],
+    };
+  }
+  if (key.includes('codeforces')) {
+    return {
+      primaryHex: '#f43f5e',
+      secondaryHex: '#38bdf8',
+      borderClass: 'hover:border-rose-400/70',
+      badgeBgClass: 'bg-rose-500/15 border-rose-400/35',
+      badgeTextClass: 'text-rose-300',
+      fallbackLabels: ['RATING', 'RANK TITLE', 'MAX RATING'],
+    };
+  }
+  if (key.includes('codechef')) {
+    return {
+      primaryHex: '#d97706',
+      secondaryHex: '#fbbf24',
+      borderClass: 'hover:border-amber-500/70',
+      badgeBgClass: 'bg-amber-500/15 border-amber-500/35',
+      badgeTextClass: 'text-amber-300',
+      fallbackLabels: ['RATING', 'STARS / DIV', 'GLOBAL RANK'],
     };
   }
   if (key.includes('coding ninjas') || key.includes('naukri') || key.includes('code360')) {
@@ -103,121 +120,64 @@ function getPlatformTheme(platform: string): PlatformTheme {
       borderClass: 'hover:border-orange-400/70',
       badgeBgClass: 'bg-orange-500/15 border-orange-400/35',
       badgeTextClass: 'text-orange-300',
-      defaultBadge: 'Code360 Specialist',
-      defaultSolved: '300+ Solved',
-      defaultRating: 'Level 7 Expert',
-      defaultPercentile: 'Top 2% Track',
-      defaultLang: 'Java · DSA',
-      metricLabel1: 'PROBLEMS SOLVED',
-      metricLabel2: 'SKILL LEVEL',
-      metricLabel3: 'STANDING',
+      fallbackLabels: ['PROBLEMS SOLVED', 'CODE360 RATING', 'TIER / STREAK'],
     };
   }
-  switch (platform) {
-    case 'LeetCode':
-      return {
-        primaryHex: '#f59e0b',
-        secondaryHex: '#10b981',
-        borderClass: 'hover:border-amber-400/70',
-        badgeBgClass: 'bg-amber-500/15 border-amber-400/35',
-        badgeTextClass: 'text-amber-300',
-        defaultBadge: 'Algorithmic Knight',
-        defaultSolved: '650+ Solved',
-        defaultRating: '1,985 Rating',
-        defaultPercentile: 'Top 2.4%',
-        defaultLang: 'Java · C++',
-        metricLabel1: 'PROBLEMS SOLVED',
-        metricLabel2: 'CONTEST RATING',
-        metricLabel3: 'GLOBAL RANKING',
-      };
-    case 'GeeksforGeeks':
-      return {
-        primaryHex: '#10b981',
-        secondaryHex: '#06b6d4',
-        borderClass: 'hover:border-emerald-400/70',
-        badgeBgClass: 'bg-emerald-500/15 border-emerald-400/35',
-        badgeTextClass: 'text-emerald-300',
-        defaultBadge: 'DSA Specialist',
-        defaultSolved: '520+ Solved',
-        defaultRating: '1,840 Coding Score',
-        defaultPercentile: 'Institute Top #3',
-        defaultLang: 'Java · Spring',
-        metricLabel1: 'PROBLEMS SOLVED',
-        metricLabel2: 'CODING SCORE',
-        metricLabel3: 'STANDING',
-      };
-    case 'Codeforces':
-      return {
-        primaryHex: '#f43f5e',
-        secondaryHex: '#f59e0b',
-        borderClass: 'hover:border-rose-400/70',
-        badgeBgClass: 'bg-rose-500/15 border-rose-400/35',
-        badgeTextClass: 'text-rose-300',
-        defaultBadge: 'Competitive Specialist',
-        defaultSolved: '480+ Solved',
-        defaultRating: '1,620 Max Rating',
-        defaultPercentile: 'Div. 2 Finalist',
-        defaultLang: 'C++20 · Java',
-        metricLabel1: 'AC SUBMISSIONS',
-        metricLabel2: 'MAX RATING',
-        metricLabel3: 'DIVISION TIER',
-      };
-    case 'HackerRank':
-      return {
-        primaryHex: '#06b6d4',
-        secondaryHex: '#10b981',
-        borderClass: 'hover:border-cyan-400/70',
-        badgeBgClass: 'bg-cyan-500/15 border-cyan-400/35',
-        badgeTextClass: 'text-cyan-300',
-        defaultBadge: '5★ Gold Verified',
-        defaultSolved: '5★ Problem Solving',
-        defaultRating: '5★ Java & SQL',
-        defaultPercentile: 'Top 1% Verified',
-        defaultLang: 'Java 21 · SQL',
-        metricLabel1: 'STAR BADGES',
-        metricLabel2: 'CERTIFIED TRACKS',
-        metricLabel3: 'PERCENTILE',
-      };
-    case 'CodeChef':
-      return {
-        primaryHex: '#d97706',
-        secondaryHex: '#fbbf24',
-        borderClass: 'hover:border-amber-500/70',
-        badgeBgClass: 'bg-amber-500/15 border-amber-500/35',
-        badgeTextClass: 'text-amber-300',
-        defaultBadge: '4★ Competitive',
-        defaultSolved: '410+ Solved',
-        defaultRating: '1,890 Rating',
-        defaultPercentile: 'Global Top 3%',
-        defaultLang: 'Java · C++',
-        metricLabel1: 'PROBLEMS SOLVED',
-        metricLabel2: 'PEAK RATING',
-        metricLabel3: 'DIVISION STANDING',
-      };
-    default:
-      return {
-        primaryHex: '#10b981',
-        secondaryHex: '#38bdf8',
-        borderClass: 'hover:border-emerald-400/70',
-        badgeBgClass: 'bg-emerald-500/15 border-emerald-400/35',
-        badgeTextClass: 'text-emerald-300',
-        defaultBadge: 'Verified Track',
-        defaultSolved: '450+ Solved',
-        defaultRating: '1,850 Score',
-        defaultPercentile: 'Top 3%',
-        defaultLang: 'Java · TypeScript',
-        metricLabel1: 'PROBLEMS / REPOS',
-        metricLabel2: 'RATING / SCORE',
-        metricLabel3: 'PERCENTILE',
-      };
+  if (key.includes('hackerrank')) {
+    return {
+      primaryHex: '#06b6d4',
+      secondaryHex: '#10b981',
+      borderClass: 'hover:border-cyan-400/70',
+      badgeBgClass: 'bg-cyan-500/15 border-cyan-400/35',
+      badgeTextClass: 'text-cyan-300',
+      fallbackLabels: ['SKILL BADGES', '5★ GOLD', 'SOLVED'],
+    };
   }
+  if (key.includes('atcoder')) {
+    return {
+      primaryHex: '#6366f1',
+      secondaryHex: '#38bdf8',
+      borderClass: 'hover:border-indigo-400/70',
+      badgeBgClass: 'bg-indigo-500/15 border-indigo-400/35',
+      badgeTextClass: 'text-indigo-300',
+      fallbackLabels: ['ACCEPTED', 'AC RANK', 'PLATFORM'],
+    };
+  }
+  return {
+    primaryHex: '#10b981',
+    secondaryHex: '#38bdf8',
+    borderClass: 'hover:border-emerald-400/70',
+    badgeBgClass: 'bg-emerald-500/15 border-emerald-400/35',
+    badgeTextClass: 'text-emerald-300',
+    fallbackLabels: ['SOLVED', 'RATING / SCORE', 'STANDING'],
+  };
 }
+
+function formatRelativeDate(raw?: string): string {
+  if (!raw) return '';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffHours = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60));
+  if (diffHours < 1) return 'Just now';
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+const LANG_BAR_COLORS = [
+  'bg-emerald-400',
+  'bg-sky-400',
+  'bg-amber-400',
+  'bg-purple-400',
+  'bg-rose-400',
+];
 
 export default function CodingProfileSpotlightCard({
   profile: p,
   index,
-  prefersReduced,
   isExpanded,
+  isSyncing = false,
   onToggleExpand,
   soundFx,
 }: CodingProfileSpotlightCardProps) {
@@ -225,113 +185,158 @@ export default function CodingProfileSpotlightCard({
   const [isCopied, setIsCopied] = useState(false);
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
 
-  const IconComponent = getCodingPlatformIcon(p.platformType || p.displayName);
-  const theme = getPlatformTheme(p.platformType || p.displayName);
+  const platformKey = p.platformType || p.displayName;
+  const IconComponent = getCodingPlatformIcon(platformKey);
+  const theme = getPlatformVisualTheme(platformKey);
 
   const live = p.liveStats;
   const isLiveSynced = live?.syncStatus === 'live' || live?.syncStatus === 'cached';
-  const badgeText = live?.badgeLabel?.trim() || p.badgeLabel?.trim() || theme.defaultBadge;
-  const solvedText = live?.problemsSolvedLabel?.trim() || p.problemsSolved?.trim() || theme.defaultSolved;
-  const ratingText = live?.rankLabel?.trim() || p.ratingOrRank?.trim() || theme.defaultRating;
-  const percentileText =
-    live?.streakOrPercentile?.trim() || p.streakOrPercentile?.trim() || theme.defaultPercentile;
-  const langText = live?.primaryLanguage?.trim() || p.primaryLanguage?.trim() || theme.defaultLang;
+
+  const badgeText = live?.badgeLabel?.trim() || p.badgeLabel?.trim() || (isSyncing ? 'Syncing…' : 'Profile');
+  const langText = live?.primaryLanguage?.trim() || p.primaryLanguage?.trim() || '';
+
+  // Strictly real platform-unique primary metrics (zero fake fallback numbers)
+  const primaryMetrics = useMemo(() => {
+    if (Array.isArray(live?.primaryMetrics) && live.primaryMetrics.length >= 3) {
+      return live.primaryMetrics.slice(0, 3);
+    }
+    return [
+      {
+        label: theme.fallbackLabels[0],
+        value: live?.problemsSolvedLabel?.trim() || p.problemsSolved?.trim() || '—',
+        tone: 'default' as const,
+      },
+      {
+        label: theme.fallbackLabels[1],
+        value: live?.rankLabel?.trim() || p.ratingOrRank?.trim() || '—',
+        tone: 'accent' as const,
+      },
+      {
+        label: theme.fallbackLabels[2],
+        value: live?.streakOrPercentile?.trim() || p.streakOrPercentile?.trim() || '—',
+        tone: 'secondary' as const,
+      },
+    ];
+  }, [live, p.problemsSolved, p.ratingOrRank, p.streakOrPercentile, theme.fallbackLabels]);
+
+  // Real difficulty breakdown (LeetCode, GFG, Coding Ninjas)
   const diff = live?.difficultyBreakdown;
+  const diffSchool = diff?.school ?? 0;
+  const diffBasic = diff?.basic ?? 0;
   const diffEasy = diff?.easy ?? 0;
   const diffMedium = diff?.medium ?? 0;
   const diffHard = diff?.hard ?? 0;
-  const diffTotal = diffEasy + diffMedium + diffHard;
-  const recentActivity = Array.isArray(live?.recentActivity)
-    ? live.recentActivity.slice(0, 3)
+  const diffFoundation = diffSchool + diffBasic;
+  const diffTotal = diffFoundation + diffEasy + diffMedium + diffHard;
+
+  // Real language breakdown (GitHub repos by language, LeetCode/GFG/Codeforces problems by language)
+  const languageBreakdown = Array.isArray(live?.languageBreakdown)
+    ? live.languageBreakdown.filter((l) => l && l.count > 0).slice(0, 5)
     : [];
-  const customHighlights =
-    Array.isArray(p.highlights) && p.highlights.filter(Boolean).length > 0
-      ? p.highlights.filter(Boolean)
-      : [
-          `Consistent algorithmic & system design execution on ${p.displayName}`,
-          `Focused on ${langText} with clean O(n log n) & lock-free concurrency patterns`,
-        ];
+  const totalLangCount = languageBreakdown.reduce((sum, l) => sum + l.count, 0);
 
-  // Deterministic 28-cell (4 rows x 7 cols) contribution/submission heatmap + 12-point D3 rating curve
-  const { heatmapCells, d3Points, d3LinePath, d3AreaPath } = useMemo(() => {
-    const seed = hashSeed(`${p.id}-${p.platformType}-${p.username}`);
-    const cells: number[] = [];
-    for (let i = 0; i < 28; i++) {
-      const cellSeed = hashSeed(`${seed}-cell-${i}`);
-      const level = (cellSeed + i * 3) % 5; // 0..4 intensity
-      cells.push(level);
-    }
+  // Real recent activity (commits / accepted submissions)
+  const recentActivity = Array.isArray(live?.recentActivity)
+    ? live.recentActivity.slice(0, 4)
+    : [];
 
-    const customSeries =
-      Array.isArray(p.activitySeries) && p.activitySeries.length >= 4
-        ? p.activitySeries
+  // Real platform-specific extra metrics
+  const extraMetrics = Array.isArray(live?.extraMetrics)
+    ? live.extraMetrics.filter((m) => m && m.label && m.value)
+    : [];
+
+  // Admin-authored highlights ONLY (never fabricated boilerplate)
+  const customHighlights = Array.isArray(p.highlights)
+    ? p.highlights.map((h) => String(h || '').trim()).filter(Boolean)
+    : [];
+
+  // Real 28-day activity heatmap ONLY when returned by platform API
+  const realHeatmap = Array.isArray(live?.activityHeatmap) && live.activityHeatmap.length > 0
+    ? live.activityHeatmap
+    : null;
+  const heatmapMax = realHeatmap
+    ? Math.max(1, ...realHeatmap.map((d) => d.count))
+    : 1;
+  const heatmapTotalEvents = realHeatmap
+    ? realHeatmap.reduce((sum, d) => sum + d.count, 0)
+    : 0;
+  const heatmapActiveDays = realHeatmap
+    ? realHeatmap.filter((d) => d.count > 0).length
+    : 0;
+
+  // Real D3 contest rating progression ONLY when real rating history points exist (>= 2 points with real values)
+  const realChart = useMemo(() => {
+    const rawPts: Array<{ label: string; value: number; date?: string }> | null =
+      Array.isArray(live?.ratingHistory) && live.ratingHistory.length >= 2
+        ? live.ratingHistory
+        : Array.isArray(p.activitySeries) && p.activitySeries.length >= 2
+        ? p.activitySeries.map((v, i) => ({ label: `Round ${i + 1}`, value: Number(v) || 0, date: undefined }))
         : null;
 
-    const rawValues: number[] = [];
-    if (customSeries) {
-      customSeries.forEach((v) => rawValues.push(Number(v) || 1500));
-    } else {
-      const base = 1520 + (seed % 280);
-      for (let i = 0; i < 12; i++) {
-        const wave = Math.sin((i / 11) * Math.PI * 2 + (seed % 5)) * 38;
-        const climb = i * 26;
-        rawValues.push(Math.round(base + wave + climb));
-      }
-    }
+    if (!rawPts || rawPts.length < 2) return null;
+
+    // Skip flat unrated curves (e.g., all 1500 before official rating calculation) unless values actually vary
+    const values = rawPts.map((pt) => pt.value);
+    const minV = Math.min(...values);
+    const maxV = Math.max(...values);
+    if (minV === maxV) return null;
 
     const width = 280;
-    const height = 74;
+    const height = 64;
     const xScale = d3
       .scaleLinear()
-      .domain([0, Math.max(1, rawValues.length - 1)])
+      .domain([0, rawPts.length - 1])
       .range([8, width - 8]);
-    const [minV, maxV] = d3.extent(rawValues) as [number, number];
-    const pad = (maxV - minV) * 0.2 || 15;
+    const pad = (maxV - minV) * 0.18 || 20;
     const yScale = d3
       .scaleLinear()
       .domain([minV - pad, maxV + pad])
-      .range([height - 10, 10]);
+      .range([height - 8, 8]);
 
-    const pts = rawValues.map((val, idx) => ({
+    const pts = rawPts.map((pt, idx) => ({
       idx,
-      val,
+      val: pt.value,
+      label: pt.label,
+      date: pt.date,
       cx: xScale(idx),
-      cy: yScale(val),
-      label: `M${idx + 1}`,
+      cy: yScale(pt.value),
     }));
 
     const lineGen = d3
       .line<(typeof pts)[0]>()
       .x((d) => d.cx)
       .y((d) => d.cy)
-      .curve(d3.curveCatmullRom.alpha(0.5));
+      .curve(d3.curveMonotoneX);
 
     const areaGen = d3
       .area<(typeof pts)[0]>()
       .x((d) => d.cx)
-      .y0(height - 6)
+      .y0(height - 4)
       .y1((d) => d.cy)
-      .curve(d3.curveCatmullRom.alpha(0.5));
+      .curve(d3.curveMonotoneX);
 
     return {
-      heatmapCells: cells,
-      d3Points: pts,
-      d3LinePath: lineGen(pts) || '',
-      d3AreaPath: areaGen(pts) || '',
+      points: pts,
+      linePath: lineGen(pts) || '',
+      areaPath: areaGen(pts) || '',
     };
-  }, [p.activitySeries, p.id, p.platformType, p.username]);
+  }, [live?.ratingHistory, p.activitySeries]);
+
+  const activePoint =
+    realChart && hoveredPointIdx !== null && realChart.points[hoveredPointIdx]
+      ? realChart.points[hoveredPointIdx]
+      : realChart
+      ? realChart.points[realChart.points.length - 1]
+      : null;
+
+  const gradId = `cp-real-grad-${p.id || index}`;
 
   const handleMouseLeave = () => {
     setIsHovered(false);
     setHoveredPointIdx(null);
   };
 
-  const activePoint =
-    hoveredPointIdx !== null && d3Points[hoveredPointIdx]
-      ? d3Points[hoveredPointIdx]
-      : d3Points[d3Points.length - 1];
-
-  const gradId = `cp-d3-grad-${p.id || index}`;
+  const isGitHub = platformKey.toLowerCase().includes('github');
 
   return (
     <div className="h-full">
@@ -347,7 +352,7 @@ export default function CodingProfileSpotlightCard({
             : `border-white/[0.08] ${theme.borderClass} bg-gradient-to-b from-slate-900/95 via-slate-950/98 to-[#020617] shadow-xl shadow-black/60`
         }`}
       >
-        {/* Top Glowing Platform Signature Accent Bar */}
+        {/* Top Platform Signature Accent Bar */}
         <div
           className="h-1 w-full transition-opacity duration-200 opacity-85 group-hover:opacity-100"
           style={{
@@ -363,10 +368,14 @@ export default function CodingProfileSpotlightCard({
               className="font-bold tabular-nums whitespace-nowrap shrink-0"
               style={{ color: theme.primaryHex }}
             >
-              TRACK #{String(index + 1).padStart(2, '0')}
+              {isLiveSynced ? 'LIVE API' : isSyncing ? 'SYNCING' : 'PROFILE'}
             </span>
-            <span className="text-slate-600 hidden sm:inline">·</span>
-            <span className="text-slate-300 truncate hidden sm:inline">{langText}</span>
+            {langText && (
+              <>
+                <span className="text-slate-600 hidden sm:inline">·</span>
+                <span className="text-slate-300 truncate hidden sm:inline">{langText}</span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -389,7 +398,7 @@ export default function CodingProfileSpotlightCard({
                   : 'bg-slate-900/90 border-white/[0.1] text-slate-300 hover:border-emerald-400/50 hover:text-emerald-300'
               }`}
             >
-              <span>{isExpanded ? 'Collapse' : 'Dossier'}</span>
+              <span>{isExpanded ? 'Collapse' : 'Details'}</span>
               {isExpanded ? (
                 <ChevronUp className="w-3 h-3 shrink-0" />
               ) : (
@@ -401,15 +410,15 @@ export default function CodingProfileSpotlightCard({
 
         {/* Main Card Body */}
         <div className="p-4 sm:p-6 flex-1 flex flex-col justify-between gap-3.5 sm:gap-5 relative z-20">
-          <div className="space-y-3 sm:space-y-4">
-            {/* Platform Identity Header + Tier Badge */}
+          <div className="space-y-3.5 sm:space-y-4">
+            {/* Platform Identity Header + Badge */}
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                 <div
-                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950 border flex items-center justify-center p-2 sm:p-2.5 shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 shadow-lg"
+                  className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950 border flex items-center justify-center p-2 sm:p-2.5 shrink-0 transition-transform duration-300 group-hover:scale-105 shadow-lg"
                   style={{
                     borderColor: `${theme.primaryHex}55`,
-                    boxShadow: `0 0 18px ${theme.primaryHex}28`,
+                    boxShadow: `0 0 18px ${theme.primaryHex}24`,
                   }}
                 >
                   {p.logoUrl ? (
@@ -446,160 +455,283 @@ export default function CodingProfileSpotlightCard({
                 >
                   {badgeText}
                 </span>
-                <span className="text-[10px] font-mono text-slate-400 truncate sm:hidden">
-                  {langText}
-                </span>
+                {langText && (
+                  <span className="text-[10px] font-mono text-slate-400 truncate sm:hidden">
+                    {langText}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* 3-Column Algorithmic KPI Strip */}
+            {/* Platform-Unique 3-Column Live KPI Strip */}
             <div data-preserve-grid="true" className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
-                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
-                  {theme.metricLabel1}
-                </span>
-                <span
-                  className="text-[11px] sm:text-xs font-mono font-extrabold text-white tabular-nums block truncate"
-                  title={solvedText}
-                >
-                  {solvedText}
-                </span>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
-                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
-                  {theme.metricLabel2}
-                </span>
-                <span
-                  className="text-[11px] sm:text-xs font-mono font-extrabold tabular-nums block truncate"
-                  style={{ color: theme.primaryHex }}
-                  title={ratingText}
-                >
-                  {ratingText}
-                </span>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0">
-                <span className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate">
-                  {theme.metricLabel3}
-                </span>
-                <span
-                  className="text-[11px] sm:text-xs font-mono font-extrabold text-cyan-300 tabular-nums block truncate"
-                  title={percentileText}
-                >
-                  {percentileText}
-                </span>
-              </div>
+              {primaryMetrics.map((metric, mIdx) => {
+                const valueColorClass =
+                  metric.tone === 'secondary'
+                    ? 'text-cyan-300'
+                    : metric.tone === 'accent'
+                    ? ''
+                    : 'text-white';
+                return (
+                  <div
+                    key={`${metric.label}-${mIdx}`}
+                    className="p-2 sm:p-2.5 rounded-xl bg-[#040a18]/90 border border-white/[0.06] space-y-0.5 sm:space-y-1 min-w-0"
+                  >
+                    <span
+                      className="text-[8.5px] sm:text-[9px] font-mono text-slate-400 uppercase block truncate"
+                      title={metric.label}
+                    >
+                      {metric.label}
+                    </span>
+                    {isSyncing && metric.value === '—' ? (
+                      <div className="h-4 w-12 rounded bg-white/[0.06] skeleton-shimmer" />
+                    ) : (
+                      <span
+                        className={`text-[11px] sm:text-xs font-mono font-extrabold tabular-nums block truncate ${valueColorClass}`}
+                        style={metric.tone === 'accent' ? { color: theme.primaryHex } : undefined}
+                        title={metric.value}
+                      >
+                        {metric.value}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
-            {/* Interactive D3.js Rating Trajectory + 28-Cell Activity Heatmap Matrix */}
-            <div className="rounded-2xl bg-[#040917]/95 border border-white/[0.07] p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 shadow-inner">
-              <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                <div className="flex items-center gap-1.5 text-slate-300 font-bold min-w-0">
-                  <TrendingUp
-                    className="w-3.5 h-3.5 shrink-0"
-                    style={{ color: theme.primaryHex }}
-                  />
-                  <span className="truncate">RATING &amp; SUBMISSION VELOCITY</span>
+            {/* Real Platform Telemetry Box — Strictly Real Data Only */}
+            <div className="rounded-2xl bg-[#040917]/95 border border-white/[0.07] p-3 sm:p-3.5 space-y-3 shadow-inner">
+              {/* 1. Real Difficulty Split (LeetCode / GFG / Coding Ninjas) */}
+              {diffTotal > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span className="text-slate-300 font-bold uppercase tracking-wider truncate">
+                      Solved Breakdown
+                    </span>
+                    <span className="font-bold tabular-nums shrink-0" style={{ color: theme.primaryHex }}>
+                      {diffTotal.toLocaleString()} total
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-900 overflow-hidden flex">
+                    {diffFoundation > 0 && (
+                      <div
+                        className="h-full bg-sky-400"
+                        style={{ width: `${(diffFoundation / diffTotal) * 100}%` }}
+                        title={`Basic/School: ${diffFoundation}`}
+                      />
+                    )}
+                    {diffEasy > 0 && (
+                      <div
+                        className="h-full bg-emerald-400"
+                        style={{ width: `${(diffEasy / diffTotal) * 100}%` }}
+                        title={`Easy: ${diffEasy}`}
+                      />
+                    )}
+                    {diffMedium > 0 && (
+                      <div
+                        className="h-full bg-amber-400"
+                        style={{ width: `${(diffMedium / diffTotal) * 100}%` }}
+                        title={`Medium: ${diffMedium}`}
+                      />
+                    )}
+                    {diffHard > 0 && (
+                      <div
+                        className="h-full bg-rose-400"
+                        style={{ width: `${(diffHard / diffTotal) * 100}%` }}
+                        title={`Hard: ${diffHard}`}
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] font-mono tabular-nums text-slate-400">
+                    {diffFoundation > 0 && (
+                      <span>
+                        Basic <strong className="text-sky-300">{diffFoundation}</strong>
+                      </span>
+                    )}
+                    <span>
+                      Easy <strong className="text-emerald-300">{diffEasy}</strong>
+                    </span>
+                    <span>
+                      Med <strong className="text-amber-300">{diffMedium}</strong>
+                    </span>
+                    <span>
+                      Hard <strong className="text-rose-300">{diffHard}</strong>
+                    </span>
+                  </div>
                 </div>
-                <span
-                  className="font-bold tabular-nums whitespace-nowrap shrink-0"
-                  style={{ color: theme.primaryHex }}
+              )}
+
+              {/* 2. Real Language / Stack Breakdown (when no difficulty split, e.g., GitHub / Codeforces) */}
+              {diffTotal === 0 && languageBreakdown.length > 0 && totalLangCount > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span className="text-slate-300 font-bold uppercase tracking-wider truncate">
+                      {isGitHub ? 'Repository Languages' : 'Primary Languages'}
+                    </span>
+                    <span className="text-slate-400 tabular-nums shrink-0">
+                      {languageBreakdown.length} languages
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-900 overflow-hidden flex">
+                    {languageBreakdown.map((lang, lIdx) => (
+                      <div
+                        key={lang.name}
+                        className={`h-full ${LANG_BAR_COLORS[lIdx % LANG_BAR_COLORS.length]}`}
+                        style={{ width: `${(lang.count / totalLangCount) * 100}%` }}
+                        title={`${lang.name}: ${lang.count}`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono tabular-nums text-slate-400">
+                    {languageBreakdown.slice(0, 4).map((lang, lIdx) => (
+                      <span key={lang.name} className="inline-flex items-center gap-1">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${LANG_BAR_COLORS[lIdx % LANG_BAR_COLORS.length]}`}
+                        />
+                        <span className="text-slate-300">{lang.name}</span>
+                        <strong className="text-slate-400">{lang.count}</strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Real Contest Rating Progression Chart (ONLY if real contest ratings exist & vary) */}
+              {realChart && (
+                <div className={`space-y-2 ${diffTotal > 0 || languageBreakdown.length > 0 ? 'pt-2.5 border-t border-white/[0.06]' : ''}`}>
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <div className="flex items-center gap-1.5 text-slate-300 font-bold min-w-0">
+                      <TrendingUp
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: theme.primaryHex }}
+                      />
+                      <span className="truncate">CONTEST RATING HISTORY</span>
+                    </div>
+                    <span
+                      className="font-bold tabular-nums whitespace-nowrap shrink-0"
+                      style={{ color: theme.primaryHex }}
+                    >
+                      {activePoint ? `${activePoint.val.toLocaleString()}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="relative h-14 w-full select-none">
+                    <svg
+                      viewBox="0 0 280 64"
+                      className="w-full h-full overflow-visible cursor-crosshair"
+                      onMouseLeave={() => setHoveredPointIdx(null)}
+                    >
+                      <defs>
+                        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={theme.primaryHex} stopOpacity={0.35} />
+                          <stop offset="100%" stopColor={theme.secondaryHex} stopOpacity={0.0} />
+                        </linearGradient>
+                      </defs>
+                      {realChart.areaPath && (
+                        <path d={realChart.areaPath} fill={`url(#${gradId})`} />
+                      )}
+                      {realChart.linePath && (
+                        <path
+                          d={realChart.linePath}
+                          fill="none"
+                          stroke={theme.primaryHex}
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                        />
+                      )}
+                      {realChart.points.map((pt, idx) => (
+                        <circle
+                          key={idx}
+                          cx={pt.cx}
+                          cy={pt.cy}
+                          r={hoveredPointIdx === idx ? 4 : 2.5}
+                          fill={hoveredPointIdx === idx ? '#ffffff' : theme.primaryHex}
+                          className="transition-all cursor-pointer"
+                          onMouseEnter={() => setHoveredPointIdx(idx)}
+                        >
+                          <title>
+                            {pt.label}: {pt.val}
+                            {pt.date ? ` (${pt.date})` : ''}
+                          </title>
+                        </circle>
+                      ))}
+                    </svg>
+                  </div>
+                </div>
+              )}
+
+              {/* 4. Real 28-Day Activity Matrix (ONLY when real calendar/event dates come from platform API) */}
+              {realHeatmap && (
+                <div
+                  className={`space-y-1.5 ${
+                    diffTotal > 0 || languageBreakdown.length > 0 || realChart
+                      ? 'pt-2.5 border-t border-white/[0.06]'
+                      : ''
+                  }`}
                 >
-                  {activePoint ? `${activePoint.val} pts` : ratingText}
-                </span>
-              </div>
+                  <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono text-slate-400">
+                    <span className="truncate uppercase">Last 28 Days Activity</span>
+                    <span className="text-emerald-400 font-semibold whitespace-nowrap shrink-0 tabular-nums">
+                      {heatmapTotalEvents > 0
+                        ? `${heatmapTotalEvents} ${isGitHub ? 'events' : 'subs'} · ${heatmapActiveDays}d`
+                        : '0 in last 28d'}
+                    </span>
+                  </div>
+                  <div
+                    data-preserve-grid="true"
+                    className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1"
+                  >
+                    {realHeatmap.map((day) => {
+                      const ratio = day.count > 0 ? day.count / heatmapMax : 0;
+                      const opacity =
+                        day.count === 0
+                          ? 0.1
+                          : ratio < 0.35
+                          ? 0.38
+                          : ratio < 0.7
+                          ? 0.68
+                          : 0.96;
+                      return (
+                        <div
+                          key={day.date}
+                          className="h-2.5 sm:h-3 rounded-[3px] transition-transform duration-200 hover:scale-125"
+                          style={{
+                            backgroundColor: theme.primaryHex,
+                            opacity,
+                          }}
+                          title={`${day.date}: ${day.count} ${isGitHub ? 'events' : 'submissions'}`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-              {/* D3 Trajectory SVG */}
-              <div className="relative h-12 sm:h-16 w-full select-none">
-                <svg
-                  viewBox="0 0 280 74"
-                  className="w-full h-full overflow-visible cursor-crosshair"
-                  onMouseLeave={() => setHoveredPointIdx(null)}
-                >
-                  <defs>
-                    <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                      <stop
-                        offset="0%"
-                        stopColor={theme.primaryHex}
-                        stopOpacity={0.38}
-                      />
-                      <stop
-                        offset="100%"
-                        stopColor={theme.secondaryHex}
-                        stopOpacity={0.0}
-                      />
-                    </linearGradient>
-                  </defs>
-
-                  {d3AreaPath && (
-                    <path d={d3AreaPath} fill={`url(#${gradId})`} />
+              {/* 5. Real Meta Summary / Institute / Recent Item Fallback when no heatmap or chart */}
+              {!realHeatmap && !realChart && diffTotal === 0 && languageBreakdown.length === 0 && (
+                <div className="text-[11px] font-mono text-slate-400 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {live?.metaSummary ||
+                      live?.errorNote ||
+                      (isSyncing ? 'Fetching real-time platform metrics…' : 'Open Details for full platform metrics')}
+                  </span>
+                  {isLiveSynced && (
+                    <span className="text-emerald-400 font-semibold shrink-0">SYNCED</span>
                   )}
+                </div>
+              )}
 
-                  {d3LinePath && (
-                    <>
-                      <path
-                        d={d3LinePath}
-                        fill="none"
-                        stroke={theme.primaryHex}
-                        strokeWidth={4}
-                        strokeOpacity={0.2}
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d={d3LinePath}
-                        fill="none"
-                        stroke={theme.primaryHex}
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                      />
-                    </>
-                  )}
-
-                  {d3Points.map((pt, idx) => (
-                    <circle
-                      key={idx}
-                      cx={pt.cx}
-                      cy={pt.cy}
-                      r={hoveredPointIdx === idx ? 4 : 2}
-                      fill={
-                        hoveredPointIdx === idx ? '#ffffff' : theme.primaryHex
-                      }
-                      className="transition-all cursor-pointer"
-                      onMouseEnter={() => setHoveredPointIdx(idx)}
-                    />
-                  ))}
-                </svg>
-              </div>
-
-              {/* 28-Cell Algorithmic Activity Heatmap Strip (2 rows x 14 columns) */}
-              <div className="space-y-1.5 pt-1.5 border-t border-white/[0.05]">
-                <div className="flex items-center justify-between gap-2 text-[9px] font-mono text-slate-400">
-                  <span className="truncate">SUBMISSION CONSISTENCY MATRIX</span>
-                  <span className="text-emerald-400 font-semibold whitespace-nowrap shrink-0">
-                    {isLiveSynced ? 'LIVE SYNCED' : 'VERIFIED ACTIVE'}
+              {/* Subtle Meta Line (e.g. GFG Institute Name or LeetCode Active Days) */}
+              {live?.metaSummary && (realHeatmap || diffTotal > 0 || languageBreakdown.length > 0) && (
+                <div className="pt-2 border-t border-white/[0.05] flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400">
+                  <span className="truncate" title={live.metaSummary}>
+                    {live.metaSummary}
+                  </span>
+                  <span className="text-emerald-400/90 shrink-0">
+                    {isLiveSynced ? 'VERIFIED' : ''}
                   </span>
                 </div>
-                <div
-                  data-preserve-grid="true"
-                  className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1"
-                >
-                  {heatmapCells.map((lvl, cIdx) => {
-                    const opacities = [0.14, 0.3, 0.5, 0.74, 0.96];
-                    return (
-                      <div
-                        key={cIdx}
-                        className="h-2.5 sm:h-3 rounded-[3px] transition-transform duration-200 hover:scale-125"
-                        style={{
-                          backgroundColor: theme.primaryHex,
-                          opacity: opacities[lvl] || 0.25,
-                        }}
-                        title={`Activity window ${cIdx + 1}: Tier ${lvl + 1}`}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Description / Summary */}
@@ -609,107 +741,105 @@ export default function CodingProfileSpotlightCard({
               </p>
             )}
 
-            {/* Expanded Algorithmic Dossier Drawer */}
+            {/* Expanded Details / Dossier Drawer — 100% Real Platform Metrics */}
             {isExpanded && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="p-4 rounded-2xl bg-[#030712]/95 border border-emerald-500/30 space-y-3.5"
               >
-                <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold flex items-center justify-between">
-                  <span>Algorithmic Domain Mastery</span>
-                  <span className="text-slate-400">{langText}</span>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold flex items-center justify-between gap-2">
+                  <span>{p.platformType || p.displayName} Live Metrics</span>
+                  {live?.syncedAt && (
+                    <span className="text-slate-400 font-normal normal-case shrink-0">
+                      Synced {formatRelativeDate(live.syncedAt)}
+                    </span>
+                  )}
                 </div>
 
-                {/* Live Difficulty Breakdown when synced from platform */}
-                {diffTotal > 0 ? (
-                  <div className="space-y-2 text-[10px] font-mono">
-                    <div className="flex items-center justify-between text-slate-300">
-                      <span>Live Difficulty Split</span>
-                      <span className="text-emerald-400 font-bold tabular-nums">{diffTotal} solved</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden flex">
-                      {diffEasy > 0 && (
-                        <div className="h-full bg-emerald-400" style={{ width: `${(diffEasy / diffTotal) * 100}%` }} />
-                      )}
-                      {diffMedium > 0 && (
-                        <div className="h-full bg-amber-400" style={{ width: `${(diffMedium / diffTotal) * 100}%` }} />
-                      )}
-                      {diffHard > 0 && (
-                        <div className="h-full bg-rose-400" style={{ width: `${(diffHard / diffTotal) * 100}%` }} />
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-slate-400 tabular-nums">
-                      <span>Easy <strong className="text-emerald-300">{diffEasy}</strong></span>
-                      <span>Medium <strong className="text-amber-300">{diffMedium}</strong></span>
-                      <span>Hard <strong className="text-rose-300">{diffHard}</strong></span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 text-[10px] font-mono">
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-slate-300">
-                        <span>Data Structures &amp; Graph Algorithms</span>
-                        <span className="text-emerald-400 font-bold">94%</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
-                        <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400" />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-slate-300">
-                        <span>Dynamic Programming &amp; Optimization</span>
-                        <span className="text-amber-400 font-bold">89%</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
-                        <div className="h-full w-[89%] rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-slate-300">
-                        <span>System Concurrency &amp; 3NF SQL</span>
-                        <span className="text-cyan-400 font-bold">96%</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
-                        <div className="h-full w-[96%] rounded-full bg-gradient-to-r from-cyan-400 to-purple-400" />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Recent Live Activity if available */}
-                {recentActivity.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                      Recent Submissions / Commits
-                    </div>
-                    {recentActivity.map((act, aIdx) => (
-                      <div key={aIdx} className="text-[11px] text-slate-300 flex items-center justify-between gap-2">
-                        <span className="truncate">▹ {act.title}</span>
-                        {act.status && (
-                          <span className="text-[10px] font-mono text-emerald-400 shrink-0">{act.status}</span>
-                        )}
+                {/* Real Platform-Specific Metrics Grid */}
+                {extraMetrics.length > 0 && (
+                  <div data-preserve-grid="true" className="grid grid-cols-2 gap-2">
+                    {extraMetrics.map((m, idx) => (
+                      <div
+                        key={`${m.label}-${idx}`}
+                        className="px-2.5 py-2 rounded-xl bg-slate-950/90 border border-white/[0.06] min-w-0"
+                      >
+                        <div className="text-[9.5px] font-mono text-slate-400 truncate">
+                          {m.label}
+                        </div>
+                        <div
+                          className="text-xs font-mono font-bold text-white tabular-nums truncate mt-0.5"
+                          title={m.value}
+                        >
+                          {m.value}
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
 
-                {/* Highlights */}
-                <ul className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                  {customHighlights.map((hl, hIdx) => (
-                    <li
-                      key={hIdx}
-                      className="text-[11px] text-slate-300 flex items-start gap-2"
-                    >
-                      <span className="text-emerald-400 font-mono font-bold">
-                        ▹
-                      </span>
-                      <span>{hl}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Language Breakdown inside Details when difficulty was shown on main card */}
+                {diffTotal > 0 && languageBreakdown.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      Languages Used
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {languageBreakdown.map((lang) => (
+                        <span
+                          key={lang.name}
+                          className="px-2 py-0.5 rounded-md bg-slate-900 border border-white/[0.08] text-[10px] font-mono text-slate-200 tabular-nums"
+                        >
+                          {lang.name}: <strong className="text-emerald-300">{lang.count}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Real Recent Activity */}
+                {recentActivity.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                      {isGitHub ? 'Recent Public Activity' : 'Recent Solved Problems'}
+                    </div>
+                    {recentActivity.map((act, aIdx) => (
+                      <div
+                        key={aIdx}
+                        className="text-[11px] text-slate-300 flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate" title={act.title}>
+                          ▹ {act.title}
+                        </span>
+                        <span className="text-[10px] font-mono text-emerald-400 shrink-0 tabular-nums">
+                          {formatRelativeDate(act.timestamp) || act.status || ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Admin-authored Highlights ONLY */}
+                {customHighlights.length > 0 && (
+                  <ul className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                    {customHighlights.map((hl, hIdx) => (
+                      <li
+                        key={hIdx}
+                        className="text-[11px] text-slate-300 flex items-start gap-2"
+                      >
+                        <span className="text-emerald-400 font-mono font-bold">▹</span>
+                        <span>{hl}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {extraMetrics.length === 0 && recentActivity.length === 0 && customHighlights.length === 0 && (
+                  <p className="text-[11px] font-mono text-slate-400">
+                    {live?.errorNote || 'Click Refresh Live to fetch the latest metrics from this platform.'}
+                  </p>
+                )}
               </motion.div>
             )}
           </div>

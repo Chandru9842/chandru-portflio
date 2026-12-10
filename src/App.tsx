@@ -4,10 +4,11 @@ import PortfolioFrontend from './components/PortfolioFrontend';
 import PublicPreviewWrapper from './components/PublicPreviewWrapper';
 import { TopScrollProgressBar } from './components/TopScrollProgressBar';
 import { AdminDashboardSkeleton, AdminLoginSkeleton } from './components/SkeletonUI';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-const AdminDashboard = React.lazy(() => import('./components/AdminDashboard'));
-const AdminLogin = React.lazy(() => import('./components/AdminLogin'));
-const RecruiterDemoGate = React.lazy(() => import('./components/RecruiterDemoGate'));
+const AdminDashboard = lazyWithRetry(() => import('./components/AdminDashboard'));
+const AdminLogin = lazyWithRetry(() => import('./components/AdminLogin'));
+const RecruiterDemoGate = lazyWithRetry(() => import('./components/RecruiterDemoGate'));
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);

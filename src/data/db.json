@@ -668,7 +668,7 @@
     "instagramUrl": "https://instagram.com/chandru_kmn",
     "twitterUrl": "https://x.com/chandru_kmn",
     "youtubeUrl": "https://youtube.com",
-    "leetcodeUrl": "https://leetcode.com/username",
+    "leetcodeUrl": "https://leetcode.com/u/Chandrum06/",
     "hackerrankUrl": "https://hackerrank.com/username",
     "codechefUrl": "https://codechef.com/users/username",
     "codeforcesUrl": "https://codeforces.com/profile/username",
@@ -1797,7 +1797,721 @@
     }
   ],
   "otps": [],
-  "codingProfiles": [],
+  "codingProfiles": [
+    {
+      "id": 1,
+      "platformType": "GitHub",
+      "displayName": "GitHub",
+      "username": "Chandru9842",
+      "profileUrl": "https://github.com/Chandru9842",
+      "description": "Open-source repositories, full-stack Java & MERN applications, and applied AI engineering projects.",
+      "displayOrder": 1,
+      "visible": true,
+      "featured": true,
+      "openInNewTab": true,
+      "ratingOrRank": "3 ★ · 0 Forks",
+      "problemsSolved": "49 Public Repos",
+      "streakOrPercentile": "99 Recent Events",
+      "primaryLanguage": "JavaScript · HTML · TypeScript",
+      "badgeLabel": "Since 2025",
+      "liveStats": {
+        "platform": "GitHub",
+        "username": "Chandru9842",
+        "profileUrl": "https://github.com/Chandru9842",
+        "syncStatus": "live",
+        "syncedAt": "2026-12-10T06:01:05.600Z",
+        "solvedCount": 49,
+        "rating": 3,
+        "rankLabel": "3 ★ · 0 Forks",
+        "problemsSolvedLabel": "49 Public Repos",
+        "streakOrPercentile": "99 Recent Events",
+        "primaryLanguage": "JavaScript · HTML · TypeScript",
+        "badgeLabel": "Since 2025",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/197371535?v=4",
+        "primaryMetrics": [
+          {
+            "label": "PUBLIC REPOS",
+            "value": "49",
+            "tone": "default"
+          },
+          {
+            "label": "STARS EARNED",
+            "value": "3 ★",
+            "tone": "accent"
+          },
+          {
+            "label": "FOLLOWERS",
+            "value": "1",
+            "tone": "secondary"
+          }
+        ],
+        "languageBreakdown": [
+          {
+            "name": "JavaScript",
+            "count": 12
+          },
+          {
+            "name": "HTML",
+            "count": 12
+          },
+          {
+            "name": "TypeScript",
+            "count": 11
+          },
+          {
+            "name": "Python",
+            "count": 4
+          },
+          {
+            "name": "Java",
+            "count": 3
+          }
+        ],
+        "activityHeatmap": [
+          {
+            "date": "2026-11-13",
+            "count": 2
+          },
+          {
+            "date": "2026-11-14",
+            "count": 1
+          },
+          {
+            "date": "2026-11-15",
+            "count": 3
+          },
+          {
+            "date": "2026-11-16",
+            "count": 0
+          },
+          {
+            "date": "2026-11-17",
+            "count": 5
+          },
+          {
+            "date": "2026-11-18",
+            "count": 0
+          },
+          {
+            "date": "2026-11-19",
+            "count": 0
+          },
+          {
+            "date": "2026-11-20",
+            "count": 0
+          },
+          {
+            "date": "2026-11-21",
+            "count": 0
+          },
+          {
+            "date": "2026-11-22",
+            "count": 8
+          },
+          {
+            "date": "2026-11-23",
+            "count": 6
+          },
+          {
+            "date": "2026-11-24",
+            "count": 23
+          },
+          {
+            "date": "2026-11-25",
+            "count": 4
+          },
+          {
+            "date": "2026-11-26",
+            "count": 4
+          },
+          {
+            "date": "2026-11-27",
+            "count": 8
+          },
+          {
+            "date": "2026-11-28",
+            "count": 4
+          },
+          {
+            "date": "2026-11-29",
+            "count": 0
+          },
+          {
+            "date": "2026-11-30",
+            "count": 1
+          },
+          {
+            "date": "2026-12-01",
+            "count": 2
+          },
+          {
+            "date": "2026-12-02",
+            "count": 0
+          },
+          {
+            "date": "2026-12-03",
+            "count": 4
+          },
+          {
+            "date": "2026-12-04",
+            "count": 0
+          },
+          {
+            "date": "2026-12-05",
+            "count": 0
+          },
+          {
+            "date": "2026-12-06",
+            "count": 0
+          },
+          {
+            "date": "2026-12-07",
+            "count": 0
+          },
+          {
+            "date": "2026-12-08",
+            "count": 7
+          },
+          {
+            "date": "2026-12-09",
+            "count": 3
+          },
+          {
+            "date": "2026-12-10",
+            "count": 0
+          }
+        ],
+        "recentActivity": [
+          {
+            "title": "Pushed to LeetCode",
+            "timestamp": "2026-12-08T18:00:02Z",
+            "status": "Push"
+          },
+          {
+            "title": "Pushed to Chandru9842",
+            "timestamp": "2026-12-09T10:45:20Z",
+            "status": "Push"
+          },
+          {
+            "title": "Pushed to LeetCode",
+            "timestamp": "2026-12-08T18:00:05Z",
+            "status": "Push"
+          },
+          {
+            "title": "Pushed to chandru-portflio",
+            "timestamp": "2026-12-08T16:49:54Z",
+            "status": "Push"
+          }
+        ],
+        "extraMetrics": [
+          {
+            "label": "Public Repos",
+            "value": "49"
+          },
+          {
+            "label": "Total Stars",
+            "value": "3"
+          },
+          {
+            "label": "Total Forks",
+            "value": "0"
+          },
+          {
+            "label": "Followers",
+            "value": "1"
+          },
+          {
+            "label": "Following",
+            "value": "0"
+          },
+          {
+            "label": "30d Public Events",
+            "value": "99"
+          }
+        ]
+      },
+      "lastSyncedAt": "2026-12-10T06:01:05.600Z",
+      "createdAt": "2026-12-10T05:53:21.338Z",
+      "updatedAt": "2026-12-10T05:53:21.338Z"
+    },
+    {
+      "id": 2,
+      "platformType": "LeetCode",
+      "displayName": "LeetCode",
+      "username": "Chandrum06",
+      "profileUrl": "https://leetcode.com/u/Chandrum06/",
+      "description": "Data structures, algorithms, dynamic programming, and SQL problem solving.",
+      "displayOrder": 2,
+      "visible": true,
+      "featured": true,
+      "openInNewTab": true,
+      "ratingOrRank": "Global #423,734",
+      "problemsSolved": "347 Solved",
+      "streakOrPercentile": "35d Streak",
+      "primaryLanguage": "Java · MySQL",
+      "badgeLabel": "50 Days Badge 2025",
+      "liveStats": {
+        "platform": "LeetCode",
+        "username": "Chandrum06",
+        "profileUrl": "https://leetcode.com/u/Chandrum06/",
+        "syncStatus": "live",
+        "syncedAt": "2026-12-10T06:01:05.379Z",
+        "solvedCount": 347,
+        "rating": 1500,
+        "rankLabel": "Global #423,734",
+        "problemsSolvedLabel": "347 Solved",
+        "streakOrPercentile": "35d Streak",
+        "primaryLanguage": "Java · MySQL",
+        "badgeLabel": "50 Days Badge 2025",
+        "avatarUrl": "https://assets.leetcode.com/users/UbZSPNtAQ7/avatar_1740803970.png",
+        "metaSummary": "193 active days · 35d streak",
+        "primaryMetrics": [
+          {
+            "label": "PROBLEMS SOLVED",
+            "value": "347",
+            "tone": "default"
+          },
+          {
+            "label": "CONTEST RATING",
+            "value": "1,500",
+            "tone": "accent"
+          },
+          {
+            "label": "GLOBAL RANKING",
+            "value": "#423,734",
+            "tone": "secondary"
+          }
+        ],
+        "difficultyBreakdown": {
+          "easy": 142,
+          "medium": 180,
+          "hard": 25
+        },
+        "ratingHistory": [
+          {
+            "label": "Biweekly Contest 186",
+            "value": 1500,
+            "date": "2026-07-04"
+          },
+          {
+            "label": "Weekly Contest 511",
+            "value": 1500,
+            "date": "2026-07-19"
+          },
+          {
+            "label": "Weekly Contest 512",
+            "value": 1500,
+            "date": "2026-07-26"
+          },
+          {
+            "label": "Biweekly Contest 188",
+            "value": 1500,
+            "date": "2026-08-01"
+          },
+          {
+            "label": "Weekly Contest 529",
+            "value": 1500,
+            "date": "2026-11-22"
+          }
+        ],
+        "activityHeatmap": [
+          {
+            "date": "2026-11-13",
+            "count": 1
+          },
+          {
+            "date": "2026-11-14",
+            "count": 1
+          },
+          {
+            "date": "2026-11-15",
+            "count": 5
+          },
+          {
+            "date": "2026-11-16",
+            "count": 1
+          },
+          {
+            "date": "2026-11-17",
+            "count": 1
+          },
+          {
+            "date": "2026-11-18",
+            "count": 1
+          },
+          {
+            "date": "2026-11-19",
+            "count": 1
+          },
+          {
+            "date": "2026-11-20",
+            "count": 1
+          },
+          {
+            "date": "2026-11-21",
+            "count": 1
+          },
+          {
+            "date": "2026-11-22",
+            "count": 23
+          },
+          {
+            "date": "2026-11-23",
+            "count": 1
+          },
+          {
+            "date": "2026-11-24",
+            "count": 1
+          },
+          {
+            "date": "2026-11-25",
+            "count": 1
+          },
+          {
+            "date": "2026-11-26",
+            "count": 2
+          },
+          {
+            "date": "2026-11-27",
+            "count": 2
+          },
+          {
+            "date": "2026-11-28",
+            "count": 1
+          },
+          {
+            "date": "2026-11-29",
+            "count": 1
+          },
+          {
+            "date": "2026-11-30",
+            "count": 1
+          },
+          {
+            "date": "2026-12-01",
+            "count": 2
+          },
+          {
+            "date": "2026-12-02",
+            "count": 1
+          },
+          {
+            "date": "2026-12-03",
+            "count": 1
+          },
+          {
+            "date": "2026-12-04",
+            "count": 1
+          },
+          {
+            "date": "2026-12-05",
+            "count": 2
+          },
+          {
+            "date": "2026-12-06",
+            "count": 0
+          },
+          {
+            "date": "2026-12-07",
+            "count": 1
+          },
+          {
+            "date": "2026-12-08",
+            "count": 2
+          },
+          {
+            "date": "2026-12-09",
+            "count": 0
+          },
+          {
+            "date": "2026-12-10",
+            "count": 0
+          }
+        ],
+        "languageBreakdown": [
+          {
+            "name": "Java",
+            "count": 332
+          },
+          {
+            "name": "MySQL",
+            "count": 15
+          }
+        ],
+        "recentActivity": [
+          {
+            "title": "Minimum Average Difference",
+            "timestamp": "2026-12-08T17:59:53.000Z",
+            "status": "Accepted"
+          },
+          {
+            "title": "First Matching Character From Both Ends",
+            "timestamp": "2026-12-07T14:55:57.000Z",
+            "status": "Accepted"
+          },
+          {
+            "title": "Resulting String After Adjacent Removals",
+            "timestamp": "2026-12-05T18:27:50.000Z",
+            "status": "Accepted"
+          },
+          {
+            "title": "First Matching Character From Both Ends",
+            "timestamp": "2026-12-04T18:20:58.000Z",
+            "status": "Accepted"
+          }
+        ],
+        "extraMetrics": [
+          {
+            "label": "Global Ranking",
+            "value": "#423,734"
+          },
+          {
+            "label": "Contest Rating",
+            "value": "1,500"
+          },
+          {
+            "label": "Contests Attended",
+            "value": "5"
+          },
+          {
+            "label": "Current Streak",
+            "value": "35 days"
+          },
+          {
+            "label": "Active Days",
+            "value": "193"
+          }
+        ]
+      },
+      "lastSyncedAt": "2026-12-10T06:01:05.379Z",
+      "createdAt": "2026-12-10T05:53:21.338Z",
+      "updatedAt": "2026-12-10T05:53:21.338Z"
+    },
+    {
+      "id": 3,
+      "platformType": "GeeksforGeeks",
+      "displayName": "GeeksforGeeks",
+      "username": "chandrum06",
+      "profileUrl": "https://www.geeksforgeeks.org/profile/chandrum06",
+      "description": "Core computer science, DSA practice, and Java algorithmic problem solving.",
+      "displayOrder": 3,
+      "visible": true,
+      "featured": false,
+      "openInNewTab": true,
+      "ratingOrRank": "Score 518",
+      "problemsSolved": "169 Solved",
+      "streakOrPercentile": "SRM Engineering College ,Trichy",
+      "primaryLanguage": "Java",
+      "badgeLabel": "GFG Practice",
+      "liveStats": {
+        "platform": "GeeksforGeeks",
+        "username": "chandrum06",
+        "profileUrl": "https://www.geeksforgeeks.org/profile/chandrum06",
+        "syncStatus": "live",
+        "syncedAt": "2026-12-10T06:01:05.866Z",
+        "solvedCount": 169,
+        "rating": 518,
+        "rankLabel": "Score 518",
+        "problemsSolvedLabel": "169 Solved",
+        "streakOrPercentile": "SRM Engineering College ,Trichy",
+        "primaryLanguage": "Java",
+        "badgeLabel": "GFG Practice",
+        "avatarUrl": "https://media.geeksforgeeks.org/auth/profile/exrqe7mjs4zvuqqldfsr",
+        "metaSummary": "SRM Engineering College ,Trichy",
+        "primaryMetrics": [
+          {
+            "label": "PROBLEMS SOLVED",
+            "value": "169",
+            "tone": "default"
+          },
+          {
+            "label": "CODING SCORE",
+            "value": "518",
+            "tone": "accent"
+          },
+          {
+            "label": "POTD STREAK",
+            "value": "1d Best",
+            "tone": "secondary"
+          }
+        ],
+        "difficultyBreakdown": {
+          "school": 0,
+          "basic": 27,
+          "easy": 53,
+          "medium": 83,
+          "hard": 6
+        },
+        "languageBreakdown": [
+          {
+            "name": "Java",
+            "count": 169
+          }
+        ],
+        "activityHeatmap": [
+          {
+            "date": "2026-11-13",
+            "count": 0
+          },
+          {
+            "date": "2026-11-14",
+            "count": 0
+          },
+          {
+            "date": "2026-11-15",
+            "count": 0
+          },
+          {
+            "date": "2026-11-16",
+            "count": 0
+          },
+          {
+            "date": "2026-11-17",
+            "count": 0
+          },
+          {
+            "date": "2026-11-18",
+            "count": 0
+          },
+          {
+            "date": "2026-11-19",
+            "count": 0
+          },
+          {
+            "date": "2026-11-20",
+            "count": 0
+          },
+          {
+            "date": "2026-11-21",
+            "count": 0
+          },
+          {
+            "date": "2026-11-22",
+            "count": 0
+          },
+          {
+            "date": "2026-11-23",
+            "count": 0
+          },
+          {
+            "date": "2026-11-24",
+            "count": 0
+          },
+          {
+            "date": "2026-11-25",
+            "count": 0
+          },
+          {
+            "date": "2026-11-26",
+            "count": 0
+          },
+          {
+            "date": "2026-11-27",
+            "count": 0
+          },
+          {
+            "date": "2026-11-28",
+            "count": 0
+          },
+          {
+            "date": "2026-11-29",
+            "count": 0
+          },
+          {
+            "date": "2026-11-30",
+            "count": 0
+          },
+          {
+            "date": "2026-12-01",
+            "count": 0
+          },
+          {
+            "date": "2026-12-02",
+            "count": 0
+          },
+          {
+            "date": "2026-12-03",
+            "count": 0
+          },
+          {
+            "date": "2026-12-04",
+            "count": 0
+          },
+          {
+            "date": "2026-12-05",
+            "count": 0
+          },
+          {
+            "date": "2026-12-06",
+            "count": 0
+          },
+          {
+            "date": "2026-12-07",
+            "count": 0
+          },
+          {
+            "date": "2026-12-08",
+            "count": 0
+          },
+          {
+            "date": "2026-12-09",
+            "count": 0
+          },
+          {
+            "date": "2026-12-10",
+            "count": 0
+          }
+        ],
+        "recentActivity": [
+          {
+            "title": "Longest Substring with K Uniques",
+            "timestamp": "2026-09-20T17:48:18.000Z",
+            "status": "Medium"
+          },
+          {
+            "title": "k Largest Elements",
+            "timestamp": "2026-08-17T16:42:21.000Z",
+            "status": "Medium"
+          },
+          {
+            "title": "Kth Smallest",
+            "timestamp": "2026-08-17T12:12:13.000Z",
+            "status": "Medium"
+          },
+          {
+            "title": "Kth Largest",
+            "timestamp": "2026-08-17T12:05:15.000Z",
+            "status": "Medium"
+          }
+        ],
+        "extraMetrics": [
+          {
+            "label": "Coding Score",
+            "value": "518"
+          },
+          {
+            "label": "Institute Rank",
+            "value": "Unranked"
+          },
+          {
+            "label": "Monthly Score",
+            "value": "0"
+          },
+          {
+            "label": "POTD Streak",
+            "value": "1d Best"
+          },
+          {
+            "label": "Institute",
+            "value": "SRM Engineering College ,Trichy"
+          }
+        ]
+      },
+      "lastSyncedAt": "2026-12-10T06:01:05.866Z",
+      "createdAt": "2026-12-10T05:53:21.338Z",
+      "updatedAt": "2026-12-10T05:53:21.338Z"
+    }
+  ],
   "notifications": [
     {
       "id": "evt-1788062353086-535",

@@ -1794,10 +1794,15 @@ app.get(["/health", "/api/health"], (req, res) => {
       db.profile.fullName = updated.heroName;
     }
 
-    if (updated.title !== undefined && updated.heroTitle === undefined) {
+    if (updated.heroRoleTitle !== undefined) {
+      if (updated.heroTitle === undefined) db.profile.heroTitle = updated.heroRoleTitle;
+      if (updated.title === undefined) db.profile.title = updated.heroRoleTitle;
+    } else if (updated.title !== undefined && updated.heroTitle === undefined) {
       db.profile.heroTitle = updated.title;
+      db.profile.heroRoleTitle = updated.title;
     } else if (updated.heroTitle !== undefined && updated.title === undefined) {
       db.profile.title = updated.heroTitle;
+      db.profile.heroRoleTitle = updated.heroTitle;
     }
 
     if (updated.shortTagline !== undefined && updated.heroSubtitle === undefined) {
@@ -1810,6 +1815,18 @@ app.get(["/health", "/api/health"], (req, res) => {
       db.profile.heroDescription = updated.shortIntroduction;
     } else if (updated.heroDescription !== undefined && updated.shortIntroduction === undefined) {
       db.profile.shortIntroduction = updated.heroDescription;
+    }
+
+    if (updated.heroPortraitUrl !== undefined && updated.heroAvatar === undefined) {
+      db.profile.heroAvatar = updated.heroPortraitUrl;
+    } else if (updated.heroAvatar !== undefined && updated.heroPortraitUrl === undefined) {
+      db.profile.heroPortraitUrl = updated.heroAvatar;
+    }
+
+    if (updated.heroSocialLinks !== undefined && updated.heroOrbitalLinks === undefined) {
+      db.profile.heroOrbitalLinks = updated.heroSocialLinks;
+    } else if (updated.heroOrbitalLinks !== undefined && updated.heroSocialLinks === undefined) {
+      db.profile.heroSocialLinks = updated.heroOrbitalLinks;
     }
 
     if (updated.heroVisibility !== undefined) {
@@ -1885,6 +1902,9 @@ app.get(["/health", "/api/health"], (req, res) => {
     }
     
     db.profile[fieldName] = processedUrl;
+    if (fieldName === 'heroAvatar') {
+      db.profile.heroPortraitUrl = processedUrl;
+    }
     if (fieldName === 'websiteLogo') {
       db.profile.logoUrl = processedUrl;
       if (db.seoConfig) db.seoConfig.websiteLogo = processedUrl;
@@ -1904,6 +1924,9 @@ app.get(["/health", "/api/health"], (req, res) => {
     const db = loadDatabase();
     if (!db.profile) db.profile = { ...initialProfile };
     db.profile[fieldName] = "";
+    if (fieldName === 'heroAvatar') {
+      db.profile.heroPortraitUrl = "";
+    }
     if (fieldName === 'websiteLogo') {
       db.profile.logoUrl = "";
       if (db.seoConfig) db.seoConfig.websiteLogo = "";
@@ -4902,8 +4925,8 @@ app.get(["/health", "/api/health"], (req, res) => {
 
           if (stats && (stats.syncStatus === "live" || stats.syncStatus === "cached")) {
             const idx = db.codingProfiles.findIndex((x: any) => x.id === prof.id);
-            if (idx !== -1 && stats.syncStatus === "live") {
-              db.codingProfiles[idx] = {
+            if (idx !== -1) {
+              const updatedProfile = {
                 ...db.codingProfiles[idx],
                 ratingOrRank: stats.rankLabel || db.codingProfiles[idx].ratingOrRank,
                 problemsSolved: stats.problemsSolvedLabel || db.codingProfiles[idx].problemsSolved,
@@ -4913,7 +4936,10 @@ app.get(["/health", "/api/health"], (req, res) => {
                 liveStats: stats,
                 lastSyncedAt: stats.syncedAt,
               };
-              dbMutated = true;
+              db.codingProfiles[idx] = updatedProfile;
+              if (stats.syncStatus === "live") {
+                dbMutated = true;
+              }
             }
             return {
               id: prof.id,
@@ -4941,11 +4967,18 @@ app.get(["/health", "/api/health"], (req, res) => {
         }
       });
 
+      const enrichedProfiles = (db.codingProfiles || [])
+        .map((prof: any) => ({
+          ...prof,
+          liveStats: byId[String(prof.id)] || prof.liveStats,
+        }))
+        .sort((a: any, b: any) => (a.displayOrder || 0) - (b.displayOrder || 0));
+
       res.json({
         syncedAt: new Date().toISOString(),
         supportedPlatforms: SUPPORTED_CODING_PLATFORMS,
         byId,
-        profiles: db.codingProfiles || [],
+        profiles: enrichedProfiles,
       });
     } catch (err) {
       console.warn("Notice fetching live coding stats:", err);

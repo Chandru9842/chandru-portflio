@@ -9,6 +9,7 @@ import {
 import { SkillItem } from '../../data/cmsMockData';
 import SkillMediaRenderer from '../SkillMediaRenderer';
 import MediaLibraryModal from './MediaLibraryModal';
+import EngineeringStackManager from './EngineeringStackManager';
 import { saveProfilePatch } from '../../utils/profileSync';
 
 interface SkillsPageProps {
@@ -1489,6 +1490,9 @@ export default function SkillsPage({ skills, onAdd, onUpdate, onDelete, onReorde
               </div>
             </div>
           )}
+
+          {/* Complete Engineering Stack & CS Foundations Box/Tag CRUD Manager */}
+          <EngineeringStackManager />
 
         </div>
       )}

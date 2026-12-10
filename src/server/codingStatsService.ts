@@ -9,6 +9,28 @@ export interface LiveCodingMetricPair {
   value: string;
 }
 
+export interface LiveCodingPrimaryMetric {
+  label: string;
+  value: string;
+  tone?: 'default' | 'accent' | 'secondary';
+}
+
+export interface LiveCodingRatingPoint {
+  label: string;
+  value: number;
+  date?: string;
+}
+
+export interface LiveCodingActivityDay {
+  date: string;
+  count: number;
+}
+
+export interface LiveCodingLanguageShare {
+  name: string;
+  count: number;
+}
+
 export interface LiveCodingStats {
   platform: string;
   username: string;
@@ -24,11 +46,18 @@ export interface LiveCodingStats {
   primaryLanguage: string;
   badgeLabel: string;
   avatarUrl?: string;
+  metaSummary?: string;
+  primaryMetrics?: LiveCodingPrimaryMetric[];
   difficultyBreakdown?: {
+    school?: number;
+    basic?: number;
     easy?: number;
     medium?: number;
     hard?: number;
   };
+  ratingHistory?: LiveCodingRatingPoint[];
+  activityHeatmap?: LiveCodingActivityDay[];
+  languageBreakdown?: LiveCodingLanguageShare[];
   recentActivity: LiveCodingRecentItem[];
   extraMetrics: LiveCodingMetricPair[];
   errorNote?: string;
@@ -41,7 +70,7 @@ export interface ParsedCodingUrl {
 }
 
 const USERNAME_RE = /^[a-zA-Z0-9._-]{1,64}$/;
-const FETCH_TIMEOUT_MS = 7500;
+const FETCH_TIMEOUT_MS = 8500;
 const CACHE_TTL_MS = 60 * 1000; // 60s short live cache; bypass with forceRefresh=true
 
 const statsCache = new Map<string, { expiresAt: number; data: LiveCodingStats }>();
@@ -53,6 +82,23 @@ function sanitizeUsername(raw: string): string | null {
     .replace(/\/+$/, '');
   if (!cleaned || !USERNAME_RE.test(cleaned)) return null;
   return cleaned;
+}
+
+function buildRecentDayHeatmap(dayCounts: Map<string, number>, days = 28): LiveCodingActivityDay[] {
+  const result: LiveCodingActivityDay[] = [];
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  for (let offset = days - 1; offset >= 0; offset--) {
+    const d = new Date(today.getTime() - offset * 86400 * 1000);
+    const key = d.toISOString().slice(0, 10);
+    result.push({ date: key, count: dayCounts.get(key) || 0 });
+  }
+  return result;
+}
+
+function formatNum(n: number | null | undefined): string {
+  if (typeof n !== 'number' || Number.isNaN(n)) return '—';
+  return n.toLocaleString('en-US');
 }
 
 /**
@@ -112,7 +158,7 @@ export function parseCodingProfileUrl(
 
   // 3. Codeforces: codeforces.com/profile/<handle>
   if (host === 'codeforces.com' || host === 'www.codeforces.com') {
-    let rawUser = segments[0] === 'profile' ? segments[1] : segments[0];
+    const rawUser = segments[0] === 'profile' ? segments[1] : segments[0];
     const user = sanitizeUsername(rawUser || hintUsername || '');
     if (!user) return null;
     return {
@@ -122,14 +168,14 @@ export function parseCodingProfileUrl(
     };
   }
 
-  // 4. GeeksforGeeks: geeksforgeeks.org/user/<username> or auth.geeksforgeeks.org/user/<username>
+  // 4. GeeksforGeeks: geeksforgeeks.org/profile/<username> or /user/<username>
   if (
     host === 'geeksforgeeks.org' ||
     host === 'www.geeksforgeeks.org' ||
     host === 'auth.geeksforgeeks.org' ||
     host === 'practice.geeksforgeeks.org'
   ) {
-    let rawUser =
+    const rawUser =
       segments[0] === 'user' || segments[0] === 'profile'
         ? segments[1]
         : segments[0];
@@ -138,13 +184,13 @@ export function parseCodingProfileUrl(
     return {
       platform: 'GeeksforGeeks',
       username: user,
-      canonicalUrl: `https://www.geeksforgeeks.org/user/${encodeURIComponent(user)}/`,
+      canonicalUrl: `https://www.geeksforgeeks.org/profile/${encodeURIComponent(user)}`,
     };
   }
 
   // 5. CodeChef: codechef.com/users/<username>
   if (host === 'codechef.com' || host === 'www.codechef.com') {
-    let rawUser = segments[0] === 'users' ? segments[1] : segments[0];
+    const rawUser = segments[0] === 'users' ? segments[1] : segments[0];
     const user = sanitizeUsername(rawUser || hintUsername || '');
     if (!user) return null;
     return {
@@ -154,10 +200,7 @@ export function parseCodingProfileUrl(
     };
   }
 
-  // 6. Coding Ninjas / Naukri Code360:
-  //    naukri.com/code360/profile/<uuid_or_handle>
-  //    codingninjas.com/studio/profile/<uuid_or_handle>
-  //    codingninjas.com/codestudio/profile/<uuid_or_handle>
+  // 6. Coding Ninjas / Naukri Code360
   if (
     host === 'naukri.com' ||
     host === 'www.naukri.com' ||
@@ -202,7 +245,6 @@ export function parseCodingProfileUrl(
     };
   }
 
-  // Strictly reject any unrecognized or non-allowlisted hostnames
   return null;
 }
 
@@ -256,7 +298,7 @@ async function fetchTextSafe(url: string): Promise<string | null> {
   }
 }
 
-/* 1. GITHUB LIVE FETCHER */
+/* 1. GITHUB LIVE FETCHER (Official GitHub REST API) */
 async function fetchGitHubLive(username: string, canonicalUrl: string): Promise<LiveCodingStats> {
   const safeUser = encodeURIComponent(username);
   const ghHeaders: Record<string, string> = {
@@ -272,7 +314,7 @@ async function fetchGitHubLive(username: string, canonicalUrl: string): Promise<
     fetchJsonSafe(`https://api.github.com/users/${safeUser}/repos?per_page=100&sort=updated`, {
       headers: ghHeaders,
     }),
-    fetchJsonSafe(`https://api.github.com/users/${safeUser}/events/public?per_page=20`, {
+    fetchJsonSafe(`https://api.github.com/users/${safeUser}/events/public?per_page=100`, {
       headers: ghHeaders,
     }),
   ]);
@@ -290,36 +332,54 @@ async function fetchGitHubLive(username: string, canonicalUrl: string): Promise<
   repoList.forEach((r: any) => {
     if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1;
   });
-  const topLangs = Object.entries(langCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([lang]) => lang);
+  const sortedLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  const topLangs = sortedLangs.slice(0, 3).map(([lang]) => lang);
+  const languageBreakdown: LiveCodingLanguageShare[] = sortedLangs
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
 
+  const dayCounts = new Map<string, number>();
+  let recentEvents30d = 0;
+  const cutoff30d = Date.now() - 30 * 86400 * 1000;
   const recentActivity: LiveCodingRecentItem[] = [];
+
   if (Array.isArray(events)) {
     for (const ev of events) {
-      if (recentActivity.length >= 3) break;
-      if (ev.type === 'PushEvent') {
-        const repoName = (ev.repo?.name || '').split('/')[1] || ev.repo?.name || 'repository';
-        const commitMsg = ev.payload?.commits?.[0]?.message?.split('\n')[0];
-        recentActivity.push({
-          title: commitMsg ? `${repoName}: ${commitMsg}` : `Pushed to ${repoName}`,
-          timestamp: ev.created_at,
-          status: 'Push',
-        });
-      } else if (ev.type === 'CreateEvent' || ev.type === 'PullRequestEvent') {
-        const repoName = (ev.repo?.name || '').split('/')[1] || ev.repo?.name || 'repository';
-        recentActivity.push({
-          title: `${ev.type === 'PullRequestEvent' ? 'PR in' : 'Created'} ${repoName}`,
-          timestamp: ev.created_at,
-          status: ev.type === 'PullRequestEvent' ? 'PR' : 'Create',
-        });
+      if (ev.created_at) {
+        const ts = Date.parse(ev.created_at);
+        if (!Number.isNaN(ts)) {
+          const dayKey = new Date(ts).toISOString().slice(0, 10);
+          dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
+          if (ts >= cutoff30d) recentEvents30d += 1;
+        }
+      }
+
+      if (recentActivity.length < 4) {
+        if (ev.type === 'PushEvent') {
+          const repoName = (ev.repo?.name || '').split('/')[1] || ev.repo?.name || 'repository';
+          const commitMsg = ev.payload?.commits?.[0]?.message?.split('\n')[0];
+          recentActivity.push({
+            title: commitMsg ? `${repoName}: ${commitMsg}` : `Pushed to ${repoName}`,
+            timestamp: ev.created_at,
+            status: 'Push',
+          });
+        } else if (ev.type === 'CreateEvent' || ev.type === 'PullRequestEvent') {
+          const repoName = (ev.repo?.name || '').split('/')[1] || ev.repo?.name || 'repository';
+          recentActivity.push({
+            title: `${ev.type === 'PullRequestEvent' ? 'PR in' : 'Created'} ${repoName}`,
+            timestamp: ev.created_at,
+            status: ev.type === 'PullRequestEvent' ? 'PR' : 'Create',
+          });
+        }
       }
     }
   }
 
   const publicRepos = Number(user.public_repos) || repoList.length;
   const followers = Number(user.followers) || 0;
+  const following = Number(user.following) || 0;
+  const memberSince = user.created_at ? new Date(user.created_at).getUTCFullYear() : null;
+  const activityHeatmap = dayCounts.size > 0 ? buildRecentDayHeatmap(dayCounts, 28) : undefined;
 
   return {
     platform: 'GitHub',
@@ -329,18 +389,35 @@ async function fetchGitHubLive(username: string, canonicalUrl: string): Promise<
     syncedAt,
     solvedCount: publicRepos,
     rating: totalStars,
-    rankLabel: `${publicRepos} Public Repos · ${totalStars} ★`,
-    problemsSolvedLabel: `${publicRepos} Repositories`,
-    streakOrPercentile: `${followers} Followers`,
-    primaryLanguage: topLangs.join(' · ') || 'Full-Stack',
-    badgeLabel: totalStars >= 50 ? 'Open Source Maintainer' : 'Active Builder',
+    rankLabel: `${formatNum(totalStars)} ★ · ${formatNum(totalForks)} Forks`,
+    problemsSolvedLabel: `${formatNum(publicRepos)} Public Repos`,
+    streakOrPercentile:
+      recentEvents30d > 0
+        ? `${recentEvents30d} Recent Events`
+        : `${formatNum(followers)} Followers`,
+    primaryLanguage: topLangs.join(' · ') || 'Repositories',
+    badgeLabel: memberSince ? `Since ${memberSince}` : 'GitHub Profile',
     avatarUrl: typeof user.avatar_url === 'string' ? user.avatar_url : undefined,
+    metaSummary: [user.company, user.location].filter(Boolean).join(' · ') || undefined,
+    primaryMetrics: [
+      { label: 'PUBLIC REPOS', value: formatNum(publicRepos), tone: 'default' },
+      { label: 'STARS EARNED', value: `${formatNum(totalStars)} ★`, tone: 'accent' },
+      {
+        label: 'FOLLOWERS',
+        value: formatNum(followers),
+        tone: 'secondary',
+      },
+    ],
+    languageBreakdown: languageBreakdown.length > 0 ? languageBreakdown : undefined,
+    activityHeatmap,
     recentActivity,
     extraMetrics: [
-      { label: 'Public Repos', value: String(publicRepos) },
-      { label: 'Total Stars', value: String(totalStars) },
-      { label: 'Forks', value: String(totalForks) },
-      { label: 'Followers', value: String(followers) },
+      { label: 'Public Repos', value: formatNum(publicRepos) },
+      { label: 'Total Stars', value: formatNum(totalStars) },
+      { label: 'Total Forks', value: formatNum(totalForks) },
+      { label: 'Followers', value: formatNum(followers) },
+      { label: 'Following', value: formatNum(following) },
+      { label: '30d Public Events', value: formatNum(recentEvents30d) },
     ],
   };
 }
@@ -365,6 +442,7 @@ async function fetchLeetCodeLive(username: string, canonicalUrl: string): Promis
         userCalendar {
           streak
           totalActiveDays
+          submissionCalendar
         }
         activeBadge {
           displayName
@@ -379,8 +457,20 @@ async function fetchLeetCodeLive(username: string, canonicalUrl: string): Promis
         globalRanking
         topPercentage
         attendedContestsCount
+        badge {
+          name
+        }
       }
-      recentAcSubmissionList(username: $username, limit: 4) {
+      userContestRankingHistory(username: $username) {
+        attended
+        rating
+        ranking
+        contest {
+          title
+          startTime
+        }
+      }
+      recentAcSubmissionList(username: $username, limit: 5) {
         title
         timestamp
       }
@@ -414,31 +504,99 @@ async function fetchLeetCodeLive(username: string, canonicalUrl: string): Promis
   const hard = getCount('hard');
 
   const contest = payload?.data?.userContestRanking;
-  const contestRating = contest?.rating ? Math.round(Number(contest.rating)) : null;
+  const rawHistory = Array.isArray(payload?.data?.userContestRankingHistory)
+    ? payload.data.userContestRankingHistory
+    : [];
+  const attendedContests = rawHistory.filter((item: any) => item && item.attended);
+
+  const contestRating =
+    contest?.rating
+      ? Math.round(Number(contest.rating))
+      : attendedContests.length > 0 && attendedContests[attendedContests.length - 1]?.rating
+      ? Math.round(Number(attendedContests[attendedContests.length - 1].rating))
+      : null;
+
+  const attendedCount =
+    typeof contest?.attendedContestsCount === 'number'
+      ? contest.attendedContestsCount
+      : attendedContests.length;
+
   const topPct = contest?.topPercentage ? Number(contest.topPercentage).toFixed(1) : null;
   const globalRank = matched.profile?.ranking ? Number(matched.profile.ranking) : null;
   const streak = matched.userCalendar?.streak ? Number(matched.userCalendar.streak) : 0;
+  const totalActiveDays = matched.userCalendar?.totalActiveDays
+    ? Number(matched.userCalendar.totalActiveDays)
+    : 0;
 
-  const langs = Array.isArray(matched.languageProblemCount)
+  // Real submission calendar (last 28 days)
+  let activityHeatmap: LiveCodingActivityDay[] | undefined;
+  if (typeof matched.userCalendar?.submissionCalendar === 'string') {
+    try {
+      const parsedCal = JSON.parse(matched.userCalendar.submissionCalendar) as Record<string, number>;
+      const dayCounts = new Map<string, number>();
+      for (const [unixSecStr, count] of Object.entries(parsedCal)) {
+        const unixSec = Number(unixSecStr);
+        if (!Number.isNaN(unixSec) && Number(count) > 0) {
+          const dayKey = new Date(unixSec * 1000).toISOString().slice(0, 10);
+          dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + Number(count));
+        }
+      }
+      if (dayCounts.size > 0) {
+        activityHeatmap = buildRecentDayHeatmap(dayCounts, 28);
+      }
+    } catch {
+      // ignore malformed calendar JSON
+    }
+  }
+
+  // Real contest rating history (only when >= 2 attended contests exist)
+  const ratingHistory: LiveCodingRatingPoint[] | undefined =
+    attendedContests.length >= 2
+      ? attendedContests.slice(-12).map((c: any, idx: number) => ({
+          label: c.contest?.title || `Contest ${idx + 1}`,
+          value: Math.round(Number(c.rating) || 1500),
+          date: c.contest?.startTime
+            ? new Date(Number(c.contest.startTime) * 1000).toISOString().slice(0, 10)
+            : undefined,
+        }))
+      : undefined;
+
+  const sortedLangs = Array.isArray(matched.languageProblemCount)
     ? [...matched.languageProblemCount]
+        .filter((l: any) => l && Number(l.problemsSolved) > 0)
         .sort((a: any, b: any) => (b.problemsSolved || 0) - (a.problemsSolved || 0))
-        .slice(0, 3)
-        .map((l: any) => l.languageName)
     : [];
+  const topLangs = sortedLangs.slice(0, 3).map((l: any) => String(l.languageName));
+  const languageBreakdown: LiveCodingLanguageShare[] = sortedLangs
+    .slice(0, 5)
+    .map((l: any) => ({ name: String(l.languageName), count: Number(l.problemsSolved) || 0 }));
 
   const recentRaw = Array.isArray(payload?.data?.recentAcSubmissionList)
     ? payload.data.recentAcSubmissionList
     : [];
-  const recentActivity: LiveCodingRecentItem[] = recentRaw.slice(0, 3).map((item: any) => ({
+  const recentActivity: LiveCodingRecentItem[] = recentRaw.slice(0, 4).map((item: any) => ({
     title: String(item.title || 'Accepted Solution'),
     timestamp: item.timestamp ? new Date(Number(item.timestamp) * 1000).toISOString() : undefined,
     status: 'Accepted',
   }));
 
-  const rankParts: string[] = [];
-  if (contestRating) rankParts.push(`${contestRating} Rating`);
-  if (topPct) rankParts.push(`Top ${topPct}%`);
-  else if (globalRank) rankParts.push(`Rank #${globalRank.toLocaleString()}`);
+  const contestLabel = contestRating !== null ? formatNum(contestRating) : 'Unrated';
+  const globalRankLabel = globalRank !== null ? `#${formatNum(globalRank)}` : '—';
+  const badge =
+    contest?.badge?.name ||
+    matched.activeBadge?.displayName ||
+    (totalActiveDays > 0 ? `${totalActiveDays} Active Days` : 'LeetCode');
+
+  const extraMetrics: LiveCodingMetricPair[] = [
+    { label: 'Global Ranking', value: globalRankLabel },
+    { label: 'Contest Rating', value: contestLabel },
+    { label: 'Contests Attended', value: formatNum(attendedCount) },
+    { label: 'Current Streak', value: streak > 0 ? `${streak} days` : '0 days' },
+    { label: 'Active Days', value: formatNum(totalActiveDays) },
+  ];
+  if (topPct) {
+    extraMetrics.push({ label: 'Contest Top %', value: `Top ${topPct}%` });
+  }
 
   return {
     platform: 'LeetCode',
@@ -448,29 +606,47 @@ async function fetchLeetCodeLive(username: string, canonicalUrl: string): Promis
     syncedAt: new Date().toISOString(),
     solvedCount: totalSolved,
     rating: contestRating,
-    rankLabel: rankParts.join(' · ') || 'Active Solver',
-    problemsSolvedLabel: `${totalSolved} Solved`,
-    streakOrPercentile: streak > 0 ? `${streak}d Streak` : topPct ? `Top ${topPct}%` : `${matched.userCalendar?.totalActiveDays || 0} Active Days`,
-    primaryLanguage: langs.join(' · ') || 'Algorithms & DSA',
-    badgeLabel: matched.activeBadge?.displayName || (contestRating && contestRating >= 1850 ? 'Knight' : 'Problem Solver'),
+    rankLabel: globalRank !== null ? `Global ${globalRankLabel}` : contestLabel,
+    problemsSolvedLabel: `${formatNum(totalSolved)} Solved`,
+    streakOrPercentile:
+      topPct
+        ? `Top ${topPct}%`
+        : streak > 0
+        ? `${streak}d Streak`
+        : `${formatNum(totalActiveDays)} Active Days`,
+    primaryLanguage: topLangs.join(' · ') || 'DSA',
+    badgeLabel: badge,
     avatarUrl: matched.profile?.userAvatar || undefined,
-    difficultyBreakdown: { easy, medium, hard },
-    recentActivity,
-    extraMetrics: [
-      { label: 'Easy', value: String(easy) },
-      { label: 'Medium', value: String(medium) },
-      { label: 'Hard', value: String(hard) },
-      { label: contestRating ? 'Contest Rating' : 'Global Rank', value: contestRating ? String(contestRating) : globalRank ? `#${globalRank.toLocaleString()}` : '—' },
+    metaSummary: totalActiveDays > 0 ? `${formatNum(totalActiveDays)} active days · ${streak}d streak` : undefined,
+    primaryMetrics: [
+      { label: 'PROBLEMS SOLVED', value: formatNum(totalSolved), tone: 'default' },
+      {
+        label: 'CONTEST RATING',
+        value: contestLabel,
+        tone: 'accent',
+      },
+      {
+        label: 'GLOBAL RANKING',
+        value: globalRankLabel,
+        tone: 'secondary',
+      },
     ],
+    difficultyBreakdown: { easy, medium, hard },
+    ratingHistory,
+    activityHeatmap,
+    languageBreakdown: languageBreakdown.length > 0 ? languageBreakdown : undefined,
+    recentActivity,
+    extraMetrics,
   };
 }
 
 /* 3. CODEFORCES LIVE FETCHER (Official REST API) */
 async function fetchCodeforcesLive(username: string, canonicalUrl: string): Promise<LiveCodingStats> {
   const safeUser = encodeURIComponent(username);
-  const [infoRes, statusRes] = await Promise.all([
+  const [infoRes, statusRes, ratingRes] = await Promise.all([
     fetchJsonSafe(`https://codeforces.com/api/user.info?handles=${safeUser}`),
     fetchJsonSafe(`https://codeforces.com/api/user.status?handle=${safeUser}&from=1&count=1000`),
+    fetchJsonSafe(`https://codeforces.com/api/user.rating?handle=${safeUser}`),
   ]);
 
   const user = infoRes?.status === 'OK' ? infoRes.result?.[0] : null;
@@ -481,14 +657,20 @@ async function fetchCodeforcesLive(username: string, canonicalUrl: string): Prom
   const submissions = statusRes?.status === 'OK' && Array.isArray(statusRes.result) ? statusRes.result : [];
   const solvedSet = new Set<string>();
   const langCounts: Record<string, number> = {};
+  const dayCounts = new Map<string, number>();
   const recentActivity: LiveCodingRecentItem[] = [];
 
   for (const sub of submissions) {
+    if (sub.creationTimeSeconds) {
+      const dayKey = new Date(Number(sub.creationTimeSeconds) * 1000).toISOString().slice(0, 10);
+      dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
+    }
+
     if (sub.verdict === 'OK' && sub.problem) {
       const key = `${sub.problem.contestId || 'gym'}-${sub.problem.index || sub.problem.name}`;
       if (!solvedSet.has(key)) {
         solvedSet.add(key);
-        if (recentActivity.length < 3) {
+        if (recentActivity.length < 4) {
           recentActivity.push({
             title: `${sub.problem.index ? `${sub.problem.index}. ` : ''}${sub.problem.name || 'Accepted'}`,
             timestamp: sub.creationTimeSeconds
@@ -505,16 +687,33 @@ async function fetchCodeforcesLive(username: string, canonicalUrl: string): Prom
     }
   }
 
-  const topLangs = Object.entries(langCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([l]) => l);
+  const sortedLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  const topLangs = sortedLangs.slice(0, 3).map(([l]) => l);
+  const languageBreakdown: LiveCodingLanguageShare[] = sortedLangs
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
+
+  const ratingRows = ratingRes?.status === 'OK' && Array.isArray(ratingRes.result) ? ratingRes.result : [];
+  const ratingHistory: LiveCodingRatingPoint[] | undefined =
+    ratingRows.length >= 2
+      ? ratingRows.slice(-12).map((r: any) => ({
+          label: r.contestName || `Contest #${r.contestId}`,
+          value: Number(r.newRating) || 0,
+          date: r.ratingUpdateTimeSeconds
+            ? new Date(Number(r.ratingUpdateTimeSeconds) * 1000).toISOString().slice(0, 10)
+            : undefined,
+        }))
+      : undefined;
 
   const rating = typeof user.rating === 'number' ? user.rating : null;
   const maxRating = typeof user.maxRating === 'number' ? user.maxRating : null;
   const rankTitle = user.rank
     ? String(user.rank).replace(/\b\w/g, (c) => c.toUpperCase())
     : 'Unrated';
+  const maxRankTitle = user.maxRank
+    ? String(user.maxRank).replace(/\b\w/g, (c) => c.toUpperCase())
+    : null;
+  const activityHeatmap = dayCounts.size > 0 ? buildRecentDayHeatmap(dayCounts, 28) : undefined;
 
   return {
     platform: 'Codeforces',
@@ -525,100 +724,224 @@ async function fetchCodeforcesLive(username: string, canonicalUrl: string): Prom
     solvedCount: solvedSet.size,
     rating,
     maxRating,
-    rankLabel: rating ? `${rankTitle} · ${rating}` : rankTitle,
-    problemsSolvedLabel: `${solvedSet.size} Solved`,
-    streakOrPercentile: maxRating ? `Max Rating ${maxRating}` : `${submissions.length} Submissions`,
-    primaryLanguage: topLangs.join(' · ') || 'C++ · Java',
+    rankLabel: rating !== null ? `${rankTitle} · ${formatNum(rating)}` : rankTitle,
+    problemsSolvedLabel: `${formatNum(solvedSet.size)} Solved`,
+    streakOrPercentile: maxRating !== null ? `Peak ${formatNum(maxRating)}` : `${ratingRows.length} Contests`,
+    primaryLanguage: topLangs.join(' · ') || 'Competitive',
     badgeLabel: rankTitle,
     avatarUrl: user.titlePhoto || user.avatar || undefined,
+    metaSummary: [user.organization, user.country].filter(Boolean).join(' · ') || undefined,
+    primaryMetrics: [
+      { label: 'RATING', value: rating !== null ? formatNum(rating) : 'Unrated', tone: 'accent' },
+      { label: 'RANK TITLE', value: rankTitle, tone: 'secondary' },
+      {
+        label: 'MAX RATING',
+        value: maxRating !== null ? formatNum(maxRating) : formatNum(solvedSet.size),
+        tone: 'default',
+      },
+    ],
+    ratingHistory,
+    activityHeatmap,
+    languageBreakdown: languageBreakdown.length > 0 ? languageBreakdown : undefined,
     recentActivity,
     extraMetrics: [
-      { label: 'Solved', value: String(solvedSet.size) },
-      { label: 'Current Rating', value: rating ? String(rating) : 'Unrated' },
-      { label: 'Peak Rating', value: maxRating ? String(maxRating) : '—' },
-      { label: 'Rank', value: rankTitle },
+      { label: 'Current Rating', value: rating !== null ? formatNum(rating) : 'Unrated' },
+      { label: 'Peak Rating', value: maxRating !== null ? formatNum(maxRating) : '—' },
+      { label: 'Max Rank', value: maxRankTitle || rankTitle },
+      { label: 'Problems Solved', value: formatNum(solvedSet.size) },
+      { label: 'Contests', value: formatNum(ratingRows.length) },
+      {
+        label: 'Contribution',
+        value: typeof user.contribution === 'number' ? String(user.contribution) : '0',
+      },
     ],
   };
 }
 
-/* 4. GEEKSFORGEEKS LIVE FETCHER */
+/* 4. GEEKSFORGEEKS LIVE FETCHER (Official Auth API + Practice Submissions Breakdown API) */
 async function fetchGfgLive(username: string, canonicalUrl: string): Promise<LiveCodingStats> {
   const safeUser = encodeURIComponent(username);
-  // Try official practice API first, then parse public profile __NEXT_DATA__
-  const apiData = await fetchJsonSafe(
-    `https://practiceapi.geeksforgeeks.org/api/vr/user-profile/${safeUser}/`
-  );
+
+  const [authRes, subRes] = await Promise.all([
+    fetchJsonSafe(`https://authapi.geeksforgeeks.org/api-get/user-profile-info/?handle=${safeUser}`),
+    fetchJsonSafe('https://practiceapi.geeksforgeeks.org/api/v1/user/problems/submissions/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handle: username, requestType: '', year: '', month: '' }),
+    }),
+  ]);
 
   let totalSolved: number | null = null;
   let codingScore: number | null = null;
+  let monthlyScore: number | null = null;
   let instituteRank: string | null = null;
-  let streak: string | null = null;
+  let instituteName: string | null = null;
+  let longestStreak: number | null = null;
+  let currentStreak: number | null = null;
+  let avatarUrl: string | undefined;
+
+  const profileData = authRes?.data && typeof authRes.data === 'object' ? authRes.data : null;
+  if (profileData) {
+    if (typeof profileData.total_problems_solved === 'number') {
+      totalSolved = profileData.total_problems_solved;
+    }
+    if (typeof profileData.score === 'number') {
+      codingScore = profileData.score;
+    }
+    if (typeof profileData.monthly_score === 'number') {
+      monthlyScore = profileData.monthly_score;
+    }
+    if (profileData.institute_rank && String(profileData.institute_rank).trim() !== '') {
+      instituteRank = `#${String(profileData.institute_rank).trim()}`;
+    }
+    if (typeof profileData.institute_name === 'string' && profileData.institute_name.trim()) {
+      instituteName = profileData.institute_name.trim();
+    }
+    if (typeof profileData.pod_solved_longest_streak === 'number') {
+      longestStreak = profileData.pod_solved_longest_streak;
+    }
+    if (typeof profileData.pod_solved_current_streak === 'number') {
+      currentStreak = profileData.pod_solved_current_streak;
+    }
+    if (typeof profileData.profile_image_url === 'string' && profileData.profile_image_url.startsWith('http')) {
+      avatarUrl = profileData.profile_image_url;
+    }
+  }
+
+  // Parse real difficulty breakdown, languages, recent activity, and activity dates from GFG submissions API
+  let school: number | undefined;
+  let basic: number | undefined;
   let easy: number | undefined;
   let medium: number | undefined;
   let hard: number | undefined;
+  const langCounts: Record<string, number> = {};
+  const dayCounts = new Map<string, number>();
+  const allSolvedItems: Array<{ title: string; timestamp?: string; difficulty: string; sortMs: number }> = [];
 
-  if (apiData && typeof apiData === 'object') {
-    const d = apiData.data || apiData;
-    if (typeof d.total_problems_solved === 'number') totalSolved = d.total_problems_solved;
-    if (typeof d.score === 'number') codingScore = d.score;
-    if (d.institute_rank) instituteRank = `#${d.institute_rank}`;
-    if (d.pod_solved_longest_streak) streak = `${d.pod_solved_longest_streak}d Streak`;
-  }
-
-  if (totalSolved === null) {
-    const html = await fetchTextSafe(`https://www.geeksforgeeks.org/user/${safeUser}/`);
-    if (html) {
-      const nextDataMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-      if (nextDataMatch?.[1]) {
-        try {
-          const nextJson = JSON.parse(nextDataMatch[1]);
-          const userInfo =
-            nextJson?.props?.pageProps?.userInfo ||
-            nextJson?.props?.pageProps?.userSubmissionsInfo;
-          const stats = nextJson?.props?.pageProps?.userInfo;
-          if (stats) {
-            if (stats.total_problems_solved !== undefined) {
-              totalSolved = Number(stats.total_problems_solved);
-            }
-            if (stats.score !== undefined) codingScore = Number(stats.score);
-            if (stats.institute_rank) instituteRank = `#${stats.institute_rank}`;
-            if (stats.pod_solved_current_streak || stats.pod_solved_longest_streak) {
-              streak = `${stats.pod_solved_current_streak || stats.pod_solved_longest_streak}d Streak`;
-            }
+  const subResult = subRes?.result && typeof subRes.result === 'object' ? subRes.result : null;
+  if (subResult) {
+    const countBucket = (key: string) => {
+      const bucket = subResult[key];
+      if (!bucket || typeof bucket !== 'object') return 0;
+      const entries = Object.values(bucket) as any[];
+      for (const item of entries) {
+        if (!item || typeof item !== 'object') continue;
+        if (item.lang) {
+          const cleanLang = String(item.lang).trim();
+          const formattedLang =
+            cleanLang.toLowerCase() === 'cpp'
+              ? 'C++'
+              : cleanLang.charAt(0).toUpperCase() + cleanLang.slice(1).toLowerCase();
+          langCounts[formattedLang] = (langCounts[formattedLang] || 0) + 1;
+        }
+        let sortMs = 0;
+        let isoTs: string | undefined;
+        if (typeof item.user_subtime === 'string' && item.user_subtime.trim()) {
+          const parsedMs = Date.parse(item.user_subtime.replace(' ', 'T') + 'Z');
+          if (!Number.isNaN(parsedMs)) {
+            sortMs = parsedMs;
+            isoTs = new Date(parsedMs).toISOString();
+            const dayKey = isoTs.slice(0, 10);
+            dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
           }
-          const subs = nextJson?.props?.pageProps?.userSubmissionsInfo;
-          if (subs && typeof subs === 'object') {
-            const countObj = (k: string) =>
-              subs[k] && typeof subs[k] === 'object' ? Object.keys(subs[k]).length : 0;
-            easy = countObj('Easy') + countObj('Basic') + countObj('School');
-            medium = countObj('Medium');
-            hard = countObj('Hard');
-            if (totalSolved === null) {
-              totalSolved = easy + medium + hard;
-            }
-          }
-          void userInfo;
-        } catch {
-          // fall through to regex fallback
+        }
+        if (item.pname) {
+          allSolvedItems.push({
+            title: String(item.pname),
+            timestamp: isoTs,
+            difficulty: key,
+            sortMs,
+          });
         }
       }
+      return entries.length;
+    };
 
-      if (totalSolved === null) {
-        const solvedMatch = html.match(/"total_problems_solved"\s*:\s*(\d+)/);
-        if (solvedMatch) totalSolved = Number(solvedMatch[1]);
-      }
-      if (codingScore === null) {
-        const scoreMatch = html.match(/"score"\s*:\s*(\d+)/);
-        if (scoreMatch) codingScore = Number(scoreMatch[1]);
-      }
+    school = countBucket('School');
+    basic = countBucket('Basic');
+    easy = countBucket('Easy');
+    medium = countBucket('Medium');
+    hard = countBucket('Hard');
+
+    const computedTotal = school + basic + easy + medium + hard;
+    if (totalSolved === null && computedTotal > 0) {
+      totalSolved = computedTotal;
+    }
+  }
+
+  // Secondary HTML fallback only if both APIs failed
+  if (totalSolved === null && codingScore === null) {
+    const html = await fetchTextSafe(`https://www.geeksforgeeks.org/profile/${safeUser}`);
+    if (html) {
+      const solvedMatch = html.match(/\\?"total_problems_solved\\?"\s*:\s*(\d+)/);
+      const scoreMatch = html.match(/\\?"score\\?"\s*:\s*(\d+)/);
+      const instRankMatch = html.match(/\\?"institute_rank\\?"\s*:\s*\\?"?(\d+)\\?"?/);
+      if (solvedMatch) totalSolved = Number(solvedMatch[1]);
+      if (scoreMatch) codingScore = Number(scoreMatch[1]);
+      if (instRankMatch) instituteRank = `#${instRankMatch[1]}`;
     }
   }
 
   if (totalSolved === null && codingScore === null) {
-    return makeUnavailable('GeeksforGeeks', username, canonicalUrl, 'GeeksforGeeks profile could not be read live right now.');
+    return makeUnavailable(
+      'GeeksforGeeks',
+      username,
+      canonicalUrl,
+      'GeeksforGeeks profile not found or temporarily unreachable.'
+    );
   }
 
   const solvedNum = totalSolved ?? 0;
+  const sortedLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]);
+  const topLangs = sortedLangs.slice(0, 3).map(([l]) => l);
+  const languageBreakdown: LiveCodingLanguageShare[] = sortedLangs
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count }));
+
+  const recentActivity: LiveCodingRecentItem[] = allSolvedItems
+    .sort((a, b) => b.sortMs - a.sortMs)
+    .slice(0, 4)
+    .map((item) => ({
+      title: item.title,
+      timestamp: item.timestamp,
+      status: item.difficulty,
+    }));
+
+  const activityHeatmap = dayCounts.size > 0 ? buildRecentDayHeatmap(dayCounts, 28) : undefined;
+  const hasDiff =
+    (school || 0) + (basic || 0) + (easy || 0) + (medium || 0) + (hard || 0) > 0;
+
+  const standingMetricLabel = instituteRank
+    ? 'INSTITUTE RANK'
+    : longestStreak && longestStreak > 0
+    ? 'POTD STREAK'
+    : 'MONTHLY SCORE';
+  const standingMetricValue = instituteRank
+    ? instituteRank
+    : longestStreak && longestStreak > 0
+    ? `${longestStreak}d Best`
+    : monthlyScore !== null
+    ? formatNum(monthlyScore)
+    : '—';
+
+  const extraMetrics: LiveCodingMetricPair[] = [
+    { label: 'Coding Score', value: codingScore !== null ? formatNum(codingScore) : '—' },
+    { label: 'Institute Rank', value: instituteRank || 'Unranked' },
+    { label: 'Monthly Score', value: monthlyScore !== null ? formatNum(monthlyScore) : '—' },
+    {
+      label: 'POTD Streak',
+      value:
+        currentStreak && currentStreak > 0
+          ? `${currentStreak}d (Best ${longestStreak ?? currentStreak}d)`
+          : longestStreak && longestStreak > 0
+          ? `${longestStreak}d Best`
+          : '0d',
+    },
+  ];
+  if (instituteName) {
+    extraMetrics.push({ label: 'Institute', value: instituteName });
+  }
+
   return {
     platform: 'GeeksforGeeks',
     username,
@@ -627,26 +950,35 @@ async function fetchGfgLive(username: string, canonicalUrl: string): Promise<Liv
     syncedAt: new Date().toISOString(),
     solvedCount: solvedNum,
     rating: codingScore,
-    rankLabel: instituteRank
-      ? `Institute ${instituteRank}${codingScore ? ` · ${codingScore} Score` : ''}`
-      : codingScore
-      ? `Coding Score ${codingScore}`
-      : 'Verified Solver',
-    problemsSolvedLabel: `${solvedNum} Solved`,
-    streakOrPercentile: streak || (codingScore ? `${codingScore} Coding Score` : 'Active'),
-    primaryLanguage: 'DSA · Java · C++',
-    badgeLabel: solvedNum >= 300 ? 'DSA Veteran' : 'GFG Solver',
-    difficultyBreakdown:
-      easy !== undefined || medium !== undefined || hard !== undefined
-        ? { easy, medium, hard }
-        : undefined,
-    recentActivity: [],
-    extraMetrics: [
-      { label: 'Problems Solved', value: String(solvedNum) },
-      { label: 'Coding Score', value: codingScore !== null ? String(codingScore) : '—' },
-      { label: 'Institute Rank', value: instituteRank || '—' },
-      { label: 'Streak', value: streak || '—' },
+    rankLabel: codingScore !== null ? `Score ${formatNum(codingScore)}` : `${formatNum(solvedNum)} Solved`,
+    problemsSolvedLabel: `${formatNum(solvedNum)} Solved`,
+    streakOrPercentile: instituteRank
+      ? `Institute ${instituteRank}`
+      : instituteName || (longestStreak ? `${longestStreak}d POTD Best` : 'Active'),
+    primaryLanguage: topLangs.join(' · ') || 'DSA',
+    badgeLabel: instituteRank ? `Institute ${instituteRank}` : 'GFG Practice',
+    avatarUrl,
+    metaSummary: instituteName || undefined,
+    primaryMetrics: [
+      { label: 'PROBLEMS SOLVED', value: formatNum(solvedNum), tone: 'default' },
+      {
+        label: 'CODING SCORE',
+        value: codingScore !== null ? formatNum(codingScore) : '—',
+        tone: 'accent',
+      },
+      {
+        label: standingMetricLabel,
+        value: standingMetricValue,
+        tone: 'secondary',
+      },
     ],
+    difficultyBreakdown: hasDiff
+      ? { school, basic, easy, medium, hard }
+      : undefined,
+    languageBreakdown: languageBreakdown.length > 0 ? languageBreakdown : undefined,
+    activityHeatmap,
+    recentActivity,
+    extraMetrics,
   };
 }
 
@@ -658,11 +990,19 @@ async function fetchCodeChefLive(username: string, canonicalUrl: string): Promis
     return makeUnavailable('CodeChef', username, canonicalUrl, 'CodeChef profile not found or temporarily unreachable.');
   }
 
-  const ratingMatch = html.match(/class="rating-number">(\d+)/);
+  const ratingMatch = html.match(/<div[^>]*class="[^"]*rating-number[^"]*"[^>]*>\s*(\d+)/i);
   const maxRatingMatch = html.match(/Highest Rating\s+(\d+)/i);
-  const starsMatch = html.match(/class="rating-star"[^>]*>([\s\S]*?)<\/div>/i);
+  const starsMatch = html.match(/<div[^>]*class="[^"]*rating-star[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
   const starCount = starsMatch ? (starsMatch[1].match(/&#9733;|★/g) || []).length : 0;
-  const globalRankMatch = html.match(/Global Rank[\s\S]*?<strong[^>]*>(\d+)<\/strong>/i);
+  const divisionMatch = html.match(/\((Div\s*\d+)\)/i);
+  const division = divisionMatch ? divisionMatch[1] : null;
+
+  const globalRankMatch = html.match(
+    /<strong[^>]*>\s*([\d,]+|Inactive|NA)\s*<\/strong>\s*<\/a>\s*Global Rank/i
+  );
+  const countryRankMatch = html.match(
+    /<strong[^>]*>\s*([\d,]+|Inactive|NA)\s*<\/strong>\s*<\/a>\s*Country Rank/i
+  );
   const solvedMatch =
     html.match(/Total Problems Solved:\s*(\d+)/i) ||
     html.match(/Fully Solved\s*\((\d+)\)/i);
@@ -670,13 +1010,48 @@ async function fetchCodeChefLive(username: string, canonicalUrl: string): Promis
   const rating = ratingMatch ? Number(ratingMatch[1]) : null;
   const maxRating = maxRatingMatch ? Number(maxRatingMatch[1]) : null;
   const solved = solvedMatch ? Number(solvedMatch[1]) : null;
-  const globalRank = globalRankMatch ? Number(globalRankMatch[1]) : null;
+  const globalRankRaw = globalRankMatch ? globalRankMatch[1].trim() : null;
+  const countryRankRaw = countryRankMatch ? countryRankMatch[1].trim() : null;
+  const globalRank =
+    globalRankRaw && /^\d[\d,]*$/.test(globalRankRaw)
+      ? `#${globalRankRaw}`
+      : null;
+  const countryRank =
+    countryRankRaw && /^\d[\d,]*$/.test(countryRankRaw)
+      ? `#${countryRankRaw}`
+      : null;
 
-  if (rating === null && solved === null) {
-    return makeUnavailable('CodeChef', username, canonicalUrl, 'Unable to parse CodeChef stats right now.');
+  // Real contest rating history from embedded var all_rating = [...]
+  let ratingHistory: LiveCodingRatingPoint[] | undefined;
+  const allRatingMatch = html.match(/var\s+all_rating\s*=\s*(\[[\s\S]*?\]);/);
+  if (allRatingMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(allRatingMatch[1]);
+      if (Array.isArray(parsed) && parsed.length >= 2) {
+        ratingHistory = parsed.slice(-12).map((item: any) => ({
+          label: item.name || item.code || 'Contest',
+          value: Number(item.rating) || 0,
+          date:
+            item.getyear && item.getmonth && item.getday
+              ? `${item.getyear}-${String(item.getmonth).padStart(2, '0')}-${String(item.getday).padStart(2, '0')}`
+              : undefined,
+        }));
+      }
+    } catch {
+      // ignore parse errors
+    }
   }
 
-  const starBadge = starCount > 0 ? `${starCount}★ Coder` : rating ? `Rating ${rating}` : 'CodeChef';
+  if (rating === null && solved === null && maxRating === null) {
+    return makeUnavailable('CodeChef', username, canonicalUrl, 'Unable to read CodeChef profile stats right now.');
+  }
+
+  const starBadge =
+    starCount > 0
+      ? division
+        ? `${starCount}★ · ${division}`
+        : `${starCount}★`
+      : division || (rating !== null ? `Rating ${formatNum(rating)}` : 'CodeChef');
 
   return {
     platform: 'CodeChef',
@@ -687,21 +1062,35 @@ async function fetchCodeChefLive(username: string, canonicalUrl: string): Promis
     solvedCount: solved,
     rating,
     maxRating,
-    rankLabel: rating ? `${starBadge} · ${rating}` : starBadge,
-    problemsSolvedLabel: solved !== null ? `${solved} Solved` : 'Active Competitor',
+    rankLabel: rating !== null ? `${starBadge} · ${formatNum(rating)}` : starBadge,
+    problemsSolvedLabel: solved !== null ? `${formatNum(solved)} Solved` : 'CodeChef Profile',
     streakOrPercentile: globalRank
-      ? `Global #${globalRank.toLocaleString()}`
-      : maxRating
-      ? `Peak ${maxRating}`
+      ? `Global ${globalRank}`
+      : maxRating !== null
+      ? `Peak ${formatNum(maxRating)}`
       : 'Competitive',
-    primaryLanguage: 'Algorithms · Competitive',
+    primaryLanguage: 'Competitive Programming',
     badgeLabel: starBadge,
+    metaSummary: [division, countryRank ? `Country ${countryRank}` : null].filter(Boolean).join(' · ') || undefined,
+    primaryMetrics: [
+      { label: 'RATING', value: rating !== null ? formatNum(rating) : 'Unrated', tone: 'accent' },
+      { label: 'STARS / DIV', value: starBadge, tone: 'secondary' },
+      {
+        label: globalRank ? 'GLOBAL RANK' : 'PEAK RATING',
+        value: globalRank || (maxRating !== null ? formatNum(maxRating) : '—'),
+        tone: 'default',
+      },
+    ],
+    ratingHistory,
     recentActivity: [],
     extraMetrics: [
-      { label: 'Rating', value: rating !== null ? String(rating) : 'Unrated' },
+      { label: 'Current Rating', value: rating !== null ? formatNum(rating) : 'Unrated' },
+      { label: 'Highest Rating', value: maxRating !== null ? formatNum(maxRating) : '—' },
       { label: 'Stars', value: starCount > 0 ? `${starCount}★` : '—' },
-      { label: 'Problems Solved', value: solved !== null ? String(solved) : '—' },
-      { label: 'Peak Rating', value: maxRating !== null ? String(maxRating) : '—' },
+      { label: 'Division', value: division || '—' },
+      { label: 'Global Rank', value: globalRank || (globalRankRaw || '—') },
+      { label: 'Country Rank', value: countryRank || (countryRankRaw || '—') },
+      { label: 'Problems Solved', value: solved !== null ? formatNum(solved) : '—' },
     ],
   };
 }
@@ -726,7 +1115,7 @@ async function fetchCodingNinjasLive(username: string, canonicalUrl: string): Pr
       'Coding Ninjas',
       username,
       canonicalUrl,
-      'Code360 profile API requires a public profile UUID/handle.'
+      'Code360 profile requires a valid public profile UUID or handle.'
     );
   }
 
@@ -737,13 +1126,18 @@ async function fetchCodingNinjasLive(username: string, canonicalUrl: string): Pr
         problemStats.total_count ??
         d?.dsa_domain_data?.problem_count_data?.total_count
     ) || 0;
-  const easy = Number(problemStats.easy_count ?? problemStats.easy) || undefined;
-  const medium = Number(problemStats.moderate_count ?? problemStats.medium) || undefined;
-  const hard = Number(problemStats.hard_count ?? problemStats.hard) || undefined;
+  const easy = Number(problemStats.easy_count ?? problemStats.easy) || 0;
+  const medium = Number(problemStats.moderate_count ?? problemStats.medium) || 0;
+  const hard = Number(problemStats.hard_count ?? problemStats.hard) || 0;
+  const hasDiff = easy + medium + hard > 0;
+
   const rating =
     Number(d?.dsa_domain_data?.rating_data?.current_user_rating ?? d?.rating) || null;
-  const streak = Number(d?.streak_data?.current_streak ?? d?.current_streak) || 0;
-  const levelName = d?.dsa_domain_data?.rating_data?.level_name || d?.level_name || 'Code360 Solver';
+  const xp = Number(d?.exp ?? d?.total_exp ?? d?.dsa_domain_data?.exp) || null;
+  const currentStreak = Number(d?.streak_data?.current_streak ?? d?.current_streak) || 0;
+  const longestStreak = Number(d?.streak_data?.longest_streak ?? d?.longest_streak) || 0;
+  const levelName =
+    d?.dsa_domain_data?.rating_data?.level_name || d?.level_name || 'Code360';
 
   return {
     platform: 'Coding Ninjas',
@@ -752,23 +1146,35 @@ async function fetchCodingNinjasLive(username: string, canonicalUrl: string): Pr
     syncStatus: 'live',
     syncedAt: new Date().toISOString(),
     solvedCount: totalSolved,
-    rating,
-    rankLabel: rating ? `${levelName} · ${rating}` : levelName,
-    problemsSolvedLabel: `${totalSolved} Solved`,
-    streakOrPercentile: streak > 0 ? `${streak}d Streak` : 'Code360 Active',
-    primaryLanguage: 'DSA · Java · C++',
+    rating: rating ?? xp,
+    rankLabel: rating !== null ? `${levelName} · ${formatNum(rating)}` : String(levelName),
+    problemsSolvedLabel: `${formatNum(totalSolved)} Solved`,
+    streakOrPercentile: currentStreak > 0 ? `${currentStreak}d Streak` : String(levelName),
+    primaryLanguage: 'DSA & Problem Solving',
     badgeLabel: String(levelName),
     avatarUrl: d?.image || undefined,
-    difficultyBreakdown:
-      easy !== undefined || medium !== undefined || hard !== undefined
-        ? { easy, medium, hard }
-        : undefined,
+    primaryMetrics: [
+      { label: 'PROBLEMS SOLVED', value: formatNum(totalSolved), tone: 'default' },
+      {
+        label: rating !== null ? 'CODE360 RATING' : 'TOTAL XP',
+        value: rating !== null ? formatNum(rating) : xp !== null ? formatNum(xp) : '—',
+        tone: 'accent',
+      },
+      {
+        label: 'TIER / STREAK',
+        value: currentStreak > 0 ? `${currentStreak}d Streak` : String(levelName),
+        tone: 'secondary',
+      },
+    ],
+    difficultyBreakdown: hasDiff ? { easy, medium, hard } : undefined,
     recentActivity: [],
     extraMetrics: [
-      { label: 'Solved', value: String(totalSolved) },
-      { label: 'Rating', value: rating ? String(rating) : '—' },
-      { label: 'Streak', value: streak ? `${streak}d` : '—' },
-      { label: 'Tier', value: String(levelName) },
+      { label: 'Problems Solved', value: formatNum(totalSolved) },
+      { label: 'Rating', value: rating !== null ? formatNum(rating) : '—' },
+      { label: 'Total XP', value: xp !== null ? formatNum(xp) : '—' },
+      { label: 'Current Streak', value: `${currentStreak}d` },
+      { label: 'Longest Streak', value: `${longestStreak}d` },
+      { label: 'Level', value: String(levelName) },
     ],
   };
 }
@@ -790,7 +1196,7 @@ async function fetchHackerRankLive(username: string, canonicalUrl: string): Prom
 
   const totalSolved = badges.reduce((acc: number, b: any) => acc + (Number(b.solved) || 0), 0);
   const goldBadges = badges.filter((b: any) => Number(b.stars) >= 5);
-  const topTrack = badges
+  const topTracks = [...badges]
     .sort((a: any, b: any) => (b.stars || 0) - (a.stars || 0))
     .slice(0, 3)
     .map((b: any) => b.badge_name)
@@ -804,17 +1210,27 @@ async function fetchHackerRankLive(username: string, canonicalUrl: string): Prom
     syncedAt: new Date().toISOString(),
     solvedCount: totalSolved > 0 ? totalSolved : null,
     rating: badges.length,
-    rankLabel: goldBadges.length > 0 ? `${goldBadges.length}× 5★ Gold Badges` : `${badges.length} Skill Badges`,
-    problemsSolvedLabel: totalSolved > 0 ? `${totalSolved} Solved` : `${badges.length} Tracks`,
-    streakOrPercentile: model?.country ? `${model.country} · Verified` : 'Verified Skills',
-    primaryLanguage: topTrack.join(' · ') || 'Java · SQL · Algorithms',
-    badgeLabel: goldBadges.length > 0 ? '5★ Gold Tier' : 'Verified Coder',
+    rankLabel: goldBadges.length > 0 ? `${goldBadges.length}× 5★ Gold` : `${badges.length} Badges`,
+    problemsSolvedLabel: totalSolved > 0 ? `${formatNum(totalSolved)} Solved` : `${badges.length} Tracks`,
+    streakOrPercentile: model?.level ? `Level ${model.level}` : `${badges.length} Badges`,
+    primaryLanguage: topTracks.join(' · ') || 'Skills',
+    badgeLabel: goldBadges.length > 0 ? '5★ Gold' : 'HackerRank',
     avatarUrl: model?.avatar || undefined,
+    metaSummary: model?.country || undefined,
+    primaryMetrics: [
+      { label: 'SKILL BADGES', value: formatNum(badges.length), tone: 'default' },
+      { label: '5★ GOLD', value: formatNum(goldBadges.length), tone: 'accent' },
+      {
+        label: 'SOLVED',
+        value: totalSolved > 0 ? formatNum(totalSolved) : model?.level ? `Lvl ${model.level}` : '—',
+        tone: 'secondary',
+      },
+    ],
     recentActivity: [],
     extraMetrics: [
-      { label: 'Skill Badges', value: String(badges.length) },
-      { label: '5★ Gold', value: String(goldBadges.length) },
-      { label: 'Solved', value: totalSolved > 0 ? String(totalSolved) : '—' },
+      { label: 'Skill Badges', value: formatNum(badges.length) },
+      { label: '5★ Gold Badges', value: formatNum(goldBadges.length) },
+      { label: 'Problems Solved', value: totalSolved > 0 ? formatNum(totalSolved) : '—' },
       { label: 'Level', value: model?.level ? `Lvl ${model.level}` : '—' },
     ],
   };
@@ -838,15 +1254,24 @@ async function fetchAtCoderLive(username: string, canonicalUrl: string): Promise
     syncedAt: new Date().toISOString(),
     solvedCount: acRank.count,
     rating: null,
-    rankLabel: acRank.rank ? `AC Rank #${Number(acRank.rank).toLocaleString()}` : 'AtCoder Competitor',
-    problemsSolvedLabel: `${acRank.count} Solved`,
-    streakOrPercentile: acRank.rank ? `Global #${Number(acRank.rank).toLocaleString()}` : 'Active',
-    primaryLanguage: 'Algorithms · Math',
-    badgeLabel: 'AtCoder Solver',
+    rankLabel: acRank.rank ? `AC Rank #${formatNum(Number(acRank.rank))}` : 'AtCoder',
+    problemsSolvedLabel: `${formatNum(acRank.count)} Accepted`,
+    streakOrPercentile: acRank.rank ? `Global #${formatNum(Number(acRank.rank))}` : 'Active',
+    primaryLanguage: 'Algorithms',
+    badgeLabel: 'AtCoder',
+    primaryMetrics: [
+      { label: 'ACCEPTED', value: formatNum(acRank.count), tone: 'default' },
+      {
+        label: 'AC RANK',
+        value: acRank.rank ? `#${formatNum(Number(acRank.rank))}` : '—',
+        tone: 'accent',
+      },
+      { label: 'PLATFORM', value: 'AtCoder', tone: 'secondary' },
+    ],
     recentActivity: [],
     extraMetrics: [
-      { label: 'Accepted', value: String(acRank.count) },
-      { label: 'AC Rank', value: acRank.rank ? `#${Number(acRank.rank).toLocaleString()}` : '—' },
+      { label: 'Accepted Problems', value: formatNum(acRank.count) },
+      { label: 'AC Rank', value: acRank.rank ? `#${formatNum(Number(acRank.rank))}` : '—' },
     ],
   };
 }
@@ -936,7 +1361,6 @@ export async function fetchLiveCodingStats(
       break;
   }
 
-  // Cache live responses for 60s so rapid re-renders stay snappy while forceRefresh always pulls fresh data
   if (result.syncStatus === 'live') {
     statsCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, data: result });
   }

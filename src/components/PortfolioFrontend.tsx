@@ -8,54 +8,97 @@ import {
   Image as ImageIcon, Smartphone, Network, Braces, Cloud, Lock, Settings, Sliders, Palette,
   Download, Phone, FileText, Linkedin, Youtube, Instagram, Facebook, Link, Twitter,
   Menu, XCircle, AlertCircle, Star, Wrench, Search, BookOpen, BookOpenCheck, MessageSquareQuote, Quote, Clock, Share2,
-  Volume2, VolumeX, ChevronDown, ChevronUp, Building2, CheckCircle2, Copy, Flame, TrendingUp, SlidersHorizontal, ArrowUpDown
+  Volume2, VolumeX, ChevronDown, ChevronUp, Building2, CheckCircle2, Copy, Flame, TrendingUp, SlidersHorizontal, ArrowUpDown, Sun, Moon
 } from 'lucide-react';
 import DynamicBackground from './DynamicBackground';
 import SkillMediaRenderer from './SkillMediaRenderer';
-const ProjectPerformanceDashboard = React.lazy(() => import('./ProjectPerformanceDashboard'));
-const ProjectRechartsMetricsPanel = React.lazy(() => import('./ProjectRechartsMetricsPanel'));
-const ArticleMonographCard = React.lazy(() => import('./ArticleMonographCard'));
-const CodingProfileSpotlightCard = React.lazy(() => import('./CodingProfileSpotlightCard'));
-const SkillsArchitectureShowcase = React.lazy(() => import('./SkillsArchitectureShowcase'));
-const ToolsEcosystemWorkbench = React.lazy(() => import('./ToolsEcosystemWorkbench'));
-const ExperienceEducationShowcase = React.lazy(() => import('./ExperienceEducationShowcase'));
-const CertificationsAchievementsShowcase = React.lazy(() => import('./CertificationsAchievementsShowcase'));
+import { lazyWithRetry, prefetchModulesSafely } from '../utils/lazyWithRetry';
+const ProjectPerformanceDashboard = lazyWithRetry(() => import('./ProjectPerformanceDashboard'));
+const ProjectRechartsMetricsPanel = lazyWithRetry(() => import('./ProjectRechartsMetricsPanel'));
+const ArticleMonographCard = lazyWithRetry(() => import('./ArticleMonographCard'));
+const CodingProfileSpotlightCard = lazyWithRetry(() => import('./CodingProfileSpotlightCard'));
+const SkillsArchitectureShowcase = lazyWithRetry(() => import('./SkillsArchitectureShowcase'));
+const ToolsEcosystemWorkbench = lazyWithRetry(() => import('./ToolsEcosystemWorkbench'));
+const ExperienceEducationShowcase = lazyWithRetry(() => import('./ExperienceEducationShowcase'));
+const CertificationsAchievementsShowcase = lazyWithRetry(() => import('./CertificationsAchievementsShowcase'));
 import { AnimatedProfileAvatar } from './AnimatedProfileAvatar';
 import AboutHeroSection from './AboutHeroSection';
-const ProjectsShowcaseEngine = React.lazy(() => import('./ProjectsShowcaseEngine'));
-const ArticlesShowcaseEngine = React.lazy(() => import('./ArticlesShowcaseEngine'));
-const LiveCodingProfilesSection = React.lazy(() => import('./LiveCodingProfilesSection'));
-const TestimonialsShowcase = React.lazy(() => import('./TestimonialsShowcase'));
-const WelcomeOverlay = React.lazy(() => import('./WelcomeOverlay'));
-const ProjectFullCaseStudyModal = React.lazy(() => import('./ProjectFullCaseStudyModal'));
+const ProjectsShowcaseEngine = lazyWithRetry(() => import('./ProjectsShowcaseEngine'));
+const ArticlesShowcaseEngine = lazyWithRetry(() => import('./ArticlesShowcaseEngine'));
+const LiveCodingProfilesSection = lazyWithRetry(() => import('./LiveCodingProfilesSection'));
+const TestimonialsShowcase = lazyWithRetry(() => import('./TestimonialsShowcase'));
+const WelcomeOverlay = lazyWithRetry(() => import('./WelcomeOverlay'));
+const ProjectFullCaseStudyModal = lazyWithRetry(() => import('./ProjectFullCaseStudyModal'));
 import { soundFx } from '../utils/soundEffects';
 import { notifyCmsUpdate } from '../utils/notifyCmsSync';
 import { sanitizeSectionLayoutsConfig } from '../utils/sectionLayoutsConfig';
+import { resolveEngineeringStackConfig } from '../utils/engineeringStackConfig';
 import {
   FullPagePortfolioSkeleton,
   SectionSkeleton,
   SectionSkeletonVariant,
 } from './SkeletonUI';
-const AIPortfolioChat = React.lazy(() => import('./AIPortfolioChat'));
-const DeveloperTerminalModal = React.lazy(() => import('./DeveloperTerminalModal'));
+const AIPortfolioChat = lazyWithRetry(() => import('./AIPortfolioChat'));
+const DeveloperTerminalModal = lazyWithRetry(() => import('./DeveloperTerminalModal'));
 
 // Background chunk preloader triggered on first user scroll or navigation jump
 let hasPreloadedHeavyChunks = false;
 const preloadHeavyPortfolioChunks = () => {
   if (hasPreloadedHeavyChunks) return;
   hasPreloadedHeavyChunks = true;
-  import('./ProjectsShowcaseEngine');
-  import('./ArticlesShowcaseEngine');
-  import('./LiveCodingProfilesSection');
-  import('./SkillsArchitectureShowcase');
-  import('./ToolsEcosystemWorkbench');
-  import('./ExperienceEducationShowcase');
-  import('./CertificationsAchievementsShowcase');
-  import('./TestimonialsShowcase');
-  import('./CodingProfileSpotlightCard');
-  import('./ArticleMonographCard');
-  import('./ProjectPerformanceDashboard');
+  prefetchModulesSafely([
+    () => import('./ProjectsShowcaseEngine'),
+    () => import('./ArticlesShowcaseEngine'),
+    () => import('./LiveCodingProfilesSection'),
+    () => import('./SkillsArchitectureShowcase'),
+    () => import('./ToolsEcosystemWorkbench'),
+    () => import('./ExperienceEducationShowcase'),
+    () => import('./CertificationsAchievementsShowcase'),
+    () => import('./TestimonialsShowcase'),
+    () => import('./CodingProfileSpotlightCard'),
+    () => import('./ArticleMonographCard'),
+    () => import('./ProjectPerformanceDashboard'),
+  ]);
 };
+
+class LazyChunkErrorBoundary extends React.Component<
+  { children: React.ReactNode; label?: string },
+  { hasError: boolean; retryKey: number }
+> {
+  constructor(props: { children: React.ReactNode; label?: string }) {
+    super(props);
+    this.state = { hasError: false, retryKey: 0 };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.warn(`Lazy section failed to load (${this.props.label || 'section'}):`, error);
+  }
+  handleRetry = () => {
+    this.setState((prev) => ({ hasError: false, retryKey: prev.retryKey + 1 }));
+  };
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full rounded-2xl border border-white/[0.08] bg-slate-900/50 p-6 text-center">
+          <p className="text-sm text-slate-300 mb-3">
+            This section took too long to load.
+          </p>
+          <button
+            type="button"
+            onClick={this.handleRetry}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reload section
+          </button>
+        </div>
+      );
+    }
+    return <React.Fragment key={this.state.retryKey}>{this.props.children}</React.Fragment>;
+  }
+}
 
 const LazySectionSkeleton: React.FC<{
   minHeight?: string;
@@ -121,18 +164,20 @@ const LazySectionBoundary: React.FC<{
   return (
     <div ref={hostRef} className="w-full">
       {shouldRender ? (
-        <React.Suspense
-          fallback={
-            <LazySectionSkeleton
-              minHeight={minHeight}
-              label={label}
-              variant={variant}
-              fallbackAnchors={fallbackAnchors}
-            />
-          }
-        >
-          {children}
-        </React.Suspense>
+        <LazyChunkErrorBoundary label={label}>
+          <React.Suspense
+            fallback={
+              <LazySectionSkeleton
+                minHeight={minHeight}
+                label={label}
+                variant={variant}
+                fallbackAnchors={fallbackAnchors}
+              />
+            }
+          >
+            {children}
+          </React.Suspense>
+        </LazyChunkErrorBoundary>
       ) : (
         <LazySectionSkeleton
           minHeight={minHeight}
@@ -193,6 +238,15 @@ const getInstantState = <T,>(key: string, fallback: T): T => {
         if (localOverrides) {
           try {
             prof = { ...prof, ...JSON.parse(localOverrides) };
+          } catch (e) {}
+        }
+        if (deletedStr) {
+          try {
+            const deleted = JSON.parse(deletedStr);
+            if (deleted?.heroAvatar || deleted?.heroPortraitUrl) {
+              prof.heroAvatar = '';
+              prof.heroPortraitUrl = '';
+            }
           } catch (e) {}
         }
         return prof as T;
@@ -455,7 +509,6 @@ interface PortfolioFrontendProps {
 const desktopNavItems = [
   { id: "about", label: "About" },
   { id: "projects", label: "Projects" },
-  { id: "articles", label: "Articles" },
   { id: "coding-profiles", label: "Coding Profiles" },
   { id: "skills", label: "Skills" },
   { id: "tools", label: "Tools" },
@@ -463,6 +516,7 @@ const desktopNavItems = [
   { id: "education", label: "Education" },
   { id: "credentials", label: "Certificates" },
   { id: "achievements", label: "Achievements" },
+  { id: "articles", label: "Articles" },
   { id: "testimonials", label: "Testimonials" },
   { id: "contact", label: "Contact" },
 ];
@@ -471,7 +525,6 @@ const mobileNavItems = [
   { id: "hero", label: "Hero" },
   { id: "about", label: "About" },
   { id: "projects", label: "Projects" },
-  { id: "articles", label: "Articles & Blog" },
   { id: "coding-profiles", label: "Coding Profiles" },
   { id: "skills", label: "Skills" },
   { id: "tools", label: "Tools & Technologies" },
@@ -479,6 +532,7 @@ const mobileNavItems = [
   { id: "education", label: "Education" },
   { id: "credentials", label: "Certificates" },
   { id: "achievements", label: "Achievements" },
+  { id: "articles", label: "Articles & Blog" },
   { id: "testimonials", label: "Testimonials" },
   { id: "contact", label: "Contact" },
 ];
@@ -2172,7 +2226,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   }, []);
 
   useEffect(() => {
-    const sections = ["hero", "home", "about", "projects", "articles", "coding-profiles", "skills", "tools", "timeline", "experience", "education", "credentials", "certificates", "achievements", "testimonials", "contact"];
+    const sections = ["hero", "home", "about", "projects", "coding-profiles", "skills", "tools", "timeline", "experience", "education", "credentials", "certificates", "achievements", "articles", "testimonials", "contact"];
     const observers = sections.map((id) => {
       const el = document.getElementById(id);
       if (!el) return null;
@@ -2432,6 +2486,31 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   // Filter/tab selection for skills and projects
   const [selectedSkillCategory, setSelectedSkillCategory] = useState<string>('All');
   const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+
+  // Professional Day & Night (Sun / Moon) theme mode persisted across sessions
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('portfolio_theme_mode');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {}
+    return 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', themeMode);
+    try {
+      localStorage.setItem('portfolio_theme_mode', themeMode);
+    } catch {}
+    return () => {
+      root.removeAttribute('data-theme');
+    };
+  }, [themeMode]);
+
+  const handleToggleThemeMode = () => {
+    soundFx.playClick(themeMode === 'dark' ? 680 : 520);
+    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const brandLogoSrc = useMemo(() => {
     const customLogo = (profile?.websiteLogo || profile?.logoUrl || '').trim();
@@ -3057,11 +3136,49 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 ...localOverride.articlesShowcaseConfig,
               };
             }
+            if (localLayoutTs > serverLayoutTs) {
+              const heroCrudKeys = [
+                'heroEyebrow',
+                'heroEyebrowVisible',
+                'heroGreeting',
+                'heroGreetingVisible',
+                'heroName',
+                'fullName',
+                'heroRoleTitle',
+                'heroRoleTitleVisible',
+                'heroTitle',
+                'title',
+                'heroDescription',
+                'heroDescriptionVisible',
+                'shortIntroduction',
+                'heroRingText',
+                'heroRingTextVisible',
+                'heroPortraitUrl',
+                'heroAvatar',
+                'heroPortraitPositionX',
+                'heroPortraitPositionY',
+                'heroPortraitScale',
+                'heroCtaButtons',
+                'heroBottomLinks',
+                'heroSocialLinks',
+                'heroOrbitalLinks',
+                'heroVisibility',
+                'engineeringStackConfig',
+              ];
+              heroCrudKeys.forEach((key) => {
+                if (localOverride[key] !== undefined) {
+                  (finalProfile as any)[key] = localOverride[key];
+                }
+              });
+              finalProfile.updatedAt = localOverride.updatedAt || finalProfile.updatedAt;
+            }
           }
         }
         if (data.profile) {
           localStorage.setItem('cms_profile_overrides', JSON.stringify(finalProfile));
-          localStorage.removeItem('cms_deleted_hero_assets');
+          if (finalProfile.heroPortraitUrl !== '' && finalProfile.heroAvatar !== '') {
+            localStorage.removeItem('cms_deleted_hero_assets');
+          }
         }
       } catch (e) {}
       setActiveResume(finalActiveResume);
@@ -3594,9 +3711,26 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             };
           }
 
-          .portfolio-root {
+          html:not([data-theme="light"]) .portfolio-root {
             background-color: var(--bg-color) !important;
             color: var(--text-color) !important;
+            font-family: '${theme.bodyFont}', sans-serif !important;
+            letter-spacing: ${
+              theme.letterSpacing === 'tighter' ? '-0.05em' :
+              theme.letterSpacing === 'tight' ? '-0.025em' :
+              theme.letterSpacing === 'normal' ? '0em' :
+              theme.letterSpacing === 'wide' ? '0.025em' : '0.05em'
+            } !important;
+            line-height: ${
+              theme.lineHeight === 'none' ? '1' :
+              theme.lineHeight === 'tight' ? '1.25' :
+              theme.lineHeight === 'snug' ? '1.375' :
+              theme.lineHeight === 'normal' ? '1.5' :
+              theme.lineHeight === 'relaxed' ? '1.625' : '2'
+            } !important;
+          }
+
+          html[data-theme="light"] .portfolio-root {
             font-family: '${theme.bodyFont}', sans-serif !important;
             letter-spacing: ${
               theme.letterSpacing === 'tighter' ? '-0.05em' :
@@ -3619,25 +3753,35 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
           .portfolio-root button:not(.btn-unstyled), .portfolio-root a.btn, .portfolio-root .action-btn {
             border-radius: ${theme.buttonBorderRadius} !important;
-            ${theme.buttonGlow ? `box-shadow: 0 0 12px ${theme.primaryColor}33 !important;` : ''}
           }
 
-          .text-emerald-400 {
+          ${theme.buttonGlow ? `html:not([data-theme="light"]) .portfolio-root button:not(.btn-unstyled), html:not([data-theme="light"]) .portfolio-root a.btn, html:not([data-theme="light"]) .portfolio-root .action-btn {
+            box-shadow: 0 0 12px ${theme.primaryColor}33 !important;
+          }` : ''}
+
+          html:not([data-theme="light"]) .text-emerald-400 {
             color: var(--primary) !important;
           }
-          .bg-emerald-500 {
+          html:not([data-theme="light"]) .bg-emerald-500 {
             background-color: var(--btn-color) !important;
           }
-          .hover\\:bg-emerald-600:hover {
+          html:not([data-theme="light"]) .hover\\:bg-emerald-600:hover {
             background-color: var(--hover-color) !important;
           }
-          .border-emerald-500\\/20, .border-emerald-500\\/30, .border-emerald-500\\/10, .border-emerald-500\\/15 {
+          html:not([data-theme="light"]) .border-emerald-500\\/20,
+          html:not([data-theme="light"]) .border-emerald-500\\/30,
+          html:not([data-theme="light"]) .border-emerald-500\\/10,
+          html:not([data-theme="light"]) .border-emerald-500\\/15 {
             border-color: var(--border-color) !important;
           }
-          .bg-emerald-500\\/10, .bg-emerald-500\\/5, .bg-emerald-500\\/20, .bg-emerald-500\\/15, .bg-emerald-500\\/3 {
+          html:not([data-theme="light"]) .bg-emerald-500\\/10,
+          html:not([data-theme="light"]) .bg-emerald-500\\/5,
+          html:not([data-theme="light"]) .bg-emerald-500\\/20,
+          html:not([data-theme="light"]) .bg-emerald-500\\/15,
+          html:not([data-theme="light"]) .bg-emerald-500\\/3 {
             background-color: rgba(var(--primary-rgb), 0.1) !important;
           }
-          .glass-card {
+          html:not([data-theme="light"]) .glass-card {
             background:
               radial-gradient(120% 100% at 15% 0%, rgba(var(--primary-rgb), 0.085) 0%, rgba(6, 182, 212, 0.035) 45%, transparent 80%),
               linear-gradient(145deg, rgba(22, 31, 52, 0.94) 0%, rgba(11, 18, 34, 0.96) 42%, rgba(4, 8, 20, 0.98) 100%) !important;
@@ -3652,8 +3796,8 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         `}} />
       )}
 
-      {/* Clean Gallery-Grade Deep Obsidian Canvas (Respects Admin Custom Wallpaper if Enabled) */}
-      {theme?.customWallpaper?.enabled && (
+      {/* Clean Gallery-Grade Deep Obsidian Canvas (Respects Admin Custom Wallpaper in Night Mode; Pure Daylight Canvas in Day Mode) */}
+      {theme?.customWallpaper?.enabled && themeMode === 'dark' && (
         <DynamicBackground
           bg={theme.customWallpaper}
           gradientStart={theme?.gradientStart}
@@ -3805,6 +3949,39 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 childrenClassName="w-4 h-4 object-contain"
               />
             ))}
+
+            {/* Professional Day / Night (Sun & Moon) Theme Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleThemeMode}
+              aria-pressed={themeMode === 'light'}
+              title={themeMode === 'dark' ? 'Switch to Day Mode' : 'Switch to Night Mode'}
+              aria-label={themeMode === 'dark' ? 'Switch to Day Mode' : 'Switch to Night Mode'}
+              id="btn-theme-toggle-header"
+              data-theme-toggle="true"
+              className={`btn-unstyled group relative px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0 inline-flex items-center gap-1.5 ${
+                themeMode === 'light'
+                  ? 'border-amber-500/40 bg-amber-50 text-amber-700 hover:bg-amber-100/90 hover:border-amber-500/60 shadow-[0_2px_10px_rgba(217,119,6,0.12)]'
+                  : 'border-white/[0.1] bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/40 hover:bg-slate-800/80'
+              }`}
+            >
+              <motion.span
+                key={themeMode}
+                initial={{ rotate: -45, scale: 0.82, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex items-center justify-center"
+              >
+                {themeMode === 'light' ? (
+                  <Sun className="w-4 h-4 text-amber-600 shrink-0" />
+                ) : (
+                  <Moon className="w-4 h-4 text-indigo-300 group-hover:text-amber-300 transition-colors shrink-0" />
+                )}
+              </motion.span>
+              <span className="hidden xl:inline text-[11px] font-mono font-semibold tracking-wide">
+                {themeMode === 'light' ? 'Day' : 'Night'}
+              </span>
+            </button>
 
             {/* Ambient Space Audio Loop & Sound FX Mute/Unmute Toggle */}
             <button
@@ -4180,7 +4357,464 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             )}
           </motion.section>
 
-          {/* Engineering Monographs & Technical Publications Section — Distinct Editorial Architecture */}
+          {/* Live Coding Profiles Section */}
+          <motion.section 
+            id="coding-profiles" 
+            className="space-y-8 scroll-mt-24 relative"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.01, margin: "120px" }}
+            variants={sectionVariants}
+          >
+            {/* Header, Search & Filter Controls */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-5 border-b border-white/[0.08]">
+              <div className="space-y-2.5 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-400">
+                  <Code2 className="w-4 h-4 text-emerald-400" />
+                  <span className="uppercase tracking-[0.16em] font-semibold">
+                    {profile?.codingProfilesBadge || "LIVE CODING PROFILES"}
+                  </span>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span className="text-slate-400 tabular-nums">
+                    {filteredCodingProfiles.length}{" "}
+                    {filteredCodingProfiles.length === 1 ? "Platform" : "Platforms"}
+                  </span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">
+                  {profile?.codingProfilesHeading || "Competitive Programming & Open-Source Activity"}
+                </h2>
+                <p className="text-sm text-slate-400 font-sans leading-relaxed">
+                  {profile?.codingProfilesSubtitle ||
+                    "Real-time problem counts, contest ratings, and open-source contributions synced directly from live platform profiles."}
+                </p>
+              </div>
+
+              {/* Search & Featured Filter Bar */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative w-full sm:w-64 shrink-0">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={codingProfileSearchQuery}
+                    onChange={(e) => setCodingProfileSearchQuery(e.target.value)}
+                    placeholder="Search handle, platform, language..."
+                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-400"
+                  />
+                  {codingProfileSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setCodingProfileSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                      title="Clear search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playToggle(!showFeaturedCodingProfilesOnly);
+                    setShowFeaturedCodingProfilesOnly((prev) => !prev);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                    showFeaturedCodingProfilesOnly
+                      ? "bg-amber-500/15 border-amber-400/50 text-amber-300 shadow-lg shadow-amber-500/10"
+                      : "bg-slate-900/90 border-white/[0.08] text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Featured Arenas</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Platform Filter Pills & Collapse Control */}
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              {codingPlatformCategories.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 rounded-2xl bg-slate-950/85 border border-white/[0.08] backdrop-blur-xl shadow-xl w-full sm:w-auto">
+                  {codingPlatformCategories.map((cat) => {
+                    const isActive = selectedCodingPlatformFilter === cat;
+                    const count =
+                      cat === "All"
+                        ? codingProfiles.length
+                        : codingProfiles.filter(
+                            (p) => (p.platformType || p.displayName) === cat
+                          ).length;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCodingPlatformFilter(cat);
+                          soundFx.playTab(820);
+                        }}
+                        className={`px-3 sm:px-3.5 py-1.5 rounded-xl font-mono text-xs font-bold transition-all duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                          isActive
+                            ? "bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25"
+                            : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        <span>{cat}</span>
+                        <span
+                          className={`text-[10px] tabular-nums ${
+                            isActive ? "text-slate-950/80" : "text-slate-400"
+                          }`}
+                        >
+                          ({count})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center gap-3">
+                {expandedCodingProfileId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick(740);
+                      setExpandedCodingProfileId(null);
+                    }}
+                    className="text-xs font-mono text-slate-300 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronUp className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Collapse Active Dossier</span>
+                  </button>
+                )}
+
+                {(selectedCodingPlatformFilter !== "All" ||
+                  showFeaturedCodingProfilesOnly ||
+                  codingProfileSearchQuery.trim() !== "") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCodingPlatformFilter("All");
+                      setShowFeaturedCodingProfilesOnly(false);
+                      setCodingProfileSearchQuery("");
+                    }}
+                    className="text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reset filters</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Live Auto-Updating Coding Profiles Grid */}
+            {filteredCodingProfiles.length > 0 ? (
+              <LazySectionBoundary
+                minHeight="440px"
+                label="Coding Profiles"
+                variant="cards"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <LiveCodingProfilesSection
+                  profiles={filteredCodingProfiles}
+                  prefersReduced={prefersReduced}
+                  defaultLayout={sectionLayouts.codingProfiles}
+                  allowVisitorLayoutSwitch={false}
+                  soundFx={soundFx}
+                />
+              </LazySectionBoundary>
+            ) : (
+              <div className="text-center py-14 px-4 bg-slate-900/40 rounded-2xl border border-white/[0.06] space-y-3">
+                <Code2 className="w-10 h-10 text-slate-600 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-300">
+                  No matching coding profiles found
+                </h4>
+                <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                  No coding platforms match your current search or filter criteria.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCodingPlatformFilter("All");
+                    setShowFeaturedCodingProfilesOnly(false);
+                    setCodingProfileSearchQuery("");
+                  }}
+                  className="px-4 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                >
+                  Reset Coding Profile Filters
+                </button>
+              </div>
+            )}
+          </motion.section>
+
+          {/* Skill Matrix Section (Mobile = 2D Architecture Map; Laptop/Desktop = Pic 2 Complete Engineering Stack Layout) */}
+          <motion.section 
+            id="skills" 
+            className="space-y-8 scroll-mt-24 relative"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.01, margin: "120px" }}
+            variants={sectionVariants}
+          >
+            <div id="techstack" className="absolute -top-24" />
+
+            {/* MOBILE (< md): Default 2D Architecture Map ('layers') Layout */}
+            <div className="block md:hidden">
+              <LazySectionBoundary
+                minHeight="380px"
+                label="Loading 2D Skills Architecture Map..."
+                variant="skills"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <SkillsArchitectureShowcase
+                  key="skills-mobile-2d-layers"
+                  skills={skills}
+                  projects={projects}
+                  sectionCopy={{
+                    badge: profile?.skillsBadge,
+                    heading: profile?.skillsHeading,
+                    subtitle: profile?.skillsSubtitle,
+                  }}
+                  categoryOrder={profile?.skillCategoryOrder}
+                  defaultLayout="layers"
+                  allowVisitorLayoutSwitch={false}
+                  prefersReduced={prefersReduced}
+                  onSelectSkillForModal={(skill) => setSelectedSkillForModal(skill)}
+                  soundFx={soundFx}
+                />
+              </LazySectionBoundary>
+            </div>
+
+            {/* LAPTOP / DESKTOP (>= md): Pic 2 Complete Engineering Stack & Computer Science Foundations Layout */}
+            {(() => {
+              const stackConfig = resolveEngineeringStackConfig(profile);
+              const visibleGroups = stackConfig.groups.filter(
+                (g) => g.isVisible !== false && g.title.trim() !== ''
+              );
+              const showPic2DesktopStack = stackConfig.visible && visibleGroups.length > 0;
+
+              if (!showPic2DesktopStack) {
+                return (
+                  <div className="hidden md:block">
+                    <LazySectionBoundary
+                      minHeight="380px"
+                      label="Loading Skills Architecture Matrix..."
+                      variant="skills"
+                      forceHydrate={forceHydrateAllSections}
+                    >
+                      <SkillsArchitectureShowcase
+                        key={`skills-layout-${sectionLayouts.skills}`}
+                        skills={skills}
+                        projects={projects}
+                        sectionCopy={{
+                          badge: profile?.skillsBadge,
+                          heading: profile?.skillsHeading,
+                          subtitle: profile?.skillsSubtitle,
+                        }}
+                        categoryOrder={profile?.skillCategoryOrder}
+                        defaultLayout={sectionLayouts.skills}
+                        allowVisitorLayoutSwitch={false}
+                        prefersReduced={prefersReduced}
+                        onSelectSkillForModal={(skill) => setSelectedSkillForModal(skill)}
+                        soundFx={soundFx}
+                      />
+                    </LazySectionBoundary>
+                  </div>
+                );
+              }
+
+              const findMatchingSkill = (techLabel: string) => {
+                const norm = techLabel.toLowerCase().trim();
+                return skills.find((s) => {
+                  const sNorm = (s.name || '').toLowerCase().trim();
+                  return (
+                    sNorm === norm ||
+                    norm.includes(sNorm) ||
+                    (sNorm.length >= 3 && sNorm.includes(norm))
+                  );
+                });
+              };
+
+              return (
+                <div className="hidden md:block space-y-6">
+                  {/* Editorial Section Header */}
+                  <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+                    <div className="space-y-2 max-w-2xl">
+                      <span className="inline-block text-[11px] font-mono uppercase tracking-[0.2em] text-emerald-400 font-semibold">
+                        {profile?.skillsBadge || 'Technical Stack & Foundations'}
+                      </span>
+                      <h2 className="text-3xl lg:text-4xl font-bold text-white tracking-tight font-display">
+                        {profile?.skillsHeading || 'Engineering Skills & Capabilities'}
+                      </h2>
+                      {profile?.skillsSubtitle && (
+                        <p className="text-sm text-slate-400 leading-relaxed">
+                          {profile.skillsSubtitle}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Pic-2 Complete Engineering Stack & CS Foundations Boxed Grid (Fully CMS-Editable) */}
+                  <div
+                    aria-label="Chandru full engineering technology stack"
+                    className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-6 lg:p-7 space-y-5 shadow-[0_18px_48px_-22px_rgba(0,0,0,0.65)]"
+                  >
+                    {(stackConfig.heading || stackConfig.subtitle) && (
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.08] pb-4">
+                        {stackConfig.heading && (
+                          <h3 className="text-base font-bold text-white tracking-tight">
+                            {stackConfig.heading}
+                          </h3>
+                        )}
+                        {stackConfig.subtitle && (
+                          <span className="text-xs font-mono text-slate-400">
+                            {stackConfig.subtitle}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {visibleGroups.map((tier) => (
+                        <div
+                          key={tier.id}
+                          className="rounded-xl bg-[#0b1120]/85 border border-white/[0.07] p-5 space-y-3.5 hover:border-emerald-500/25 transition-colors"
+                        >
+                          <h4 className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-[0.09em]">
+                            {tier.title}
+                          </h4>
+                          <ul className="flex flex-wrap gap-2">
+                            {tier.items.map((tech, idx) => {
+                              const matchedSkill = findMatchingSkill(tech);
+                              return (
+                                <li key={`${tier.id}-${tech}-${idx}`}>
+                                  {matchedSkill ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedSkillForModal(matchedSkill);
+                                        soundFx.playModalOpen();
+                                      }}
+                                      onMouseEnter={() => soundFx.playHover()}
+                                      className="btn-unstyled px-3 py-1.5 rounded-md bg-white/[0.04] hover:bg-emerald-500/15 border border-white/[0.08] hover:border-emerald-400/40 text-xs font-mono text-slate-200 hover:text-emerald-200 transition-colors cursor-pointer"
+                                    >
+                                      {tech}
+                                    </button>
+                                  ) : (
+                                    <span className="inline-block px-3 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-xs font-mono text-slate-200">
+                                      {tech}
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </motion.section>
+
+          {/* Tools & Technologies Section */}
+          {(tools.length > 0 || initialTools.length > 0) && (
+            <motion.section 
+              id="tools" 
+              className="space-y-8 scroll-mt-24 relative"
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.01, margin: "120px" }}
+              variants={sectionVariants}
+            >
+              <LazySectionBoundary
+                minHeight="360px"
+                label="Loading Engineering Workbench..."
+                variant="tools"
+                forceHydrate={forceHydrateAllSections}
+              >
+                <ToolsEcosystemWorkbench
+                  tools={tools.length > 0 ? tools : initialTools}
+                  sectionCopy={{
+                    badge: profile?.toolsBadge,
+                    heading: profile?.toolsHeading,
+                    subtitle: profile?.toolsSubtitle,
+                  }}
+                  categoryOrder={profile?.toolCategoryOrder}
+                  defaultLayout={sectionLayouts.tools}
+                  allowVisitorLayoutSwitch={false}
+                  prefersReduced={prefersReduced}
+                  onSelectToolForModal={(tool) => setSelectedToolForModal(tool)}
+                  soundFx={soundFx}
+                />
+              </LazySectionBoundary>
+            </motion.section>
+          )}
+
+          {/* Timeline (Experience + Education) Section */}
+          <motion.section 
+            id="experience" 
+            className="space-y-10 scroll-mt-24 relative"
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.01, margin: "120px" }}
+            variants={sectionVariants}
+          >
+            <div id="timeline" className="absolute -top-24" />
+            <div id="education" className="absolute -top-24" />
+            
+            <LazySectionBoundary
+              minHeight="420px"
+              label="Loading Career & Academic Timeline..."
+              variant="timeline"
+              forceHydrate={forceHydrateAllSections}
+            >
+              <ExperienceEducationShowcase
+                experiences={experiences}
+                education={education}
+                projects={projects}
+                sectionCopy={{
+                  badge: profile?.experienceBadge,
+                  heading: profile?.experienceHeading,
+                  subtitle: profile?.experienceSubtitle,
+                }}
+                defaultLayout={sectionLayouts.experienceEducation}
+                allowVisitorLayoutSwitch={false}
+                prefersReduced={prefersReduced}
+                soundFx={soundFx}
+              />
+            </LazySectionBoundary>
+          </motion.section>
+
+          {/* Top 1% Industry Certifications & Proven Milestones Showcase */}
+          <LazySectionBoundary
+            minHeight="420px"
+            label="Loading Verified Credentials & Milestones..."
+            variant="credentials"
+            forceHydrate={forceHydrateAllSections}
+            fallbackAnchors={["credentials", "certificates", "achievements"]}
+          >
+            <CertificationsAchievementsShowcase
+              certificates={certificates}
+              achievements={achievements}
+              certSectionCopy={{
+                badge: profile?.certificatesBadge,
+                heading: profile?.certificatesHeading,
+                subtitle: profile?.certificatesSubtitle,
+              }}
+              achSectionCopy={{
+                badge: profile?.achievementsBadge,
+                heading: profile?.achievementsHeading,
+                subtitle: profile?.achievementsSubtitle,
+              }}
+              defaultCertLayout={sectionLayouts.certificates}
+              defaultAchLayout={sectionLayouts.achievements}
+              allowVisitorLayoutSwitch={false}
+              prefersReduced={prefersReduced}
+              onSelectCertificate={(cert) => setSelectedCertForModal(cert)}
+              onSelectAchievement={(ach) => setSelectedAchievementForModal(ach)}
+              soundFx={soundFx}
+            />
+          </LazySectionBoundary>
+
+          {/* Engineering Monographs & Technical Publications Section — Ordered After Achievements & Before Testimonials */}
           {displayArticles.length > 0 && (
             <motion.section
               id="articles"
@@ -4407,397 +5041,6 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               )}
             </motion.section>
           )}
-
-          {/* Live Coding Profiles Section */}
-          <motion.section 
-            id="coding-profiles" 
-            className="space-y-8 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
-          >
-            {/* Header, Search & Filter Controls */}
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-5 border-b border-white/[0.08]">
-              <div className="space-y-2.5 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-400">
-                  <Code2 className="w-4 h-4 text-emerald-400" />
-                  <span className="uppercase tracking-[0.16em] font-semibold">
-                    {profile?.codingProfilesBadge || "LIVE CODING PROFILES"}
-                  </span>
-                  <span className="text-slate-600" aria-hidden="true">·</span>
-                  <span className="text-slate-400 tabular-nums">
-                    {filteredCodingProfiles.length}{" "}
-                    {filteredCodingProfiles.length === 1 ? "Platform" : "Platforms"}
-                  </span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">
-                  {profile?.codingProfilesHeading || "Competitive Programming & Open-Source Activity"}
-                </h2>
-                <p className="text-sm text-slate-400 font-sans leading-relaxed">
-                  {profile?.codingProfilesSubtitle ||
-                    "Real-time problem counts, contest ratings, and open-source contributions synced directly from live platform profiles."}
-                </p>
-              </div>
-
-              {/* Search & Featured Filter Bar */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative w-full sm:w-64 shrink-0">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={codingProfileSearchQuery}
-                    onChange={(e) => setCodingProfileSearchQuery(e.target.value)}
-                    placeholder="Search handle, platform, language..."
-                    className="w-full bg-slate-900/90 border border-white/[0.08] text-slate-200 text-xs rounded-xl pl-9 pr-8 py-2.5 focus:outline-none focus:border-emerald-500/50 transition-all placeholder:text-slate-400"
-                  />
-                  {codingProfileSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setCodingProfileSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 cursor-pointer"
-                      title="Clear search"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.playToggle(!showFeaturedCodingProfilesOnly);
-                    setShowFeaturedCodingProfilesOnly((prev) => !prev);
-                  }}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-mono font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                    showFeaturedCodingProfilesOnly
-                      ? "bg-amber-500/15 border-amber-400/50 text-amber-300 shadow-lg shadow-amber-500/10"
-                      : "bg-slate-900/90 border-white/[0.08] text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Featured Arenas</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Interactive Platform Filter Pills & Collapse Control */}
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              {codingPlatformCategories.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 rounded-2xl bg-slate-950/85 border border-white/[0.08] backdrop-blur-xl shadow-xl w-full sm:w-auto">
-                  {codingPlatformCategories.map((cat) => {
-                    const isActive = selectedCodingPlatformFilter === cat;
-                    const count =
-                      cat === "All"
-                        ? codingProfiles.length
-                        : codingProfiles.filter(
-                            (p) => (p.platformType || p.displayName) === cat
-                          ).length;
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => {
-                          setSelectedCodingPlatformFilter(cat);
-                          soundFx.playTab(820);
-                        }}
-                        className={`px-3 sm:px-3.5 py-1.5 rounded-xl font-mono text-xs font-bold transition-all duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                          isActive
-                            ? "bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25"
-                            : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
-                        }`}
-                      >
-                        <span>{cat}</span>
-                        <span
-                          className={`text-[10px] tabular-nums ${
-                            isActive ? "text-slate-950/80" : "text-slate-400"
-                          }`}
-                        >
-                          ({count})
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="flex items-center gap-3">
-                {expandedCodingProfileId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFx.playClick(740);
-                      setExpandedCodingProfileId(null);
-                    }}
-                    className="text-xs font-mono text-slate-300 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
-                  >
-                    <ChevronUp className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Collapse Active Dossier</span>
-                  </button>
-                )}
-
-                {(selectedCodingPlatformFilter !== "All" ||
-                  showFeaturedCodingProfilesOnly ||
-                  codingProfileSearchQuery.trim() !== "") && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCodingPlatformFilter("All");
-                      setShowFeaturedCodingProfilesOnly(false);
-                      setCodingProfileSearchQuery("");
-                    }}
-                    className="text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Reset filters</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Live Auto-Updating Coding Profiles Grid */}
-            {filteredCodingProfiles.length > 0 ? (
-              <LazySectionBoundary
-                minHeight="440px"
-                label="Coding Profiles"
-                variant="cards"
-                forceHydrate={forceHydrateAllSections}
-              >
-                <LiveCodingProfilesSection
-                  profiles={filteredCodingProfiles}
-                  prefersReduced={prefersReduced}
-                  defaultLayout={sectionLayouts.codingProfiles}
-                  allowVisitorLayoutSwitch={false}
-                  soundFx={soundFx}
-                />
-              </LazySectionBoundary>
-            ) : (
-              <div className="text-center py-14 px-4 bg-slate-900/40 rounded-2xl border border-white/[0.06] space-y-3">
-                <Code2 className="w-10 h-10 text-slate-600 mx-auto" />
-                <h4 className="text-sm font-bold text-slate-300">
-                  No matching coding profiles found
-                </h4>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  No coding platforms match your current search or filter criteria.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCodingPlatformFilter("All");
-                    setShowFeaturedCodingProfilesOnly(false);
-                    setCodingProfileSearchQuery("");
-                  }}
-                  className="px-4 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold hover:bg-emerald-500/20 transition-colors cursor-pointer"
-                >
-                  Reset Coding Profile Filters
-                </button>
-              </div>
-            )}
-          </motion.section>
-
-          {/* Skill Matrix Section */}
-          <motion.section 
-            id="skills" 
-            className="space-y-8 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
-          >
-            <div id="techstack" className="absolute -top-24" />
-            <LazySectionBoundary
-              minHeight="380px"
-              label="Loading Skills Architecture Matrix..."
-              variant="skills"
-              forceHydrate={forceHydrateAllSections}
-            >
-              <SkillsArchitectureShowcase
-                key={`skills-layout-${sectionLayouts.skills}`}
-                skills={skills}
-                projects={projects}
-                sectionCopy={{
-                  badge: profile?.skillsBadge,
-                  heading: profile?.skillsHeading,
-                  subtitle: profile?.skillsSubtitle,
-                }}
-                categoryOrder={profile?.skillCategoryOrder}
-                defaultLayout={sectionLayouts.skills}
-                allowVisitorLayoutSwitch={false}
-                prefersReduced={prefersReduced}
-                onSelectSkillForModal={(skill) => setSelectedSkillForModal(skill)}
-                soundFx={soundFx}
-              />
-            </LazySectionBoundary>
-
-            {/* Semantic Technology & CS Foundations Index (Always Crawler-Readable) */}
-            <div
-              aria-label="Chandru full engineering technology stack"
-              className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-5 sm:p-6 space-y-4"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/[0.07] pb-3">
-                <h3 className="text-sm font-semibold text-white tracking-tight">
-                  Complete Engineering Stack &amp; Computer Science Foundations
-                </h3>
-                <span className="text-[11px] font-mono text-slate-400">
-                  Chandru (Chandru M) · Core to Applied AI
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  {
-                    group: 'Core Languages & CS Foundations',
-                    items: [
-                      'C', 'C++', 'Java', 'Python', 'JavaScript', 'TypeScript', 'SQL', 'HTML5', 'CSS3',
-                      'Data Structures and Algorithms (DSA)', 'Object-Oriented Programming (OOP)',
-                      'Operating Systems (OS)', 'Database Management Systems (DBMS)', 'Computer Networks', 'System Design',
-                    ],
-                  },
-                  {
-                    group: 'MERN & Enterprise Full-Stack',
-                    items: [
-                      'MERN Stack', 'MongoDB', 'Express.js', 'React.js', 'Node.js',
-                      'Spring Boot', 'Hibernate', 'JPA', 'Maven', 'FastAPI',
-                      'Tailwind CSS', 'REST APIs', 'GraphQL', 'PostgreSQL', 'MySQL',
-                    ],
-                  },
-                  {
-                    group: 'Cloud, DevOps & Automated Testing',
-                    items: [
-                      'Google Cloud (GCP)', 'Docker', 'CI/CD', 'Git', 'GitHub',
-                      'JUnit', 'Jest', 'Playwright',
-                    ],
-                  },
-                  {
-                    group: 'Applied AI, LLMs & Agentic Systems',
-                    items: [
-                      'Artificial Intelligence', 'Machine Learning', 'Large Language Models (LLMs)',
-                      'RAG Pipelines', 'Agentic AI', 'Model Context Protocol (MCP)',
-                      'Explainable AI (SHAP)', 'Optical Character Recognition (OCR)',
-                    ],
-                  },
-                ].map((tier) => (
-                  <div
-                    key={tier.group}
-                    className="rounded-xl bg-[#0b1120]/80 border border-white/[0.06] p-4 space-y-2.5"
-                  >
-                    <h4 className="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-[0.08em]">
-                      {tier.group}
-                    </h4>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {tier.items.map((tech) => (
-                        <li
-                          key={tech}
-                          className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.07] text-[11px] font-mono text-slate-200"
-                        >
-                          {tech}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </motion.section>
-
-          {/* Tools & Technologies Section */}
-          {(tools.length > 0 || initialTools.length > 0) && (
-            <motion.section 
-              id="tools" 
-              className="space-y-8 scroll-mt-24 relative"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.01, margin: "120px" }}
-              variants={sectionVariants}
-            >
-              <LazySectionBoundary
-                minHeight="360px"
-                label="Loading Engineering Workbench..."
-                variant="tools"
-                forceHydrate={forceHydrateAllSections}
-              >
-                <ToolsEcosystemWorkbench
-                  tools={tools.length > 0 ? tools : initialTools}
-                  sectionCopy={{
-                    badge: profile?.toolsBadge,
-                    heading: profile?.toolsHeading,
-                    subtitle: profile?.toolsSubtitle,
-                  }}
-                  categoryOrder={profile?.toolCategoryOrder}
-                  defaultLayout={sectionLayouts.tools}
-                  allowVisitorLayoutSwitch={false}
-                  prefersReduced={prefersReduced}
-                  onSelectToolForModal={(tool) => setSelectedToolForModal(tool)}
-                  soundFx={soundFx}
-                />
-              </LazySectionBoundary>
-            </motion.section>
-          )}
-
-          {/* Timeline (Experience + Education) Section */}
-          <motion.section 
-            id="experience" 
-            className="space-y-10 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
-          >
-            <div id="timeline" className="absolute -top-24" />
-            <div id="education" className="absolute -top-24" />
-            
-            <LazySectionBoundary
-              minHeight="420px"
-              label="Loading Career & Academic Timeline..."
-              variant="timeline"
-              forceHydrate={forceHydrateAllSections}
-            >
-              <ExperienceEducationShowcase
-                experiences={experiences}
-                education={education}
-                projects={projects}
-                sectionCopy={{
-                  badge: profile?.experienceBadge,
-                  heading: profile?.experienceHeading,
-                  subtitle: profile?.experienceSubtitle,
-                }}
-                defaultLayout={sectionLayouts.experienceEducation}
-                allowVisitorLayoutSwitch={false}
-                prefersReduced={prefersReduced}
-                soundFx={soundFx}
-              />
-            </LazySectionBoundary>
-          </motion.section>
-
-          {/* Top 1% Industry Certifications & Proven Milestones Showcase */}
-          <LazySectionBoundary
-            minHeight="420px"
-            label="Loading Verified Credentials & Milestones..."
-            variant="credentials"
-            forceHydrate={forceHydrateAllSections}
-            fallbackAnchors={["credentials", "certificates", "achievements"]}
-          >
-            <CertificationsAchievementsShowcase
-              certificates={certificates}
-              achievements={achievements}
-              certSectionCopy={{
-                badge: profile?.certificatesBadge,
-                heading: profile?.certificatesHeading,
-                subtitle: profile?.certificatesSubtitle,
-              }}
-              achSectionCopy={{
-                badge: profile?.achievementsBadge,
-                heading: profile?.achievementsHeading,
-                subtitle: profile?.achievementsSubtitle,
-              }}
-              defaultCertLayout={sectionLayouts.certificates}
-              defaultAchLayout={sectionLayouts.achievements}
-              allowVisitorLayoutSwitch={false}
-              prefersReduced={prefersReduced}
-              onSelectCertificate={(cert) => setSelectedCertForModal(cert)}
-              onSelectAchievement={(ach) => setSelectedAchievementForModal(ach)}
-              soundFx={soundFx}
-            />
-          </LazySectionBoundary>
 
           {/* Client & Peer Testimonials Section */}
           {displayTestimonials.length > 0 && (
@@ -5261,7 +5504,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 ? 'bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950'
                 : 'bg-slate-950'
             }`}
-            style={footer?.backgroundType === 'image' && footer?.customBackgroundUrl ? {
+            style={themeMode === 'dark' && footer?.backgroundType === 'image' && footer?.customBackgroundUrl ? {
               backgroundImage: `linear-gradient(to bottom, rgba(2, 6, 23, 0.95), rgba(2, 6, 23, 0.9)), url(${footer.customBackgroundUrl})`,
               backgroundSize: 'cover',
               backgroundPosition: 'center'
@@ -5270,7 +5513,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             {/* Subtle top hairline shimmer */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 max-w-4xl h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
 
-            {theme?.footerBackground?.enabled && (
+            {theme?.footerBackground?.enabled && themeMode === 'dark' && (
               <DynamicBackground bg={theme.footerBackground} gradientStart={theme.gradientStart} gradientEnd={theme.gradientEnd} />
             )}
 

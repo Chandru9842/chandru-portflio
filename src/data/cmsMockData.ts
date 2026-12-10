@@ -53,11 +53,32 @@ export interface LiveCodingStatsSnapshot {
   primaryLanguage: string;
   badgeLabel: string;
   avatarUrl?: string;
+  metaSummary?: string;
+  primaryMetrics?: Array<{
+    label: string;
+    value: string;
+    tone?: 'default' | 'accent' | 'secondary';
+  }>;
   difficultyBreakdown?: {
+    school?: number;
+    basic?: number;
     easy?: number;
     medium?: number;
     hard?: number;
   };
+  ratingHistory?: Array<{
+    label: string;
+    value: number;
+    date?: string;
+  }>;
+  activityHeatmap?: Array<{
+    date: string;
+    count: number;
+  }>;
+  languageBreakdown?: Array<{
+    name: string;
+    count: number;
+  }>;
   recentActivity: Array<{
     title: string;
     timestamp?: string;
@@ -624,6 +645,61 @@ export interface ProfileItem {
     isVisible?: boolean;
     displayOrder?: number;
   }>;
+  heroEyebrow?: string;
+  heroEyebrowVisible?: boolean;
+  heroGreeting?: string;
+  heroGreetingVisible?: boolean;
+  heroRoleTitle?: string;
+  heroRoleTitleVisible?: boolean;
+  heroDescriptionVisible?: boolean;
+  heroRingText?: string;
+  heroRingTextVisible?: boolean;
+  heroPortraitUrl?: string;
+  heroPortraitPositionX?: number;
+  heroPortraitPositionY?: number;
+  heroPortraitScale?: number;
+  heroCtaButtons?: Array<{
+    id: string;
+    label: string;
+    url: string;
+    actionType: 'resume-download' | 'resume-view' | 'anchor' | 'link';
+    style: 'solid-dark' | 'outlined';
+    icon: string;
+    isVisible?: boolean;
+  }>;
+  heroBottomLinks?: Array<{
+    id: string;
+    label: string;
+    url: string;
+    actionType: 'anchor' | 'link' | 'resume-view' | 'resume-download';
+    variant: 'play-circle' | 'text-link';
+    icon: string;
+    isVisible?: boolean;
+  }>;
+  heroSocialLinks?: Array<{
+    id: string;
+    label: string;
+    url: string;
+    iconType: 'preset' | 'svg' | 'image';
+    presetIcon?: string;
+    customSvg?: string;
+    iconImageUrl?: string;
+    accentColor?: string;
+    isVisible?: boolean;
+    displayOrder?: number;
+  }>;
+  engineeringStackConfig?: {
+    visible: boolean;
+    heading: string;
+    subtitle: string;
+    groups: Array<{
+      id: string;
+      title: string;
+      items: string[];
+      isVisible?: boolean;
+      displayOrder?: number;
+    }>;
+  };
   experienceSummary?: string;
   skillsSummary?: string;
   quickStats?: string;
@@ -1426,10 +1502,10 @@ export const initialCodingProfiles: CodingProfileItem[] = [
   {
     id: 1,
     platformType: "GitHub",
-    displayName: "GitHub Developer",
+    displayName: "GitHub",
     username: "Chandru9842",
     profileUrl: "https://github.com/Chandru9842",
-    description: "Open-source contributor, maintaining distributed Java microservices and full-stack systems tools.",
+    description: "Open-source repositories, full-stack Java & MERN applications, and applied AI engineering projects.",
     displayOrder: 1,
     visible: true,
     featured: true,
@@ -1438,10 +1514,10 @@ export const initialCodingProfiles: CodingProfileItem[] = [
   {
     id: 2,
     platformType: "LeetCode",
-    displayName: "LeetCode Algorithm Ledger",
-    username: "Chandru9842",
-    profileUrl: "https://leetcode.com/u/Chandru9842/",
-    description: "Algorithmic Problem Solving | Data Structures, Dynamic Programming & System Design Mastery.",
+    displayName: "LeetCode",
+    username: "Chandrum06",
+    profileUrl: "https://leetcode.com/u/Chandrum06/",
+    description: "Data structures, algorithms, dynamic programming, and SQL problem solving.",
     displayOrder: 2,
     visible: true,
     featured: true,
@@ -1450,10 +1526,10 @@ export const initialCodingProfiles: CodingProfileItem[] = [
   {
     id: 3,
     platformType: "GeeksforGeeks",
-    displayName: "GeeksforGeeks Profile",
-    username: "chandru9842",
-    profileUrl: "https://www.geeksforgeeks.org/user/chandru9842/",
-    description: "Core Computer Science, Java Collections, Graph Algorithms & Interview Preparation.",
+    displayName: "GeeksforGeeks",
+    username: "chandrum06",
+    profileUrl: "https://www.geeksforgeeks.org/profile/chandrum06",
+    description: "Core computer science, DSA practice, and Java algorithmic problem solving.",
     displayOrder: 3,
     visible: true,
     featured: false,

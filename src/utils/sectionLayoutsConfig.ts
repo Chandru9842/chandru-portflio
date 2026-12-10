@@ -1,5 +1,6 @@
 export type AboutHeroLayoutStyle =
   | 'half-arc-portrait'
+  | 'dark-half-arc'
   | 'orbital-editorial'
   | 'studio-obsidian'
   | 'monochrome-spotlight'
@@ -77,9 +78,15 @@ export interface LayoutOptionMeta<T extends string = string> {
 export const ABOUT_HERO_LAYOUTS: LayoutOptionMeta<AboutHeroLayoutStyle>[] = [
   {
     id: 'half-arc-portrait',
-    label: 'Half-Arc Portrait',
-    shortLabel: 'Half-Arc',
-    description: 'Large full-height half-stage portrait paired with right-side concentric semicircular rotating lines carrying LinkedIn, GitHub, LeetCode, GeeksforGeeks & Email.',
+    label: 'Cream Half-Arc',
+    shortLabel: 'Cream Arc',
+    description: 'Warm cream editorial hero with serif greeting, bold uppercase name, outlined role title, crisp cutout portrait, and right-side rotating half-arc social icons.',
+  },
+  {
+    id: 'dark-half-arc',
+    label: 'Dark Half-Arc (Classic)',
+    shortLabel: 'Dark Arc',
+    description: 'Classic dark slate hero with serif display typography, subtle hand-drawn underline, matte dark pill CTAs, crisp cutout portrait, and right-side rotating half-arc social icons.',
   },
   {
     id: 'orbital-editorial',

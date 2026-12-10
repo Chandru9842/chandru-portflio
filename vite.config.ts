@@ -11,6 +11,22 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'motion/react',
+        'framer-motion',
+        'lucide-react',
+        'd3',
+        'recharts',
+        'three',
+        'lottie-web',
+      ],
+    },
     esbuild: {
       legalComments: 'none',
     },

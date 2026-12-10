@@ -26,6 +26,7 @@ import {
   buildEqualSpacedOrbitSlots,
   renderOrbitalBadgeGlyph,
 } from '../utils/heroOrbitalLinks';
+import CreamEditorialHeroCard from './CreamEditorialHeroCard';
 
 interface LivePortfolioCounts {
   projects: number;
@@ -257,10 +258,12 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
   topSkills = [],
 }) => {
   const rawPortraitSrc =
-    (profile?.heroAvatar && profile.heroAvatar.trim()) ||
-    (profile?.aboutImage && profile.aboutImage.trim()) ||
-    (profile?.profileImage && profile.profileImage.trim()) ||
-    '';
+    profile?.heroPortraitUrl !== undefined
+      ? String(profile.heroPortraitUrl || '').trim()
+      : (profile?.heroAvatar && profile.heroAvatar.trim()) ||
+        (profile?.aboutImage && profile.aboutImage.trim()) ||
+        (profile?.profileImage && profile.profileImage.trim()) ||
+        '';
   const isLocalCutoutPortrait =
     rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.png' ||
     rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.webp';
@@ -334,7 +337,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
   const displayName =
     profile?.heroName || profile?.fullName || 'Chandru Mohan';
   const roleTitle =
-    profile?.heroTitle || profile?.title || 'Principal Systems Architect';
+    profile?.heroRoleTitle || profile?.heroTitle || profile?.title || 'Principal Systems Architect';
   const subtitleLine =
     profile?.aboutHeading ||
     profile?.heroSubtitle ||
@@ -448,8 +451,11 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
       }`
     : 'Bengaluru, India';
 
-  // Dynamic Orbital Ring Links (Admin-managed via profile.heroOrbitalLinks or smart defaults)
+  // Dynamic Orbital Ring Links (Admin-managed via profile.heroSocialLinks / profile.heroOrbitalLinks)
   const activeOrbitalLinks = useMemo<HeroOrbitalLinkItem[]>(() => {
+    if (Array.isArray(profile?.heroSocialLinks)) {
+      return profile.heroSocialLinks;
+    }
     if (Array.isArray(profile?.heroOrbitalLinks)) {
       return profile.heroOrbitalLinks;
     }
@@ -1127,579 +1133,40 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
         {renderTopMetaRow()}
 
         {/* ================================================================ */}
-        {/* SEPARATE LAYOUT (DEFAULT): HALF-ARC PORTRAIT (Reference Match)   */}
+        {/* SEPARATE LAYOUT (DEFAULT): CREAM HALF-ARC PORTRAIT               */}
         {/* ================================================================ */}
-        {activeLayout === 'half-arc-portrait' && (() => {
-          const isAllCapsName =
-            displayName === displayName.toUpperCase() && /[A-Z]/.test(displayName);
-          const editorialSerifName = isAllCapsName
-            ? displayName
-                .toLowerCase()
-                .replace(/\b\w/g, (ch: string) => ch.toUpperCase())
-            : displayName;
-          const isAllCapsRole =
-            roleTitle === roleTitle.toUpperCase() && /[A-Z]/.test(roleTitle);
-          const formattedRole = isAllCapsRole
-            ? roleTitle
-                .toLowerCase()
-                .replace(/\b\w/g, (ch: string) => ch.toUpperCase())
-            : roleTitle;
+        {activeLayout === 'half-arc-portrait' && (
+          <CreamEditorialHeroCard
+            themeVariant="cream"
+            profile={profile}
+            activeResume={activeResume}
+            socialLinks={socialLinks}
+            codingProfiles={codingProfiles}
+            isValidResumeUrl={isValidResumeUrl}
+            onNavigateSection={onNavigateSection}
+            onViewResume={onViewResume}
+            onDownloadResume={onDownloadResume}
+            onTrackClick={onTrackClick}
+          />
+        )}
 
-          const roleWords = formattedRole.trim().split(/\s+/).filter(Boolean);
-          let mobileRoleLine1 = 'PRINCIPAL';
-          let mobileRoleLine2 = 'SYSTEMS ARCHITECT';
-          if (formattedRole.includes('&')) {
-            const [firstPart, ...restParts] = formattedRole.split('&');
-            mobileRoleLine1 = `${firstPart.trim().toUpperCase()} &`;
-            mobileRoleLine2 = restParts.join('&').trim().toUpperCase() || 'ARCHITECT';
-          } else if (roleWords.length >= 3) {
-            mobileRoleLine1 = roleWords[0].toUpperCase();
-            mobileRoleLine2 = roleWords.slice(1).join(' ').toUpperCase();
-          } else if (roleWords.length === 2) {
-            mobileRoleLine1 = roleWords[0].toUpperCase();
-            mobileRoleLine2 = roleWords[1].toUpperCase();
-          } else if (roleWords.length === 1) {
-            mobileRoleLine1 = roleWords[0].toUpperCase();
-            mobileRoleLine2 = 'ENGINEER';
-          }
-
-          const mobileCity = (locationText.split(',')[0] || 'Bengaluru')
-            .trim()
-            .toUpperCase();
-          const mobileWatermarkInitial =
-            (editorialSerifName.trim().charAt(0) || 'C').toUpperCase();
-          const mobileSocialNodes = activeOrbitalLinks.slice(0, 5);
-
-          return (
-            <>
-              {/* ============================================================ */}
-              {/* MOBILE / PHONE VIEW (< lg): EDITORIAL IVORY POSTER HERO       */}
-              {/* ============================================================ */}
-              <div className="block lg:hidden mt-5 relative rounded-[28px] bg-[#FAF6F2] text-[#111318] border border-[#E7DDD3] overflow-hidden shadow-[0_24px_60px_rgba(2,6,23,0.35)]">
-                {/* Giant Subtle Monogram Watermark (Bottom-Left) */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none select-none absolute -bottom-8 -left-4 text-[190px] sm:text-[230px] font-black leading-none text-[#EFE7DF]/85 z-0"
-                >
-                  {mobileWatermarkInitial}
-                </span>
-
-                {/* Subtle Mid-Left Architectural Micro-Dot Matrix */}
-                <svg
-                  aria-hidden="true"
-                  width="36"
-                  height="48"
-                  viewBox="0 0 36 48"
-                  fill="none"
-                  className="pointer-events-none absolute left-28 sm:left-40 bottom-36 z-0 text-[#D4C7BA]"
-                >
-                  {[0, 1, 2].map((col) =>
-                    [0, 1, 2, 3].map((row) => (
-                      <circle
-                        key={`ml-${col}-${row}`}
-                        cx={col * 12 + 4}
-                        cy={row * 12 + 4}
-                        r="1.35"
-                        fill="currentColor"
-                      />
-                    ))
-                  )}
-                </svg>
-
-                {/* Top Header Strip: PORTFOLIO + Top-Right Micro-Dot Grid */}
-                <div className="relative z-20 flex items-start justify-between px-6 sm:px-8 pt-6">
-                  <span className="text-[11px] font-extrabold tracking-[0.22em] uppercase text-[#141414]">
-                    PORTFOLIO
-                  </span>
-                  <svg
-                    aria-hidden="true"
-                    width="34"
-                    height="46"
-                    viewBox="0 0 34 46"
-                    fill="none"
-                    className="pointer-events-none text-[#CFC2B5] mt-1"
-                  >
-                    {[0, 1, 2].map((col) =>
-                      [0, 1, 2, 3].map((row) => (
-                        <circle
-                          key={`tr-${col}-${row}`}
-                          cx={col * 11 + 3}
-                          cy={row * 11 + 3}
-                          r="1.3"
-                          fill="currentColor"
-                        />
-                      ))
-                    )}
-                  </svg>
-                </div>
-
-                {/* Editorial Content Column */}
-                <div className="relative z-20 px-6 sm:px-8 pt-5">
-                  <p className="text-[13.5px] font-mono font-medium tracking-[0.04em] text-[#7A5035] mb-1.5">
-                    Hello, I&rsquo;m
-                  </p>
-
-                  <h1 className="text-[36px] sm:text-[48px] font-black uppercase tracking-[-0.025em] leading-[1.03] text-[#111318]">
-                    <span className="block">{editorialSerifName}</span>
-                    <span
-                      className="block mt-1 text-[22px] sm:text-[30px] tracking-[-0.015em]"
-                      style={{
-                        color: 'transparent',
-                        WebkitTextStroke: '1.2px #18181B',
-                      }}
-                    >
-                      {mobileRoleLine1} {mobileRoleLine2}
-                    </span>
-                  </h1>
-
-                  <p className="mt-4 text-[13px] sm:text-[14px] text-[#4C4946] leading-[1.68] max-w-[33ch]">
-                    {leadIntro ||
-                      `${formattedRole}${subtitleLine ? ` — ${subtitleLine}` : ''}`}
-                  </p>
-
-                  {/* Location & Name Identity Capsule */}
-                  <div className="mt-5 inline-flex flex-col gap-0.5 rounded-2xl border border-[#DFD2C5] bg-[#FAF6F2]/92 px-4 py-2.5 max-w-full">
-                    <span className="text-[9px] font-mono font-semibold tracking-[0.14em] uppercase text-[#6D665F]">
-                      BASED IN {mobileCity}, ENGINEERING WORLDWIDE
-                    </span>
-                    <span className="text-[14px] font-bold text-[#141414] tracking-tight">
-                      {editorialSerifName}
-                    </span>
-                  </div>
-
-                  {/* Dual Pill CTAs: VIEW WORK + VIEW RESUME */}
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        onTrackClick('mobile_view_work', 'Mobile View Work CTA');
-                        onNavigateSection('projects', e);
-                      }}
-                      className="btn-unstyled min-h-[42px] px-4 py-2 rounded-full bg-[#111318] hover:bg-[#232733] text-white text-[10.5px] font-bold tracking-[0.12em] uppercase inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>VIEW WORK</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </button>
-
-                    {hasResume && profile?.downloadCtaVisible !== false ? (
-                      <a
-                        href={profile?.resumeUrl || '#'}
-                        download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
-                        onClick={(e) =>
-                          onDownloadResume(e, 'mobile_view_resume', 'Mobile View Resume')
-                        }
-                        className="btn-unstyled min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F2] hover:bg-[#111318] text-[#111318] hover:text-white border border-[#18181B]/75 text-[10.5px] font-bold tracking-[0.12em] uppercase inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <span>VIEW RESUME</span>
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <a
-                        href={profile?.secondaryCtaUrl || '#contact'}
-                        onClick={(e) => {
-                          onTrackClick('mobile_contact', 'Mobile Contact CTA');
-                          onNavigateSection('contact', e);
-                        }}
-                        className="btn-unstyled min-h-[42px] px-4 py-2 rounded-full bg-[#FAF6F2] hover:bg-[#111318] text-[#111318] hover:text-white border border-[#18181B]/75 text-[10.5px] font-bold tracking-[0.12em] uppercase inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <span>GET IN TOUCH</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Crisp Row of Circular Dark Social Icons */}
-                  {mobileSocialNodes.length > 0 && (
-                    <div className="mt-5 flex items-center gap-2.5">
-                      {mobileSocialNodes.map((node) => {
-                        const href = (node.url || '#').trim();
-                        const isInternal = href.startsWith('#') && href.length > 1;
-                        const isMailOrTel =
-                          href.startsWith('mailto:') || href.startsWith('tel:');
-                        return (
-                          <a
-                            key={`mobile-social-${node.id}`}
-                            href={href}
-                            target={isInternal || isMailOrTel ? undefined : '_blank'}
-                            rel={
-                              isInternal || isMailOrTel
-                                ? undefined
-                                : 'noopener noreferrer'
-                            }
-                            aria-label={node.label}
-                            title={node.label}
-                            onClick={(e) => {
-                              onTrackClick(
-                                `mobile_hero_${node.presetIcon || node.iconType}`,
-                                `Mobile Hero ${node.label}`
-                              );
-                              if (isInternal) {
-                                onNavigateSection(href.slice(1), e);
-                              }
-                            }}
-                            className="w-9 h-9 rounded-full bg-[#111318] hover:bg-[#2A2F3D] text-white flex items-center justify-center transition-colors shadow-[0_4px_12px_rgba(17,19,24,0.16)]"
-                          >
-                            {renderOrbitalBadgeGlyph(node)}
-                          </a>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bottom-Right Portrait Stage: Sand Halo + Concentric Arcs + Curved Text + Soft Cream Bottom Melt */}
-                <div className="relative z-10 -mt-5 sm:-mt-24 pt-6 flex justify-end">
-                  <div className="relative w-[275px] h-[285px] sm:w-[340px] sm:h-[345px] -mr-5 sm:-mr-3">
-                    {/* Concentric Fine Architectural Hairline Rings */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-5 -left-5 right-3 bottom-3 rounded-full border border-[#E5D8CB]"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-2 -left-2 right-5 bottom-5 rounded-full border border-[#E8DDD2]"
-                    />
-
-                    {/* Curved SVG Arc Typography: SYSTEMS · ENGINEERING · IMPACT */}
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 320 320"
-                      className="pointer-events-none absolute -top-10 -left-8 w-[330px] h-[330px] sm:w-[390px] sm:h-[390px] z-20"
-                    >
-                      <defs>
-                        <path
-                          id="mobileHeroArcTextPath"
-                          d="M 48,160 A 118,118 0 0,1 274,116"
-                        />
-                      </defs>
-                      <text
-                        fill="#8A7A6C"
-                        fontSize="8.5"
-                        fontWeight="600"
-                        letterSpacing="3.4"
-                        className="font-mono uppercase"
-                      >
-                        <textPath href="#mobileHeroArcTextPath" startOffset="36%">
-                          SYSTEMS · ARCHITECTURE · IMPACT
-                        </textPath>
-                      </text>
-                    </svg>
-
-                    {/* Soft Warm Sand Circular Disc Backdrop */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-3 left-2 right-5 bottom-6 rounded-full bg-[#EADACD]"
-                    />
-
-                    {/* Frameless Studio Portrait Cutout */}
-                    <div className="relative z-10 w-full h-full flex items-end justify-center pr-4">
-                      {portraitSrc && !imgFailed ? (
-                        <img
-                          src={isLocalCutoutPortrait ? '/assets/aistudio/chandru_portrait_cutout_sm.webp' : portraitSrc}
-                          srcSet={portraitSrcSet}
-                          sizes="(max-width: 640px) 254px, 315px"
-                          width={400}
-                          height={446}
-                          alt={displayName}
-                          loading="eager"
-                          decoding="sync"
-                          fetchPriority="high"
-                          referrerPolicy="no-referrer"
-                          onError={() => setImgFailed(true)}
-                          className="w-[92%] h-[94%] object-contain object-bottom drop-shadow-[0_10px_22px_rgba(30,24,18,0.14)]"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-6xl font-black text-[#111318]/25">
-                          {initials || 'CM'}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Soft Archival Cream Bottom Melt Fade */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20 z-20 bg-gradient-to-t from-[#FAF6F2] via-[#FAF6F2]/80 to-transparent"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* ============================================================ */}
-              {/* DESKTOP VIEW (>= lg): DARK HALF-ARC STUDIO PORTRAIT HERO     */}
-              {/* ============================================================ */}
-              <div className="hidden lg:block mt-6 sm:mt-8 relative rounded-3xl bg-[#222533] border border-white/[0.08] overflow-hidden shadow-2xl min-h-[560px] lg:min-h-[640px]">
-                {/* Subtle Architectural Concentric Corner Arcs (Top-Left & Bottom-Left) */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-44 -left-44 w-[380px] h-[380px] rounded-full border border-white/[0.055]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-28 -left-28 w-[250px] h-[250px] rounded-full border border-white/[0.055]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-48 -left-40 w-[360px] h-[360px] rounded-full border border-white/[0.055]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-32 -left-24 w-[240px] h-[240px] rounded-full border border-white/[0.055]"
-                />
-
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[560px] lg:min-h-[650px]">
-                {/* Left 5 Cols: Playfair Editorial Serif Lockup + Crisp Subtitle + High-Contrast CTAs + Clean Play Ring */}
-                <div className="lg:col-span-5 xl:col-span-5 flex flex-col justify-between gap-8 px-6 sm:px-10 lg:px-14 xl:px-16 py-10 sm:py-14 relative z-30">
-                  <div className="space-y-6 my-auto">
-                    <div className="space-y-1">
-                      <p
-                        className="hero-editorial-serif text-4xl sm:text-5xl lg:text-[60px] font-bold text-white tracking-[-0.01em] leading-[1.08]"
-                        style={{ fontFamily: 'var(--font-serif-editorial)' }}
-                      >
-                        Hello! I&rsquo;m
-                      </p>
-                      <div className="inline-block">
-                        <h1
-                          className="hero-editorial-serif text-5xl sm:text-6xl lg:text-[72px] font-bold text-white tracking-[-0.015em] leading-[1.05] text-balance"
-                          style={{ fontFamily: 'var(--font-serif-editorial)' }}
-                        >
-                          {editorialSerifName}
-                        </h1>
-                        {/* Hand-Drawn Double-Wave Underline Tucked Under Right Side of Name */}
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 210 18"
-                          fill="none"
-                          className="w-36 sm:w-48 h-4 mt-1.5 ml-auto text-white/40"
-                        >
-                          <path
-                            d="M4 13C24 4 45 14 68 8C91 2 114 14 138 7C162 1 184 12 206 6"
-                            stroke="currentColor"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </div>
-                    </div>
-
-                    {/* Crisp, Legible Editorial Subtitle */}
-                    <p className="text-sm sm:text-[15.5px] text-slate-200/90 leading-[1.7] max-w-[40ch] font-normal">
-                      {leadIntro || `${formattedRole}${subtitleLine ? ` — ${subtitleLine}` : ''}`}
-                    </p>
-
-                    {/* High-Contrast Outlined Pill "Download CV" + Crisp "Get in Touch" Pill */}
-                    <div className="pt-2 flex flex-wrap items-center gap-4">
-                      {hasResume && profile?.downloadCtaVisible !== false ? (
-                        <a
-                          href={profile?.resumeUrl || '#'}
-                          download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
-                          onClick={(e) =>
-                            onDownloadResume(e, 'resume_download_halfarc', 'Get Resume')
-                          }
-                          className="min-h-[54px] px-9 py-3.5 rounded-full bg-white/[0.07] hover:bg-white text-white hover:text-[#1c1f2e] border border-white/30 hover:border-white text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
-                        >
-                          <span>
-                            {profile?.resumeDownloadText ||
-                              profile?.downloadCtaText ||
-                              'Get Resume'}
-                          </span>
-                          <Download className="w-4 h-4" />
-                        </a>
-                      ) : (
-                        <a
-                          href={profile?.secondaryCtaUrl || '#contact'}
-                          onClick={(e) => {
-                            onTrackClick('contact_halfarc', 'Hire Me Click (Half-Arc)');
-                            onNavigateSection('contact', e);
-                          }}
-                          className="min-h-[54px] px-9 py-3.5 rounded-full bg-white/[0.07] hover:bg-white text-white hover:text-[#1c1f2e] border border-white/30 hover:border-white text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0 shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
-                        >
-                          <span>{profile?.secondaryCtaText || 'Hire Me'}</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </a>
-                      )}
-
-                      <a
-                        href={profile?.secondaryCtaUrl || '#contact'}
-                        onClick={(e) => {
-                          onTrackClick('hire_pill_halfarc', 'Hire Me Click (Half-Arc)');
-                          onNavigateSection('contact', e);
-                        }}
-                        className="min-h-[54px] px-7 py-3.5 rounded-full bg-white/[0.03] hover:bg-white/[0.12] border border-white/25 hover:border-white/55 text-white text-sm font-medium inline-flex items-center gap-2 transition-all duration-200 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <span>{profile?.secondaryCtaText || 'Get in Touch'}</span>
-                        <span aria-hidden="true">&raquo;</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Signature Bottom-Left Clean Concentric Play Circle (btn-unstyled = Zero Green Glow Box) */}
-                  <div className="pt-4 flex flex-wrap items-center gap-7">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        onTrackClick('explore_circle_halfarc', 'Explore Projects Circle');
-                        onNavigateSection('projects', e);
-                      }}
-                      className="btn-unstyled group inline-flex items-center gap-3.5 text-left bg-transparent border-0 p-0 shadow-none focus-visible:outline-none cursor-pointer"
-                    >
-                      <span className="w-[62px] h-[62px] rounded-full border border-white/25 group-hover:border-white/55 flex items-center justify-center transition-colors shrink-0">
-                        <span className="w-[46px] h-[46px] rounded-full bg-[#2b2e3e] group-hover:bg-white text-white group-hover:text-[#1f2230] border border-white/55 flex items-center justify-center transition-all duration-200 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
-                          <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                        </span>
-                      </span>
-                      <span className="text-sm font-semibold text-slate-100 group-hover:text-white transition-colors whitespace-nowrap">
-                        {profile?.primaryCtaText || 'Explore Engineering'}
-                      </span>
-                    </button>
-
-                    {hasResume && profile?.resumeCtaVisible !== false && (
-                      <a
-                        href={profile?.resumeUrl || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => onViewResume(e, 'resume_view_halfarc', 'View Resume')}
-                        className="text-sm font-medium text-slate-200 hover:text-white inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Eye className="w-4 h-4 text-slate-300" />
-                        <span>{profile?.resumeCtaText || 'View Resume'}</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right 7 Cols: PORTRAIT & WIDE SWEEPING CONCENTRIC HALF-ARC (Reference-Matched Proportions) */}
-                <div className="lg:col-span-7 xl:col-span-7 relative self-stretch min-h-[470px] sm:min-h-[550px] lg:min-h-[650px] overflow-hidden orbit-stage">
-                  {/* LAYER 1 (z-10 — BEHIND PORTRAIT): BIG WIDE CONCENTRIC HALF-ARC SWEEPING FROM UPPER HEAD ALL THE WAY TO BOTTOM EDGE */}
-                  <div
-                    className="pointer-events-none absolute left-[42%] sm:left-[41%] lg:left-[40%] top-[65%] -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] sm:w-[600px] sm:h-[600px] lg:w-[690px] lg:h-[690px] xl:w-[760px] xl:h-[760px] z-10"
-                    style={{
-                      WebkitMaskImage:
-                        'linear-gradient(to right, transparent 0%, transparent 48%, rgba(0,0,0,0.45) 54%, #000 62%, #000 100%)',
-                      maskImage:
-                        'linear-gradient(to right, transparent 0%, transparent 48%, rgba(0,0,0,0.45) 54%, #000 62%, #000 100%)',
-                    }}
-                    aria-label="Half-arc rotating professional links"
-                  >
-                    {/* Outer Concentric Hairline Ring (Sweeps Wide Beyond Shoulder to Bottom Edge) */}
-                    <div
-                      aria-hidden="true"
-                      className="orbit-ring-cw-outer absolute inset-0 rounded-full border border-white/[0.07]"
-                    >
-                      <svg viewBox="0 0 760 760" className="w-full h-full" fill="none">
-                        <circle
-                          cx="380"
-                          cy="380"
-                          r="378"
-                          stroke="rgba(255,255,255,0.16)"
-                          strokeWidth="1"
-                          strokeDasharray="110 2270"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </div>
-
-                    {/* Primary Rotating Semicircle Track (Wide Clearance Outside Head & Shoulder) */}
-                    <div
-                      className="orbit-ring-cw absolute inset-[8.5%] rounded-full border border-white/[0.15]"
-                      style={{ animationDuration: `${halfArcDurationSec}s` }}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 630 630"
-                        className="pointer-events-none absolute inset-0 w-full h-full"
-                        fill="none"
-                      >
-                        <circle
-                          cx="315"
-                          cy="315"
-                          r="313"
-                          stroke="rgba(255,255,255,0.3)"
-                          strokeWidth="1.2"
-                          strokeDasharray="130 1840"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-
-                      {halfArcOrbitSlots.map((node, idx) => {
-                        const angleDeg = (idx * 360) / halfArcOrbitSlots.length - 55;
-                        const rad = (angleDeg * Math.PI) / 180;
-                        const leftPct = 50 + 50 * Math.cos(rad);
-                        const topPct = 50 + 50 * Math.sin(rad);
-
-                        return (
-                          <div
-                            key={`halfarc-${node.id}-${idx}`}
-                            className="absolute z-30 pointer-events-auto"
-                            style={{
-                              left: `${leftPct}%`,
-                              top: `${topPct}%`,
-                              transform: 'translate(-50%, -50%)',
-                            }}
-                          >
-                            <div
-                              className="orbit-item-counter-cw"
-                              style={{ animationDuration: `${halfArcDurationSec}s` }}
-                            >
-                              <OrbitalBadgeAnchor
-                                node={node}
-                                sizeClass="w-11 h-11 sm:w-[50px] sm:h-[50px]"
-                                tooltipPosition="top"
-                                borderToneClass="border-white/65"
-                                trackPrefix="halfarc"
-                                onTrackClick={onTrackClick}
-                                onNavigateSection={onNavigateSection}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Inner Clean Solid Concentric Hairline Arc */}
-                    <div
-                      aria-hidden="true"
-                      className="orbit-ring-ccw-slow absolute inset-[17.5%] rounded-full border border-white/[0.08]"
-                    />
-                  </div>
-
-                  {/* LAYER 2 (z-20 — FRAMELESS STUDIO PORTRAIT SLIGHTLY LARGER & NUDGED LEFT TO FRAME CLEANLY INSIDE THE ARC) */}
-                  <div className="pointer-events-none select-none absolute bottom-0 left-[39%] sm:left-[38%] lg:left-[36%] xl:left-[35%] -translate-x-1/2 z-20 w-[330px] sm:w-[430px] lg:w-[495px] xl:w-[535px] h-[425px] sm:h-[515px] lg:h-[565px] xl:h-[595px] bg-transparent border-0 rounded-none shadow-none flex items-end justify-center">
-                    {portraitSrc && !imgFailed ? (
-                      <img
-                        src={portraitSrc}
-                        srcSet={portraitSrcSet}
-                        sizes="(max-width: 1280px) 495px, 535px"
-                        width={560}
-                        height={624}
-                        alt={displayName}
-                        loading="eager"
-                        decoding="sync"
-                        fetchPriority="high"
-                        referrerPolicy="no-referrer"
-                        onLoad={(e) => {
-                          const img = e.currentTarget;
-                          if (img.naturalWidth && img.naturalHeight) {
-                            setIsLandscapeImg(img.naturalWidth / img.naturalHeight > 1.28);
-                          }
-                        }}
-                        onError={() => setImgFailed(true)}
-                        className="w-full h-full object-contain object-bottom bg-transparent border-0 rounded-none drop-shadow-[0_14px_30px_rgba(0,0,0,0.45)]"
-                      />
-                    ) : (
-                      <div
-                        className="w-full h-full flex items-center justify-center bg-transparent text-7xl font-bold text-white/35"
-                        style={{ fontFamily: 'var(--font-serif-editorial)' }}
-                      >
-                        {initials || 'CM'}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-            </>
-          );
-        })()}
+        {/* ================================================================ */}
+        {/* SEPARATE LAYOUT (CLASSIC PIC 1): DARK HALF-ARC PORTRAIT          */}
+        {/* ================================================================ */}
+        {activeLayout === 'dark-half-arc' && (
+          <CreamEditorialHeroCard
+            themeVariant="dark-slate"
+            profile={profile}
+            activeResume={activeResume}
+            socialLinks={socialLinks}
+            codingProfiles={codingProfiles}
+            isValidResumeUrl={isValidResumeUrl}
+            onNavigateSection={onNavigateSection}
+            onViewResume={onViewResume}
+            onDownloadResume={onDownloadResume}
+            onTrackClick={onTrackClick}
+          />
+        )}
 
         {/* ================================================================ */}
         {/* REFERENCE LAYOUT 0: ORBITAL EDITORIAL (Full 360 Rotating Rings)  */}
@@ -2871,6 +2338,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
         {/* Quiet Optional Full Biography & Core Domains Drawer for the Focused Hero Layouts */}
         {(activeLayout === 'half-arc-portrait' ||
+          activeLayout === 'dark-half-arc' ||
           activeLayout === 'orbital-editorial' ||
           activeLayout === 'studio-obsidian' ||
           activeLayout === 'monochrome-spotlight' ||
