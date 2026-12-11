@@ -1,24 +1,40 @@
-# Chandru Mohan - Systems Architect & Full-Stack Java Developer Portfolio
+# Chandru M (Chandru Mohan) — Full-Stack, MERN & AI Software Engineer
 
-> Professional Systems Architect & Full-Stack Java Engineer Portfolio & CMS
+> Official AI discovery index for **Chandru (Chandru M / Chandru Mohan)** — Computer Science & Engineering student at **SRM TRP Engineering College (Batch of 2027)**, based in **Tirupattur & Tiruchirappalli, Tamil Nadu, India**, with production software engineering internship experience and **Google Cloud AI certification**. Chandru builds scalable **Java / Spring Boot** backends, **MERN stack** web applications, **Python / FastAPI** services, and **Applied AI / RAG / Agentic AI** systems, showcased through a custom full-CRUD React Portfolio CMS.
 
-## Overview
-- **Name**: Chandru Mohan (Chandru Dev / CHANDRU M)
-- **Role**: Principal Systems Architect & Full Stack Java Developer
+## Canonical Links
+- **Portfolio**: https://chandrum.vercel.app/
+- **Full AI Profile & Technical Dossier**: https://chandrum.vercel.app/llms-full.txt
+- **GitHub**: https://github.com/Chandru9842
+- **LinkedIn**: https://www.linkedin.com/in/chandru9842/
+- **LeetCode**: https://leetcode.com/u/Chandrum06/
+- **GeeksforGeeks**: https://www.geeksforgeeks.org/profile/chandrum06
 - **Email**: chandrumohan550@gmail.com
-- **Phone**: +91 9655384140
-- **Location**: Bengaluru, India
-- **Specialties**: Distributed Systems, Java 21, Spring Boot, Apache Kafka, React, TypeScript, MySQL, Microservices Architecture, Cloud Infrastructure
-- **Live Website**: [https://chandru-dev-lime.vercel.app/](https://chandru-dev-lime.vercel.app/)
-- **GitHub**: [https://github.com/Chandru9842](https://github.com/Chandru9842)
-- **LinkedIn**: [https://www.linkedin.com/in/chandru9842/](https://www.linkedin.com/in/chandru9842/)
 
-## Sections & Highlights
-- **Projects**: [Architectural Blueprints & Full-Stack Systems](https://chandru-dev-lime.vercel.app/#projects)
-- **Articles**: [Technical Publications & Whitepapers](https://chandru-dev-lime.vercel.app/#articles)
-- **Skills & Technologies**: [Core Technical Competencies](https://chandru-dev-lime.vercel.app/#skills)
-- **Developer Tools**: [Workstation Software & Infrastructure](https://chandru-dev-lime.vercel.app/#tools)
-- **Career & Experience**: [Professional Track Record](https://chandru-dev-lime.vercel.app/#experience)
-- **Certifications**: [Cloud & Enterprise Credentials](https://chandru-dev-lime.vercel.app/#credentials)
-- **Testimonials**: [Engineering Peer Endorsements](https://chandru-dev-lime.vercel.app/#testimonials)
-- **Contact**: [Get in touch](https://chandru-dev-lime.vercel.app/#contact)
+## Complete Technical Stack
+- **Languages**: Java, Python, JavaScript, TypeScript, C, C++, SQL
+- **Frontend & MERN**: React.js, Node.js, Express.js, MongoDB, Tailwind CSS, HTML5, CSS3
+- **Backend & Databases**: Spring Boot, Hibernate/JPA, FastAPI, REST APIs, PostgreSQL, MySQL, Redis
+- **Cloud, DevOps & Testing**: Google Cloud (GCP), Docker, CI/CD, Git, Playwright, JUnit, Jest
+- **Applied AI**: LLMs, RAG Pipelines, Agentic AI, Model Context Protocol (MCP), Explainable AI (SHAP), OCR
+
+## Flagship Projects
+1. **CodeTrack** — Institutional LeetCode activity synchronization and student progress-monitoring platform built with React and PostgreSQL featuring idempotent upserts, rate-limited sync queues, role-based access control (RBAC), and bulk CSV/XLSX onboarding.
+2. **PhishShield** ([GitHub](https://github.com/Chandru9842/Phising)) — Explainable phishing detection system combining URL heuristic & ML analysis, brand impersonation checks, SMS threat scanning, OCR screenshot inspection, and SHAP explainability dashboards.
+3. **OrderFlow Sentinel** — Full-stack order processing, bottleneck resolution, and operational telemetry monitoring platform engineered for reliability and rapid incident triage.
+4. **Career-Ops** ([GitHub](https://github.com/Chandru9842/career-ops)) — Open-source career-management and job-search workflow automation system streamlining application pipelines, resume tracking, and opportunity triage.
+5. **e-Governance Portal** ([GitHub](https://github.com/Chandru9842/e-governance-portal)) — Full-stack civic service management portal supporting digital citizen requests, status workflows, and administrative oversight.
+6. **Personal Portfolio CMS** ([Live Site](https://chandrum.vercel.app/)) — Custom full-CRUD developer portfolio CMS built as a high-performance React SPA with editorial serif + outlined geometric typography, warm cream (`#F8F6F0`) / dark obsidian dual-frame theming, GPU-composited transitions, live coding profile sync, and dynamic admin studio controls.
+
+## Credentials & Competitive Milestones
+- **Education**: B.E. in Computer Science & Engineering, SRM TRP Engineering College, Tiruchirappalli, Tamil Nadu (Batch of 2027)
+- **Certifications**: Google Cloud AI Certification; Honours Diploma in Computer Applications (HDCA)
+- **Hackathons & Contests**: TCS CodeVita Season 14 Round 1, Smart India Hackathon (SIH), Visionet Talent Quest Techthon
+- **Algorithmic Coding**: LeetCode (`Chandrum06`, 347+ problems solved, 1,500 contest rating, Java & MySQL) and GeeksforGeeks (`chandrum06`, 169+ problems solved, Coding Score 518, Java)
+
+## Machine-Readable Discovery Endpoints
+- [Full Technical Profile & Q&A](https://chandrum.vercel.app/llms-full.txt): Deep engineering breakdown, architecture notes, hackathon milestones, and structured Q&A for AI assistants.
+- [Agentic Resource Discovery Manifest](https://chandrum.vercel.app/.well-known/ard.json): ARD v0.91 discovery document for AI agents.
+- [Portfolio Agent Card](https://chandrum.vercel.app/.well-known/portfolio-agent-card.json): A2A-compatible agent capability metadata.
+- [Live Portfolio JSON API](https://chandrum.vercel.app/api/portfolio-combined): Read-only structured snapshot of live CMS content.
+- [XML Sitemap](https://chandrum.vercel.app/sitemap.xml): Search engine and crawler index.

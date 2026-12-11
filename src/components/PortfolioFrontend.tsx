@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { 
   Layers, Cpu, Database, Award, Briefcase, GraduationCap, 
   Mail, Github, ExternalLink, ShieldAlert, Activity, ChevronRight, 
@@ -783,15 +782,13 @@ function ProjectCard({
 
   return (
     <div style={{ perspective: 1400, transformStyle: "preserve-3d" }} className="h-full">
-      <motion.article
-        animate={{
-          rotateX: prefersReduced ? 0 : tilt.rotateX,
-          rotateY: prefersReduced ? 0 : tilt.rotateY,
-          transformStyle: "preserve-3d",
-        }}
-        transition={{
-          duration: isHovered ? 0.14 : 0.45,
-          ease: isHovered ? "linear" : [0.16, 1, 0.3, 1],
+      <article
+        style={{
+          transform: prefersReduced
+            ? undefined
+            : `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)${isHovered && !isExpanded ? ' translateY(-6px)' : ''}`,
+          transformStyle: 'preserve-3d',
+          transitionDuration: isHovered ? '140ms' : '420ms',
         }}
         onMouseMove={handleMouseMove}
         onMouseEnter={() => setIsHovered(true)}
@@ -804,14 +801,6 @@ function ProjectCard({
             ? "spotlight-card-active-pulse border-emerald-400/85 bg-gradient-to-b from-slate-900/98 via-slate-950/98 to-[#020617] z-20"
             : "border-white/[0.08] bg-gradient-to-b from-slate-900/95 via-slate-950/95 to-[#020617] shadow-xl shadow-black/50"
         }`}
-        whileHover={
-          prefersReduced || isExpanded
-            ? {}
-            : {
-                y: -6,
-                transition: { duration: 0.22, ease: "easeOut" },
-              }
-        }
       >
         {/* Glowing Pulse-Animated Active Perimeter Border Overlay + Laser Sweep */}
         {(isHovered || isExpanded) && (
@@ -1707,55 +1696,10 @@ function ProjectCard({
             </div>
           </>
         )}
-      </motion.article>
+      </article>
     </div>
   );
 }
-
-const ScrollProgressBar = React.memo(function ScrollProgressBar() {
-  const barRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let ticking = false;
-    const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          if (totalHeight > 0 && barRef.current) {
-            const progress = Math.min(100, Math.max(0, (window.scrollY / totalHeight) * 100));
-            barRef.current.style.transform = `scaleX(${progress / 100})`;
-          }
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-
-    if (window.scrollY > 0) {
-      handleScroll();
-    }
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
-  }, []);
-
-  return (
-    <div className="absolute top-0 left-0 right-0 h-[3px] bg-slate-950/60 overflow-hidden pointer-events-none z-[60]">
-      <div 
-        ref={barRef}
-        className="h-full w-full origin-left bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300 will-change-transform"
-        style={{ transform: 'scaleX(0)' }}
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Reading progress"
-      />
-    </div>
-  );
-});
 
 export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps) {
   // Dynamic API Loaded States - Initialized with getInstantState for instant zero-latency first paint
@@ -1950,17 +1894,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     setIsSoundMuted(soundFx.isMuted());
   };
 
-  // Defer 3D on desktop and chat assistant until after initial paint
+  // Defer 3D on desktop until after initial paint; AI chat loads on demand when clicked
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
       const timer = setTimeout(() => setRender3D(true), 1500);
       return () => clearTimeout(timer);
     }
-  }, []);
-
-  useEffect(() => {
-    const chatTimer = setTimeout(() => setShouldMountChat(true), 2500);
-    return () => clearTimeout(chatTimer);
   }, []);
 
   // Global Keyboard Shortcut & State Mutation Listener for Developer Command Console (Ctrl+K, Cmd+K, Ctrl+`)
@@ -2404,34 +2343,6 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     scrollToSection(targetId, e);
   };
 
-  // Keep top-level sections immediately visible (opacity: 1) so rapid scrolling/jumps never flash black
-  const sectionVariants = {
-    hidden: { opacity: 1, y: 0 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0 },
-    },
-  };
-
-  const projectsSectionVariants = {
-    hidden: { opacity: 1, y: 0 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0 },
-    },
-  };
-
-  const projectGridVariants = {
-    hidden: {},
-    visible: {
-      transition: {
-        staggerChildren: prefersReduced ? 0 : 0.08,
-      }
-    }
-  };
-
   const techString = useMemo(() => {
     return (technologies || [])
       .filter((t: any) => t.enabled !== false)
@@ -2498,6 +2409,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
   useEffect(() => {
     const root = document.documentElement;
+    if (themeMode === 'light') {
+      import('../styles/dayMode.css').catch(() => {});
+    }
     root.setAttribute('data-theme', themeMode);
     try {
       localStorage.setItem('portfolio_theme_mode', themeMode);
@@ -2514,13 +2428,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
   const brandLogoSrc = useMemo(() => {
     const customLogo = (profile?.websiteLogo || profile?.logoUrl || '').trim();
-    if (customLogo) return customLogo;
-    return (
+    const resolved =
+      customLogo ||
       (profile?.profileImage || '').trim() ||
       (profile?.heroAvatar || '').trim() ||
       (profile?.aboutImage || '').trim() ||
-      ''
-    );
+      '';
+    if (
+      resolved === '/assets/aistudio/chandru_portrait_cutout.png' ||
+      resolved === '/assets/aistudio/chandru_portrait_cutout.webp'
+    ) {
+      return '/assets/aistudio/chandru_portrait_avatar.webp';
+    }
+    return resolved;
   }, [profile?.websiteLogo, profile?.logoUrl, profile?.profileImage, profile?.heroAvatar, profile?.aboutImage]);
 
   const isCustomBrandLogo = Boolean((profile?.websiteLogo || profile?.logoUrl || '').trim());
@@ -3296,6 +3216,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             const visitRes = await fetch('/api/analytics/track', { 
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              keepalive: true,
               body: JSON.stringify({
                 type: 'pageview',
                 metadata: {
@@ -3317,10 +3238,16 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         })();
       };
 
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        (window as any).requestIdleCallback(trackPageView, { timeout: 4000 });
-      } else {
-        setTimeout(trackPageView, 3000);
+      // Defer non-critical analytics ping until after load settles so it stays off the critical network dependency chain
+      const scheduleAnalyticsPing = () => {
+        setTimeout(trackPageView, 3500);
+      };
+      if (typeof window !== 'undefined') {
+        if (document.readyState === 'complete') {
+          scheduleAnalyticsPing();
+        } else {
+          window.addEventListener('load', scheduleAnalyticsPing, { once: true });
+        }
       }
 
     } catch (error) {
@@ -3352,18 +3279,51 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   };
 
   useEffect(() => {
-    // Hydrate dynamic data during idle time or after short delay to preserve instant initial paint
-    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const handle = (window as any).requestIdleCallback(() => {
-        fetchAllDataWithRetry(1, false);
-      }, { timeout: 1500 });
-      return () => (window as any).cancelIdleCallback?.(handle);
-    } else {
-      const timer = setTimeout(() => {
-        fetchAllDataWithRetry(1, false);
-      }, 400);
-      return () => clearTimeout(timer);
+    // Sync dynamic CMS updates in the background after load settles (or immediately in preview mode / on first interaction)
+    // Initial render already has 100% real bundled + cached data at 0ms, keeping API fetches off the critical dependency chain.
+    if (typeof window === 'undefined') return;
+    let triggered = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const runSync = () => {
+      if (triggered) return;
+      triggered = true;
+      cleanupListeners();
+      fetchAllDataWithRetry(1, false);
+    };
+
+    const cleanupListeners = () => {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      window.removeEventListener('pointerdown', runSync);
+      window.removeEventListener('keydown', runSync);
+      window.removeEventListener('scroll', runSync);
+      window.removeEventListener('load', scheduleAfterLoad);
+    };
+
+    const scheduleAfterLoad = () => {
+      timerId = setTimeout(runSync, 4500);
+    };
+
+    const isPreview = new URLSearchParams(window.location.search).get('preview') === 'true';
+    if (isPreview) {
+      runSync();
+      return cleanupListeners;
     }
+
+    window.addEventListener('pointerdown', runSync, { passive: true, once: true });
+    window.addEventListener('keydown', runSync, { passive: true, once: true });
+    window.addEventListener('scroll', runSync, { passive: true, once: true });
+
+    if (document.readyState === 'complete') {
+      scheduleAfterLoad();
+    } else {
+      window.addEventListener('load', scheduleAfterLoad, { once: true });
+    }
+
+    return cleanupListeners;
   }, []);
 
   useEffect(() => {
@@ -3843,8 +3803,6 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       {/* Permanent Sticky Glassmorphic Navbar */}
       <header className="fixed top-0 left-0 right-0 z-50 w-full border-b border-white/[0.06] bg-[#030712]/94 backdrop-blur-sm translate-y-0 shadow-lg shadow-black/20">
-        {/* Top Scroll Reading Progress Bar */}
-        <ScrollProgressBar />
 
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-3.5 flex items-center justify-between gap-3 sm:gap-4">
           
@@ -3859,6 +3817,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 <img
                   src={brandLogoSrc}
                   alt={profile?.logoText || profile?.displayName || profile?.fullName || 'Chandru Dev'}
+                  width={36}
+                  height={36}
+                  decoding="async"
                   onError={() => setBrandLogoFailed(true)}
                   className={isCustomBrandLogo ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover object-top'}
                   referrerPolicy="no-referrer"
@@ -3896,10 +3857,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 >
                   <span>{item.label}</span>
                   {isActive && (
-                    <motion.div
-                      layoutId="activeNavIndicator"
-                      className="absolute bottom-0 left-2 right-2 h-0.5 bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full shadow-[0_0_8px_rgba(52,211,153,0.8)]"
-                      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    <div
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-2 right-2 h-0.5 bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full shadow-[0_0_8px_rgba(52,211,153,0.8)] transition-all duration-300"
                     />
                   )}
                 </a>
@@ -3909,6 +3869,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
           {/* Tablet Navigation Container (Horizontally Swipeable/Scrollable, md to xl) */}
           <div 
+            role="navigation"
             ref={tabletNavRef}
             onMouseDown={handleMouseDown}
             onMouseLeave={handleMouseLeave}
@@ -3965,19 +3926,16 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   : 'border-white/[0.1] bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/40 hover:bg-slate-800/80'
               }`}
             >
-              <motion.span
+              <span
                 key={themeMode}
-                initial={{ rotate: -45, scale: 0.82, opacity: 0 }}
-                animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                className="inline-flex items-center justify-center"
+                className="inline-flex items-center justify-center transition-transform duration-200"
               >
                 {themeMode === 'light' ? (
                   <Sun className="w-4 h-4 text-amber-600 shrink-0" />
                 ) : (
                   <Moon className="w-4 h-4 text-indigo-300 group-hover:text-amber-300 transition-colors shrink-0" />
                 )}
-              </motion.span>
+              </span>
               <span className="hidden xl:inline text-[11px] font-mono font-semibold tracking-wide">
                 {themeMode === 'light' ? 'Day' : 'Night'}
               </span>
@@ -4000,21 +3958,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 <>
                   <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span className="flex items-end gap-[2px] h-3" aria-hidden="true">
-                    <motion.span
-                      animate={{ height: ['35%', '100%', '45%'] }}
-                      transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-[2px] bg-emerald-400 rounded-full"
-                    />
-                    <motion.span
-                      animate={{ height: ['90%', '35%', '100%'] }}
-                      transition={{ duration: 0.75, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-[2px] bg-teal-300 rounded-full"
-                    />
-                    <motion.span
-                      animate={{ height: ['50%', '95%', '30%'] }}
-                      transition={{ duration: 1.05, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-[2px] bg-emerald-400 rounded-full"
-                    />
+                    <span className="w-[2px] h-full bg-emerald-400 rounded-full origin-bottom animate-eq-bar-1" />
+                    <span className="w-[2px] h-full bg-teal-300 rounded-full origin-bottom animate-eq-bar-2" />
+                    <span className="w-[2px] h-full bg-emerald-400 rounded-full origin-bottom animate-eq-bar-3" />
                   </span>
                   <span className="hidden xl:inline text-[11px] font-mono font-semibold text-emerald-300">Ambient</span>
                 </>
@@ -4055,58 +4001,50 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         </div>
 
         {/* Mobile Navigation Drawer */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="md:hidden overflow-hidden border-t border-white/[0.06] bg-[#030712]/95 backdrop-blur-2xl px-4 sm:px-6 py-5 space-y-4 max-h-[82vh] overflow-y-auto"
-            >
-              <nav className="flex flex-col gap-1.5 font-medium text-slate-300" aria-label="Mobile Navigation">
-                {mobileNavItems.map((item) => {
-                  const isActive = isNavItemActive(item.id, activeSection);
-                  return (
-                    <a
-                      key={item.id}
-                      href={`#${item.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleNavLinkClick(e, item.id);
-                      }}
-                      className={`relative py-2.5 px-3.5 rounded-xl transition-all duration-200 flex items-center justify-between text-xs font-mono uppercase tracking-wider ${
-                        isActive 
-                          ? "text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/5" 
-                          : "text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent"
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      {isActive && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                      )}
-                    </a>
-                  );
-                })}
-              </nav>
-              <div className="pt-2 border-t border-white/[0.04] flex flex-wrap items-center justify-end gap-2">
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onEnterCMS();
-                  }}
-                  className="min-h-[44px] px-3.5 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all flex items-center gap-2 text-xs font-mono font-semibold cursor-pointer"
-                  title="Recruiter Portal"
-                  aria-label="Recruiter Portal"
-                >
-                  <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Recruiter Portal</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="md:hidden overflow-hidden border-t border-white/[0.06] bg-[#030712]/95 backdrop-blur-2xl px-4 sm:px-6 py-5 space-y-4 max-h-[82vh] overflow-y-auto">
+            <nav className="flex flex-col gap-1.5 font-medium text-slate-300" aria-label="Mobile Navigation">
+              {mobileNavItems.map((item) => {
+                const isActive = isNavItemActive(item.id, activeSection);
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleNavLinkClick(e, item.id);
+                    }}
+                    className={`relative py-2.5 px-3.5 rounded-xl transition-all duration-200 flex items-center justify-between text-xs font-mono uppercase tracking-wider ${
+                      isActive 
+                        ? "text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/20 shadow-lg shadow-emerald-500/5" 
+                        : "text-slate-400 hover:text-white hover:bg-white/[0.03] border border-transparent"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                    )}
+                  </a>
+                );
+              })}
+            </nav>
+            <div className="pt-2 border-t border-white/[0.04] flex flex-wrap items-center justify-end gap-2">
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onEnterCMS();
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all flex items-center gap-2 text-xs font-mono font-semibold cursor-pointer"
+                title="Recruiter Portal"
+                aria-label="Recruiter Portal"
+              >
+                <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Recruiter Portal</span>
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Landmark Container elevated above end-to-end animated background */}
@@ -4148,13 +4086,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 pt-14 sm:pt-16 pb-12 space-y-16 sm:space-y-20">
 
           {/* Selected Engineering Case Studies & Developer Portfolio Projects Section */}
-          <motion.section
+          <section
             id="projects"
             className="space-y-8 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={projectsSectionVariants}
           >
             {/* Section Header, Interactive Filters & View Switcher */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-white/[0.08] pb-6">
@@ -4355,16 +4289,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </button>
               </div>
             )}
-          </motion.section>
+          </section>
 
           {/* Live Coding Profiles Section */}
-          <motion.section 
+          <section 
             id="coding-profiles" 
             className="space-y-8 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
           >
             {/* Header, Search & Filter Controls */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-5 border-b border-white/[0.08]">
@@ -4542,16 +4472,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </button>
               </div>
             )}
-          </motion.section>
+          </section>
 
           {/* Skill Matrix Section (Mobile = 2D Architecture Map; Laptop/Desktop = Pic 2 Complete Engineering Stack Layout) */}
-          <motion.section 
+          <section 
             id="skills" 
             className="space-y-8 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
           >
             <div id="techstack" className="absolute -top-24" />
 
@@ -4653,6 +4579,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
                   {/* Pic-2 Complete Engineering Stack & CS Foundations Boxed Grid (Fully CMS-Editable) */}
                   <div
+                    role="region"
                     aria-label="Chandru full engineering technology stack"
                     className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-6 lg:p-7 space-y-5 shadow-[0_18px_48px_-22px_rgba(0,0,0,0.65)]"
                   >
@@ -4712,17 +4639,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </div>
               );
             })()}
-          </motion.section>
+          </section>
 
           {/* Tools & Technologies Section */}
           {(tools.length > 0 || initialTools.length > 0) && (
-            <motion.section 
+            <section 
               id="tools" 
               className="space-y-8 scroll-mt-24 relative"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.01, margin: "120px" }}
-              variants={sectionVariants}
             >
               <LazySectionBoundary
                 minHeight="360px"
@@ -4745,17 +4668,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   soundFx={soundFx}
                 />
               </LazySectionBoundary>
-            </motion.section>
+            </section>
           )}
 
           {/* Timeline (Experience + Education) Section */}
-          <motion.section 
+          <section 
             id="experience" 
             className="space-y-10 scroll-mt-24 relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
           >
             <div id="timeline" className="absolute -top-24" />
             <div id="education" className="absolute -top-24" />
@@ -4781,7 +4700,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 soundFx={soundFx}
               />
             </LazySectionBoundary>
-          </motion.section>
+          </section>
 
           {/* Top 1% Industry Certifications & Proven Milestones Showcase */}
           <LazySectionBoundary
@@ -4816,13 +4735,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
           {/* Engineering Monographs & Technical Publications Section — Ordered After Achievements & Before Testimonials */}
           {displayArticles.length > 0 && (
-            <motion.section
+            <section
               id="articles"
               className="space-y-8 scroll-mt-24 relative"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.01, margin: "120px" }}
-              variants={sectionVariants}
             >
               {/* Clean Editorial Masthead Header */}
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-white/[0.08] pb-6">
@@ -5039,18 +4954,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   </button>
                 </div>
               )}
-            </motion.section>
+            </section>
           )}
 
           {/* Client & Peer Testimonials Section */}
           {displayTestimonials.length > 0 && (
-            <motion.section 
+            <section 
               id="testimonials" 
               className="space-y-8 scroll-mt-24 relative"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.01, margin: "120px" }}
-              variants={sectionVariants}
             >
               <LazySectionBoundary
                 minHeight="360px"
@@ -5071,18 +4982,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   isSectionActive={true}
                 />
               </LazySectionBoundary>
-            </motion.section>
+            </section>
           )}
 
           {/* Space between sections */}
 
-          <motion.section 
+          <section 
             id="contact" 
             className="space-y-8 sm:space-y-12 scroll-mt-24"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.01, margin: "120px" }}
-            variants={sectionVariants}
           >
             <div className="space-y-2.5">
               <span className="text-xs font-mono text-emerald-400 uppercase tracking-widest font-bold">{profile?.contactSubheading || "Establish Connection"}</span>
@@ -5390,22 +5297,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   </div>
 
                   {formError && (
-                    <motion.div 
-                      initial={{ opacity: 0, y: -5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2"
-                    >
+                    <div className="p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 shrink-0" />
                       <span>{formError}</span>
-                    </motion.div>
+                    </div>
                   )}
 
                   {formSuccess && (
-                    <motion.div 
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-2xl text-emerald-300 text-xs flex items-start gap-3 shadow-xl shadow-emerald-500/10"
-                    >
+                    <div className="p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-2xl text-emerald-300 text-xs flex items-start gap-3 shadow-xl shadow-emerald-500/10">
                       <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-400 mt-0.5" />
                       <div className="space-y-1">
                         <span className="font-bold block text-sm text-white">Message Transmitted Successfully!</span>
@@ -5413,16 +5312,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                           Your message has been received and indexed into Chandru's Admin Management Console. A response will be dispatched to your email shortly.
                         </p>
                       </div>
-                    </motion.div>
+                    </div>
                   )}
 
                   {/* Interactive Submit Button with Flight Physics */}
-                  <motion.button
+                  <button
                     type="submit"
                     disabled={formLoading}
-                    whileHover={formLoading ? {} : { scale: 1.015 }}
-                    whileTap={formLoading ? {} : { scale: 0.985 }}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:opacity-95 disabled:opacity-60 text-slate-950 font-extrabold text-xs font-mono rounded-xl transition-all shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/30 flex items-center justify-center gap-2.5 cursor-pointer group"
+                    className="w-full py-3.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:opacity-95 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60 disabled:hover:scale-100 text-slate-950 font-extrabold text-xs font-mono rounded-xl transition-all shadow-xl shadow-emerald-500/20 hover:shadow-emerald-500/30 flex items-center justify-center gap-2.5 cursor-pointer group"
                   >
                     {formLoading ? (
                       <>
@@ -5435,12 +5332,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         <span>Dispatch Inbound Message</span>
                       </>
                     )}
-                  </motion.button>
+                  </button>
                 </form>
               </div>
 
             </div>
-          </motion.section>
+          </section>
 
         </div>
       </main>
@@ -5529,6 +5426,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         <img
                           src={brandLogoSrc}
                           alt={ownerName}
+                          width={48}
+                          height={48}
+                          loading="lazy"
+                          decoding="async"
                           onError={() => setBrandLogoFailed(true)}
                           className={isCustomBrandLogo ? 'w-full h-full object-contain p-1' : 'w-full h-full object-cover object-top'}
                           referrerPolicy="no-referrer"
@@ -5951,20 +5852,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       )}
 
       {/* Full-Screen Interactive Monograph Reader Modal */}
-      <AnimatePresence>
-        {selectedArticleForModal && (
+      {selectedArticleForModal && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-xl overflow-y-auto"
+          onClick={() => setSelectedArticleForModal(null)}
+        >
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-xl overflow-y-auto"
-            onClick={() => setSelectedArticleForModal(null)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl max-h-[92vh] bg-[#040917] border border-emerald-500/25 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto relative"
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 20 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-5xl max-h-[92vh] bg-[#040917] border border-emerald-500/25 rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto relative"
-            >
               {/* Live Reading Progress Bar inside Modal */}
               <div className="h-1 w-full bg-slate-900 shrink-0 overflow-hidden">
                 <div
@@ -6079,10 +5975,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         profile?.profileImage ? (
                           <img
                             src={
-                              selectedArticleForModal.authorAvatar ||
-                              profile.profileImage
+                              (selectedArticleForModal.authorAvatar || profile.profileImage) === '/assets/aistudio/chandru_portrait_cutout.png'
+                                ? '/assets/aistudio/chandru_portrait_avatar.webp'
+                                : (selectedArticleForModal.authorAvatar || profile.profileImage)
                             }
                             alt={selectedArticleForModal.author || "Chandru Mohan"}
+                            width={44}
+                            height={44}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -6333,25 +6234,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   </button>
                 </div>
               </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {/* Skill Intelligence Deep-Dive Modal */}
-      <AnimatePresence>
-        {selectedSkillForModal && (
-          <div className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-xl overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              className="w-full max-w-2xl bg-slate-900 border border-white/[0.08] rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto relative"
-              style={{
-                boxShadow: `0 0 40px ${selectedSkillForModal.color || '#10b981'}25`
-              }}
-            >
+      {selectedSkillForModal && (
+        <div className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-xl overflow-y-auto">
+          <div
+            className="w-full max-w-2xl bg-slate-900 border border-white/[0.08] rounded-3xl shadow-2xl overflow-hidden flex flex-col my-auto relative"
+            style={{
+              boxShadow: `0 0 40px ${selectedSkillForModal.color || '#10b981'}25`
+            }}
+          >
               {/* Header */}
               <div className="p-6 bg-slate-950/90 border-b border-white/[0.06] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -6481,25 +6376,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   Close Intelligence View
                 </button>
               </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {/* Tool Intelligence Deep-Dive Modal */}
-      <AnimatePresence>
-        {selectedToolForModal && (
-          <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="relative w-full max-w-xl bg-slate-900 border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden"
-              style={{
-                boxShadow: `0 0 50px -10px ${selectedToolForModal.brandColor || '#10b981'}30`
-              }}
-            >
+      {selectedToolForModal && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+          <div
+            className="relative w-full max-w-xl bg-slate-900 border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden"
+            style={{
+              boxShadow: `0 0 50px -10px ${selectedToolForModal.brandColor || '#10b981'}30`
+            }}
+          >
               {/* Header */}
               <div className="p-6 bg-slate-950/90 border-b border-white/[0.06] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -6610,25 +6499,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   Close Specs View
                 </button>
               </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {/* Certificate Intelligence Deep-Dive Modal */}
-      <AnimatePresence>
-        {selectedCertForModal && (
-          <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="relative w-full max-w-xl bg-slate-900 border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden"
-              style={{
-                boxShadow: `0 0 50px -10px rgba(16, 185, 129, 0.3)`
-              }}
-            >
+      {selectedCertForModal && (
+        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+          <div
+            className="relative w-full max-w-xl bg-slate-900 border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden"
+            style={{
+              boxShadow: `0 0 50px -10px rgba(16, 185, 129, 0.3)`
+            }}
+          >
               {/* Header */}
               <div className="p-6 bg-slate-950/90 border-b border-white/[0.06] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -6759,40 +6642,56 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   Close Credential View
                 </button>
               </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {/* Floating Scroll To Top Control */}
-      <AnimatePresence>
-        {showScrollTop && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.8, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.8, y: 20 }}
-            transition={{ duration: 0.2 }}
-            onClick={(e) => scrollToSection('hero', e)}
-            className="fixed bottom-4 right-4 z-[100] p-2.5 sm:p-3 rounded-full bg-slate-900/90 border border-emerald-500/30 text-emerald-400 hover:text-white hover:bg-emerald-500 hover:border-emerald-400 shadow-xl shadow-emerald-500/10 backdrop-blur-md transition-all duration-300 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            aria-label="Scroll back to top"
-            title="Scroll to top"
-          >
-            <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-y-0.5 transition-transform" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {showScrollTop && (
+        <button
+          type="button"
+          data-floating-control="scroll-top"
+          onClick={(e) => scrollToSection('hero', e)}
+          className="fixed bottom-4 right-4 z-[100] p-2.5 sm:p-3 rounded-full bg-slate-900/90 border border-emerald-500/30 text-emerald-400 hover:text-white hover:bg-emerald-500 hover:border-emerald-400 hover:scale-105 active:scale-95 shadow-xl shadow-emerald-500/10 backdrop-blur-md transition-all duration-200 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          aria-label="Scroll back to top"
+          title="Scroll to top"
+        >
+          <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-y-0.5 transition-transform" />
+        </button>
+      )}
 
-      {/* Interactive AI Career & Portfolio Assistant and Developer Terminal Modal (Deferred) */}
+      {/* Interactive AI Career & Portfolio Assistant (Click-to-load keeps vendor-motion off initial load) */}
+      {!shouldMountChat && (
+        <div className="fixed bottom-4 right-14 sm:right-16 md:right-20 z-[90] flex items-center">
+          <button
+            type="button"
+            data-floating-control="ai"
+            onClick={() => setShouldMountChat(true)}
+            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full border shadow-2xl backdrop-blur-xl transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer bg-gradient-to-r from-slate-950/90 via-slate-900/95 to-slate-950/90 hover:from-emerald-950/60 hover:to-slate-900/95 border-emerald-500/30 hover:border-emerald-400/60 text-slate-100 shadow-emerald-500/10"
+            aria-label={`Ask ${(profile?.fullName || profile?.heroName || 'Chandru').split(' ')[0]}'s AI Career Assistant`}
+          >
+            <span className="flex h-2 w-2 sm:h-2.5 sm:w-2.5 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-emerald-500"></span>
+            </span>
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 animate-pulse shrink-0" />
+            <span className="text-[11px] sm:text-xs font-mono font-bold tracking-wide whitespace-nowrap">
+              <span className="hidden sm:inline">Ask {(profile?.fullName || profile?.heroName || 'Chandru').split(' ')[0]}&apos;s </span>AI
+            </span>
+          </button>
+        </div>
+      )}
+
       <React.Suspense fallback={null}>
-        {shouldMountChat && <AIPortfolioChat profile={profile} />}
+        {shouldMountChat && <AIPortfolioChat profile={profile} initialOpen />}
 
         {/* Floating Developer Command Console Launcher (Ctrl+K) */}
         <div className="fixed bottom-4 left-4 z-[90] flex items-center">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          <button
+            type="button"
+            data-floating-control="console"
             onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-full ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-full hover:scale-105 active:scale-95 ${
               isTerminalOpen
                 ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-300 shadow-[0_0_25px_rgba(16,185,129,0.35)]'
                 : 'bg-slate-900/90 hover:bg-slate-800/95 border-slate-700/80 hover:border-emerald-500/50 text-slate-300 hover:text-emerald-400'
@@ -6802,10 +6701,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             <span className={`w-2 h-2 rounded-full ${isTerminalOpen ? 'bg-emerald-400 animate-ping' : 'bg-emerald-400/80'}`} />
             <Terminal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 group-hover:rotate-6 transition-transform" />
             <span className="text-[11px] sm:text-xs font-mono font-bold hidden sm:inline">Command Console</span>
-            <span className="text-[9px] font-mono bg-slate-950 px-1.5 py-0.5 rounded text-slate-400 border border-slate-800 hidden md:inline">
+            <span
+              data-floating-kbd="true"
+              className="text-[9px] font-mono bg-slate-950 px-1.5 py-0.5 rounded text-slate-400 border border-slate-800 hidden md:inline"
+            >
               Ctrl+K
             </span>
-          </motion.button>
+          </button>
         </div>
 
         {/* Floating Developer Command Console Window */}

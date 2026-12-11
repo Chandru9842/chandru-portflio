@@ -123,6 +123,7 @@ export const SectionSkeleton: React.FC<{
 }> = ({ variant = 'cards', minHeight = '360px', fallbackAnchors = [] }) => {
   return (
     <div
+      role="status"
       style={{ minHeight }}
       aria-busy="true"
       aria-label="Loading section content"
@@ -289,6 +290,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
 }> = ({ statusMessage }) => {
   return (
     <div
+      role="status"
       aria-busy="true"
       aria-label="Loading portfolio"
       className="min-h-screen bg-[#030712] text-slate-100 font-sans relative overflow-x-hidden"
@@ -431,6 +433,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
 export const AdminDashboardSkeleton: React.FC = () => {
   return (
     <div
+      role="status"
       aria-busy="true"
       aria-label="Loading admin workspace"
       className="min-h-screen bg-[#030712] text-slate-100 font-sans relative overflow-x-hidden"
@@ -514,6 +517,7 @@ export const AdminDashboardSkeleton: React.FC = () => {
  */
 export const AdminLoginSkeleton: React.FC = () => (
   <div
+    role="status"
     aria-busy="true"
     aria-label="Loading admin portal"
     className="min-h-screen bg-[#020617] flex items-center justify-center p-4 relative"

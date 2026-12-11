@@ -770,6 +770,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
     const repeated = [...marqueeItems, ...marqueeItems];
     return (
       <div
+        role="region"
         aria-label="Core engineering focus areas"
         className="mt-12 sm:mt-14 pt-6 border-t border-white/[0.07] overflow-hidden select-none"
       >
@@ -1329,6 +1330,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                 {/* Right 6 Cols: High-Clarity Studio Portrait + Rotating Concentric Circular Lines & Platform Badges */}
                 <div className="lg:col-span-6 flex flex-col items-center justify-center py-4 sm:py-6">
                   <div
+                    role="group"
                     className="orbit-stage relative w-[310px] h-[310px] sm:w-[440px] sm:h-[440px] xl:w-[500px] xl:h-[500px] flex items-center justify-center select-none"
                     aria-label="Rotating professional profile links"
                   >

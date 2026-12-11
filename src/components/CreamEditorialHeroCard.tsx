@@ -94,6 +94,9 @@ const CreamOrbitalBadgeAnchor: React.FC<{
       onFocus={() => setActive(true)}
       onBlur={() => setActive(false)}
       onPointerDown={() => setActive(true)}
+      onPointerUp={() => setActive(false)}
+      onPointerCancel={() => setActive(false)}
+      onPointerLeave={() => setActive(false)}
       onClick={(e) => {
         if (isAdminPreview) {
           e.preventDefault();
@@ -195,10 +198,36 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     : undefined;
 
   const [imgFailed, setImgFailed] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false
+  );
 
   useEffect(() => {
     setImgFailed(false);
   }, [rawPortrait]);
+
+  useEffect(() => {
+    if (
+      previewMode !== 'auto' ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+    const mql = window.matchMedia('(max-width: 767px)');
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      setIsMobileViewport(event.matches);
+    };
+    setIsMobileViewport(mql.matches);
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleMediaChange);
+      return () => mql.removeEventListener('change', handleMediaChange);
+    }
+    mql.addListener(handleMediaChange);
+    return () => mql.removeListener(handleMediaChange);
+  }, [previewMode]);
 
   const activeCtaButtons = useMemo(
     () => config.heroCtaButtons.filter((b) => b.isVisible !== false && b.label.trim() !== ''),
@@ -223,7 +252,8 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     () => buildEqualSpacedOrbitSlots(activeSocialLinks, 12),
     [activeSocialLinks]
   );
-  const halfArcDurationSec = Math.max(42, halfArcOrbitSlots.length * 4);
+  const desktopOrbitDurationSec = Math.max(36, halfArcOrbitSlots.length * 3.2);
+  const mobileOrbitDurationSec = Math.max(24, halfArcOrbitSlots.length * 2.1);
 
   const initials = useMemo(() => {
     const src = (config.heroName || 'CM').trim();
@@ -590,60 +620,84 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
         </div>
 
         {/* Rotating Equal-Spaced Social Icons: Left Shoulder → Above Head (LeetCode) → Right Shoulder on Mobile; Right Half-Arc on Desktop */}
-        {halfArcOrbitSlots.length > 0 && (
-          <div
-            style={activeClipStyle}
-            aria-label="Orbital profile links"
-            className={`pointer-events-none absolute z-30 ${ringContainerPositionClass}`}
-          >
+        {halfArcOrbitSlots.length > 0 && (() => {
+          const orbitDurationSec = isCompactMobile
+            ? mobileOrbitDurationSec
+            : desktopOrbitDurationSec;
+          return (
             <div
-              className="orbit-ring-cw absolute inset-[9.5%] rounded-full"
-              style={{ animationDuration: `${halfArcDurationSec}s` }}
+              role="group"
+              style={activeClipStyle}
+              aria-label="Orbital profile links"
+              className={`pointer-events-none absolute z-30 ${ringContainerPositionClass}`}
             >
-              {halfArcOrbitSlots.map((node, idx) => {
-                // On mobile: -150° starts Slot 0 at left shoulder, Slot 1 upper-left, Slot 2 (LeetCode) directly above head (-90°), Slot 3 upper-right, Slot 4 right shoulder (-30°)
-                const startOffsetDeg = isCompactMobile ? -150 : -52;
-                const angleDeg = (idx * 360) / halfArcOrbitSlots.length + startOffsetDeg;
-                const rad = (angleDeg * Math.PI) / 180;
-                const leftPct = 50 + 50 * Math.cos(rad);
-                const topPct = 50 + 50 * Math.sin(rad);
+              <div
+                className="orbit-ring-cw absolute inset-[9.5%] rounded-full"
+                style={{
+                  animationDuration: `${orbitDurationSec}s`,
+                  WebkitAnimationDuration: `${orbitDurationSec}s`,
+                }}
+              >
+                {halfArcOrbitSlots.map((node, idx) => {
+                  // On mobile: -150° starts Slot 0 at left shoulder, Slot 1 upper-left, Slot 2 (LeetCode) directly above head (-90°), Slot 3 upper-right, Slot 4 right shoulder (-30°)
+                  const startOffsetDeg = isCompactMobile ? -150 : -52;
+                  const angleDeg = (idx * 360) / halfArcOrbitSlots.length + startOffsetDeg;
+                  const rad = (angleDeg * Math.PI) / 180;
+                  const leftPct = 50 + 50 * Math.cos(rad);
+                  const topPct = 50 + 50 * Math.sin(rad);
 
-                return (
-                  <div
-                    key={`${isCompactMobile ? 'm' : 'd'}-halfarc-${node.id}-${idx}`}
-                    className="pointer-events-auto absolute"
-                    style={{
-                      left: `${leftPct}%`,
-                      top: `${topPct}%`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
+                  return (
                     <div
-                      className="orbit-item-counter-cw"
-                      style={{ animationDuration: `${halfArcDurationSec}s` }}
+                      key={`${isCompactMobile ? 'm' : 'd'}-halfarc-${node.id}-${idx}`}
+                      className="pointer-events-auto absolute"
+                      style={{
+                        left: `${leftPct}%`,
+                        top: `${topPct}%`,
+                        transform: 'translate3d(-50%, -50%, 0)',
+                      }}
                     >
-                      <CreamOrbitalBadgeAnchor
-                        node={node}
-                        sizeClass={badgeSizeClass}
-                        isAdminPreview={isAdminPreview}
-                        isDarkSlate={isDarkSlate}
-                        onTrackClick={onTrackClick}
-                        onNavigateSection={onNavigateSection}
-                      />
+                      <div
+                        className="orbit-item-counter-cw"
+                        style={{
+                          animationDuration: `${orbitDurationSec}s`,
+                          WebkitAnimationDuration: `${orbitDurationSec}s`,
+                        }}
+                      >
+                        <CreamOrbitalBadgeAnchor
+                          node={node}
+                          sizeClass={badgeSizeClass}
+                          isAdminPreview={isAdminPreview}
+                          isDarkSlate={isDarkSlate}
+                          onTrackClick={onTrackClick}
+                          onNavigateSection={onNavigateSection}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     );
   };
 
-  const HeadingTag = isAdminPreview ? 'h2' : 'h1';
+  const renderEditorialCopy = (isCompactMobile: boolean) => {
+    const isActiveViewportHeading =
+      !isAdminPreview &&
+      (previewMode === 'mobile'
+        ? isCompactMobile
+        : previewMode === 'desktop'
+          ? !isCompactMobile
+          : isCompactMobile === isMobileViewport);
+    const HeadingTag: 'h1' | 'h2' | 'p' = isAdminPreview
+      ? 'h2'
+      : isActiveViewportHeading
+        ? 'h1'
+        : 'p';
 
-  const renderEditorialCopy = (isCompactMobile: boolean) => (
+    return (
     <div
       className={`relative z-20 flex flex-col justify-between ${
         isCompactMobile
@@ -792,7 +846,8 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   const showMobile = previewMode === 'mobile' || previewMode === 'auto';
   const showDesktop = previewMode === 'desktop' || previewMode === 'auto';

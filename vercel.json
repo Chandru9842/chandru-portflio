@@ -10,6 +10,15 @@
       ]
     },
     {
+      "source": "/(llms\\.txt|llms-full\\.txt)",
+      "headers": [
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" },
+        { "key": "X-Robots-Tag", "value": "index, follow" }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
@@ -18,7 +27,7 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Link", "value": "</.well-known/ard.json>; rel=\"ard\"" },
+        { "key": "Link", "value": "</.well-known/ard.json>; rel=\"ard\", </llms.txt>; rel=\"llms-txt\", </llms-full.txt>; rel=\"alternate\"; type=\"text/markdown\"" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
@@ -31,7 +40,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|\\.well-known/|assets/|favicon\\.svg|robots\\.txt|sitemap\\.xml|llms\\.txt).*)",
+      "source": "/((?!api/|\\.well-known/|assets/|favicon\\.svg|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt).*)",
       "destination": "/index.html"
     }
   ]

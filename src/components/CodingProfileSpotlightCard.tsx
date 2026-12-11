@@ -188,6 +188,26 @@ export default function CodingProfileSpotlightCard({
   const platformKey = p.platformType || p.displayName;
   const IconComponent = getCodingPlatformIcon(platformKey);
   const theme = getPlatformVisualTheme(platformKey);
+  const platformKeyLower = (platformKey || '').toLowerCase();
+  const platformTone = platformKeyLower.includes('github')
+    ? 'github'
+    : platformKeyLower.includes('leetcode')
+    ? 'leetcode'
+    : platformKeyLower.includes('geeksforgeeks') || platformKeyLower.includes('gfg')
+    ? 'gfg'
+    : platformKeyLower.includes('codeforces')
+    ? 'codeforces'
+    : platformKeyLower.includes('codechef')
+    ? 'codechef'
+    : platformKeyLower.includes('coding ninjas') ||
+      platformKeyLower.includes('naukri') ||
+      platformKeyLower.includes('code360')
+    ? 'codingninjas'
+    : platformKeyLower.includes('hackerrank')
+    ? 'hackerrank'
+    : platformKeyLower.includes('atcoder')
+    ? 'atcoder'
+    : 'default';
 
   const live = p.liveStats;
   const isLiveSynced = live?.syncStatus === 'live' || live?.syncStatus === 'cached';
@@ -341,6 +361,8 @@ export default function CodingProfileSpotlightCard({
   return (
     <div className="h-full">
       <div
+        data-coding-card="true"
+        data-platform-tone={platformTone}
         onMouseEnter={() => {
           setIsHovered(true);
           soundFx.playHover();
@@ -365,6 +387,7 @@ export default function CodingProfileSpotlightCard({
         <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-slate-950/90 border-b border-white/[0.06] text-[10px] font-mono">
           <div className="flex items-center gap-2 min-w-0">
             <span
+              data-coding-accent="true"
               className="font-bold tabular-nums whitespace-nowrap shrink-0"
               style={{ color: theme.primaryHex }}
             >
@@ -415,6 +438,7 @@ export default function CodingProfileSpotlightCard({
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                 <div
+                  data-coding-icon-box="true"
                   className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-950 border flex items-center justify-center p-2 sm:p-2.5 shrink-0 transition-transform duration-300 group-hover:scale-105 shadow-lg"
                   style={{
                     borderColor: `${theme.primaryHex}55`,
@@ -431,6 +455,7 @@ export default function CodingProfileSpotlightCard({
                     />
                   ) : (
                     <IconComponent
+                      data-coding-accent="true"
                       className="w-5 h-5 sm:w-6 sm:h-6"
                       style={{ color: theme.primaryHex }}
                     />
@@ -442,7 +467,11 @@ export default function CodingProfileSpotlightCard({
                     {p.displayName}
                   </h3>
                   <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 min-w-0">
-                    <span style={{ color: theme.primaryHex }} className="font-bold truncate">
+                    <span
+                      data-coding-accent="true"
+                      style={{ color: theme.primaryHex }}
+                      className="font-bold truncate"
+                    >
                       @{p.username}
                     </span>
                   </div>
@@ -487,6 +516,7 @@ export default function CodingProfileSpotlightCard({
                       <div className="h-4 w-12 rounded bg-white/[0.06] skeleton-shimmer" />
                     ) : (
                       <span
+                        data-coding-accent={metric.tone === 'accent' ? 'true' : undefined}
                         className={`text-[11px] sm:text-xs font-mono font-extrabold tabular-nums block truncate ${valueColorClass}`}
                         style={metric.tone === 'accent' ? { color: theme.primaryHex } : undefined}
                         title={metric.value}
@@ -508,7 +538,11 @@ export default function CodingProfileSpotlightCard({
                     <span className="text-slate-300 font-bold uppercase tracking-wider truncate">
                       Solved Breakdown
                     </span>
-                    <span className="font-bold tabular-nums shrink-0" style={{ color: theme.primaryHex }}>
+                    <span
+                      data-coding-accent="true"
+                      className="font-bold tabular-nums shrink-0"
+                      style={{ color: theme.primaryHex }}
+                    >
                       {diffTotal.toLocaleString()} total
                     </span>
                   </div>
@@ -602,12 +636,14 @@ export default function CodingProfileSpotlightCard({
                   <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
                     <div className="flex items-center gap-1.5 text-slate-300 font-bold min-w-0">
                       <TrendingUp
+                        data-coding-accent="true"
                         className="w-3.5 h-3.5 shrink-0"
                         style={{ color: theme.primaryHex }}
                       />
                       <span className="truncate">CONTEST RATING HISTORY</span>
                     </div>
                     <span
+                      data-coding-accent="true"
                       className="font-bold tabular-nums whitespace-nowrap shrink-0"
                       style={{ color: theme.primaryHex }}
                     >
@@ -683,6 +719,14 @@ export default function CodingProfileSpotlightCard({
                   >
                     {realHeatmap.map((day) => {
                       const ratio = day.count > 0 ? day.count / heatmapMax : 0;
+                      const level =
+                        day.count === 0
+                          ? '0'
+                          : ratio < 0.35
+                          ? '1'
+                          : ratio < 0.7
+                          ? '2'
+                          : '3';
                       const opacity =
                         day.count === 0
                           ? 0.1
@@ -694,6 +738,7 @@ export default function CodingProfileSpotlightCard({
                       return (
                         <div
                           key={day.date}
+                          data-heatmap-level={level}
                           className="h-2.5 sm:h-3 rounded-[3px] transition-transform duration-200 hover:scale-125"
                           style={{
                             backgroundColor: theme.primaryHex,

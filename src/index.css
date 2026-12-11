@@ -113,9 +113,33 @@ body {
   will-change: transform;
 }
 
+@keyframes eqBarScale {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-eq-bar-1 {
+  animation: eqBarScale 0.9s ease-in-out infinite;
+}
+
+.animate-eq-bar-2 {
+  animation: eqBarScale 0.75s ease-in-out infinite 0.15s;
+}
+
+.animate-eq-bar-3 {
+  animation: eqBarScale 1.05s ease-in-out infinite 0.3s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after,
-  .skeleton-progress-bar::after {
+  .skeleton-progress-bar::after,
+  .animate-eq-bar-1,
+  .animate-eq-bar-2,
+  .animate-eq-bar-3 {
     animation: none;
   }
 }
@@ -214,40 +238,52 @@ body {
 /* Smooth GPU-composited orbital ring & counter-rotating badge animations */
 @keyframes orbit-cw {
   from {
-    transform: rotate(0deg);
+    transform: translate3d(0, 0, 0) rotate(0deg);
   }
   to {
-    transform: rotate(360deg);
+    transform: translate3d(0, 0, 0) rotate(360deg);
   }
 }
 
 @keyframes orbit-ccw {
   from {
-    transform: rotate(0deg);
+    transform: translate3d(0, 0, 0) rotate(0deg);
   }
   to {
-    transform: rotate(-360deg);
+    transform: translate3d(0, 0, 0) rotate(-360deg);
   }
 }
 
 .orbit-ring-cw {
   animation: orbit-cw 34s linear infinite;
+  animation-play-state: running;
   will-change: transform;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .orbit-item-counter-cw {
   animation: orbit-ccw 34s linear infinite;
+  animation-play-state: running;
   will-change: transform;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .orbit-ring-ccw-slow {
   animation: orbit-ccw 46s linear infinite;
+  animation-play-state: running;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .orbit-ring-cw-outer {
   animation: orbit-cw 58s linear infinite;
+  animation-play-state: running;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 /* Continuous uninterrupted orbital motion on hover */
@@ -719,587 +755,3 @@ body {
     animation: none;
   }
 }
-
-/* ============================================================================
- * STUDIO EDITORIAL DAY MODE (html[data-theme="light"])
- * Precision warm-alabaster editorial daylight palette (Day Mode ONLY; Night Mode untouched):
- *   - Page Canvas:     #F6F5F1 (warm architectural alabaster harmonized with Cream Hero)
- *   - Elevated Cards:  #FFFFFF (crisp gallery white + hairline border + studio elevation)
- *   - Inset / Chrome:  #F3F1EC (warm porcelain stone for nested KPI boxes, bars, & notes)
- *   - Subtle Chips:    #ECEAE4 (soft sand-stone tag fills)
- *   - Primary Ink:     #141417 (deep espresso charcoal — 17:1 contrast)
- *   - Secondary Ink:   #3F3F46 (rich balanced editorial ink)
- *   - Muted Ink:       #57534E (warm readable graphite)
- *   - Brand Accent:    #047857 / #059669 (high-contrast daylight emerald)
- * Strictly excludes [data-hero-surface] cards & .absolute image scrims so cover photography
- * and the editorial Hero retain their exact visual clarity.
- * ============================================================================ */
-html[data-theme="light"] {
-  color-scheme: light;
-}
-
-html[data-theme="light"] body {
-  background-color: #f6f5f1;
-  color: #141417;
-  scrollbar-color: rgba(20, 20, 23, 0.2) transparent;
-}
-
-html[data-theme="light"] ::-webkit-scrollbar-thumb {
-  background: rgba(20, 20, 23, 0.16);
-}
-
-html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 20, 23, 0.32);
-}
-
-html[data-theme="light"] .portfolio-root {
-  background-color: #f6f5f1 !important;
-  color: #141417 !important;
-  transition: background-color 0.25s ease, color 0.25s ease;
-}
-
-/* Subtle Architectural Grid in Daylight */
-html[data-theme="light"] .portfolio-root .hero-arch-grid {
-  background-image:
-    linear-gradient(to right, rgba(20, 20, 23, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 20, 23, 0.045) 1px, transparent 1px);
-}
-
-/* Daylight Skeleton Shimmer */
-html[data-theme="light"] .portfolio-root .skeleton-shimmer {
-  background: linear-gradient(90deg, #eceae4 25%, #f6f5f1 50%, #eceae4 75%) !important;
-  background-size: 200% 100% !important;
-}
-
-/* ============================================================================
- * 1. STICKY FROSTED DAYLIGHT HEADER & CLEAN NAVIGATION
- * ============================================================================ */
-html[data-theme="light"] .portfolio-root header {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  border-bottom: 1px solid rgba(20, 20, 23, 0.085) !important;
-  box-shadow: 0 1px 2px rgba(20, 20, 23, 0.04), 0 8px 24px -14px rgba(20, 20, 23, 0.08) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-html[data-theme="light"] .portfolio-root header .bg-\[\#030712\]\/95 {
-  background-color: rgba(255, 255, 255, 0.98) !important;
-}
-
-/* Clean, borderless desktop nav items at rest; refined active state */
-html[data-theme="light"] .portfolio-root header nav a {
-  color: #4b5563 !important;
-  background-color: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html[data-theme="light"] .portfolio-root header nav a:hover {
-  color: #141417 !important;
-  background-color: rgba(20, 20, 23, 0.05) !important;
-}
-
-html[data-theme="light"] .portfolio-root header nav a.font-bold {
-  color: #047857 !important;
-  background-color: rgba(5, 150, 105, 0.09) !important;
-  border-color: rgba(5, 150, 105, 0.22) !important;
-  filter: none !important;
-}
-
-/* Header Action Buttons (Ambient, Portal, Mobile Menu) */
-html[data-theme="light"] .portfolio-root #btn-sound-toggle-header {
-  background-color: #f6f5f1 !important;
-  border-color: rgba(20, 20, 23, 0.12) !important;
-  color: #27272a !important;
-  box-shadow: 0 1px 2px rgba(20, 20, 23, 0.04) !important;
-}
-
-html[data-theme="light"] .portfolio-root #btn-sound-toggle-header:hover {
-  background-color: #eceae4 !important;
-  border-color: rgba(20, 20, 23, 0.2) !important;
-}
-
-html[data-theme="light"] .portfolio-root #btn-sound-toggle-header[aria-pressed="true"] {
-  background-color: #ecfdf5 !important;
-  border-color: rgba(5, 150, 105, 0.35) !important;
-  color: #047857 !important;
-}
-
-html[data-theme="light"] .portfolio-root #btn-access-cms-terminal {
-  background-color: #141417 !important;
-  border-color: #141417 !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 10px rgba(20, 20, 23, 0.16) !important;
-}
-
-html[data-theme="light"] .portfolio-root #btn-access-cms-terminal svg,
-html[data-theme="light"] .portfolio-root #btn-access-cms-terminal span {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .portfolio-root #btn-access-cms-terminal:hover {
-  background-color: #27272a !important;
-}
-
-/* ============================================================================
- * 2. ELEVATED GALLERY CARDS (.glass-card)
- * ============================================================================ */
-html[data-theme="light"] .portfolio-root .glass-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(20, 20, 23, 0.09) !important;
-  box-shadow:
-    0 1px 3px rgba(20, 20, 23, 0.045),
-    0 12px 30px -16px rgba(20, 20, 23, 0.1) !important;
-}
-
-html[data-theme="light"] .portfolio-root .glass-card::before {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(5, 150, 105, 0.24) 50%,
-    transparent 100%
-  );
-}
-
-html[data-theme="light"] .portfolio-root .glass-card-hover:hover {
-  border-color: rgba(5, 150, 105, 0.34) !important;
-  box-shadow:
-    0 4px 12px rgba(20, 20, 23, 0.055),
-    0 20px 38px -16px rgba(20, 20, 23, 0.14) !important;
-}
-
-/* ============================================================================
- * 3. PRIMARY & SECONDARY SURFACE REMAPPING (EXACT CLASS SELECTORS)
- *    Strictly excludes [data-hero-surface] cards, footers, and .absolute image scrims.
- * ============================================================================ */
-
-/* Level 1: Primary dark card & modal surfaces -> Crisp Gallery White (#FFFFFF) */
-html[data-theme="light"] .portfolio-root :where(
-  .bg-\[\#02050c\], .bg-\[\#02050c\]\/88,
-  .bg-\[\#020617\], .bg-\[\#020713\],
-  .bg-\[\#030712\], .bg-\[\#030712\]\/94, .bg-\[\#030712\]\/95, .bg-\[\#030712\]\/96,
-  .bg-\[\#04060c\], .bg-\[\#04070e\], .bg-\[\#040916\], .bg-\[\#040916\]\/95,
-  .bg-\[\#040917\], .bg-\[\#040917\]\/90,
-  .bg-\[\#040d1d\]\/75, .bg-\[\#040d1d\]\/90,
-  .bg-\[\#050811\], .bg-\[\#050811\]\/80, .bg-\[\#050811\]\/85, .bg-\[\#050811\]\/90, .bg-\[\#050811\]\/95,
-  .bg-\[\#060911\], .bg-\[\#060912\], .bg-\[\#060b16\], .bg-\[\#060b16\]\/90,
-  .bg-\[\#07060c\], .bg-\[\#070815\]\/90, .bg-\[\#070a12\], .bg-\[\#070b14\], .bg-\[\#070b15\],
-  .bg-\[\#070c18\]\/90, .bg-\[\#070d1b\],
-  .bg-\[\#08070d\], .bg-\[\#080b13\], .bg-\[\#080c16\], .bg-\[\#080d18\], .bg-\[\#080d19\], .bg-\[\#080d1a\]\/90,
-  .bg-\[\#090814\]\/85, .bg-\[\#090e1a\], .bg-\[\#090e1a\]\/90, .bg-\[\#090f1d\],
-  .bg-\[\#0a0e18\], .bg-\[\#0a0f1d\], .bg-\[\#0a0f1d\]\/95, .bg-\[\#0a1222\],
-  .bg-\[\#0b0910\], .bg-\[\#0b0a12\], .bg-\[\#0b0f19\],
-  .bg-\[\#0c0a12\], .bg-\[\#0c0a13\],
-  .bg-\[\#110f17\], .bg-\[\#111111\], .bg-\[\#14121b\], .bg-\[\#141722\],
-  .bg-\[\#181818\], .bg-\[\#191b28\], .bg-\[\#1a1a1a\]\/95, .bg-\[\#1b1b1b\],
-  .bg-slate-950, .bg-slate-950\/95, .bg-slate-950\/90, .bg-slate-950\/85, .bg-slate-950\/80, .bg-slate-950\/70, .bg-slate-950\/60, .bg-slate-950\/50, .bg-slate-950\/40, .bg-slate-950\/20
-):not([data-hero-surface]):not([data-hero-surface] *):not(footer):not(.fixed) {
-  background-color: #ffffff !important;
-  box-shadow: 0 1px 3px rgba(20, 20, 23, 0.04), 0 10px 26px -16px rgba(20, 20, 23, 0.09);
-}
-
-/* Level 2: Inset KPI tiles, card header chrome bars, telemetry boxes, skill category boxes, secondary pills -> Warm Porcelain Stone (#F3F1EC) */
-html[data-theme="light"] .portfolio-root :where(
-  .bg-\[\#040917\]\/95, .bg-\[\#040a18\]\/90,
-  .bg-\[\#080c17\],
-  .bg-\[\#0b101c\], .bg-\[\#0b101d\], .bg-\[\#0b1120\], .bg-\[\#0b1120\]\/80, .bg-\[\#0b1120\]\/85,
-  .bg-\[\#0c1222\], .bg-\[\#0c1322\],
-  .bg-\[\#0d111d\]\/90, .bg-\[\#0d1323\], .bg-\[\#0d1424\],
-  .bg-\[\#0f172a\], .bg-\[\#0F172A\],
-  .bg-\[\#11192c\], .bg-\[\#131c30\], .bg-\[\#162036\], .bg-\[\#17151f\], .bg-\[\#201d2a\], .bg-\[\#2c2836\],
-  .bg-slate-950\/75, .bg-slate-950\/65, .bg-slate-950\/30,
-  .bg-slate-900, .bg-slate-900\/95, .bg-slate-900\/90, .bg-slate-900\/85, .bg-slate-900\/80, .bg-slate-900\/75, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40, .bg-slate-900\/30,
-  .bg-slate-800, .bg-slate-800\/95, .bg-slate-800\/90, .bg-slate-800\/80, .bg-slate-800\/70, .bg-slate-800\/60, .bg-slate-800\/50, .bg-slate-800\/40, .bg-slate-800\/30,
-  .bg-slate-700, .bg-slate-600\/75
-):not([data-hero-surface]):not([data-hero-surface] *):not(#btn-access-cms-terminal):not(footer):not(.fixed) {
-  background-color: #f3f1ec !important;
-  box-shadow: none;
-}
-
-/* Inset boxes inside .glass-card or white cards stay crisp Warm Porcelain Stone */
-html[data-theme="light"] .portfolio-root .glass-card :where(
-  .bg-\[\#030712\]\/95, .bg-\[\#030712\], .bg-slate-950, .bg-slate-950\/90, .bg-slate-950\/80, .bg-slate-950\/75
-):not([data-hero-surface] *) {
-  background-color: #f3f1ec !important;
-  box-shadow: none !important;
-}
-
-/* Level 3: Subtle translucent chip/tag backgrounds -> Soft Sand Stone (#ECEAE4) */
-html[data-theme="light"] .portfolio-root :where(
-  .bg-white\/\[0\.01\], .bg-white\/\[0\.015\], .bg-white\/\[0\.02\], .bg-white\/\[0\.025\],
-  .bg-white\/\[0\.03\], .bg-white\/\[0\.04\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\],
-  .bg-white\/\[0\.065\], .bg-white\/\[0\.07\], .bg-white\/\[0\.08\], .bg-white\/\[0\.1\], .bg-white\/\[0\.12\],
-  .bg-white\/5, .bg-white\/10, .bg-white\/15, .bg-slate-500\/5
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #eceae4 !important;
-}
-
-/* Neutralize dark card/panel gradients ONLY (STRICTLY excludes .absolute image scrims so cover photography stays 100% visible!) */
-html[data-theme="light"] .portfolio-root :where(
-  .from-slate-950, .from-slate-950\/90, .from-slate-950\/95, .from-slate-950\/80, .from-slate-950\/75,
-  .from-slate-900, .from-slate-900\/98, .from-slate-900\/95, .from-slate-900\/90, .from-slate-900\/65,
-  .from-\[\#13111c\], .from-\[\#13111c\]\/98, .from-\[\#12101b\]\/95, .from-\[\#0c0f1d\]\/95,
-  .from-\[\#0c0a13\], .from-\[\#08070d\]\/85, .from-\[\#050811\], .from-\[\#050810\], .from-\[\#050810\]\/95,
-  .from-\[\#040917\], .from-\[\#040d1a\], .from-\[\#071324\], .from-\[\#081b29\], .from-\[\#081b29\]\/80,
-  .from-\[\#0a0e18\], .from-\[\#0a0e18\]\/75, .from-\[\#0a0e18\]\/80,
-  .from-\[\#0e1525\], .from-\[\#101829\], .from-\[\#111111\], .from-\[\#17131d\], .from-\[\#060606\],
-  .from-\[\#030712\]\/95, .from-\[\#030712\]\/80
-):not(.absolute):not([data-hero-surface]):not([data-hero-surface] *):not(footer) {
-  background-image: none !important;
-  background-color: #ffffff !important;
-}
-
-/* Preserve translucent image bottom scrims over cover photos (gentle editorial vignette, NEVER a solid white block) */
-html[data-theme="light"] .portfolio-root .absolute.bg-gradient-to-t:not([data-hero-surface] *) {
-  background-color: transparent !important;
-  background-image: linear-gradient(
-    to top,
-    rgba(20, 20, 23, 0.42) 0%,
-    rgba(20, 20, 23, 0.1) 42%,
-    transparent 100%
-  ) !important;
-}
-
-/* Soften dark drop shadows in Daylight into airy Studio Editorial elevation */
-html[data-theme="light"] .portfolio-root :where(
-  .shadow-black\/60, .shadow-black\/50, .shadow-black\/40, .shadow-black\/20
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  --tw-shadow-color: rgba(20, 20, 23, 0.09) !important;
-}
-
-/* Floating Daylight Fixed Controls (Command Console, Ask AI pill, Scroll-to-top) */
-html[data-theme="light"] .portfolio-root button.fixed:not(.bg-emerald-500):not(.bg-emerald-600),
-html[data-theme="light"] .portfolio-root .fixed > button:not(.bg-emerald-500):not(.bg-emerald-600) {
-  background-color: rgba(255, 255, 255, 0.96) !important;
-  border-color: rgba(20, 20, 23, 0.13) !important;
-  color: #141417 !important;
-  box-shadow: 0 4px 18px -4px rgba(20, 20, 23, 0.14), 0 1px 3px rgba(20, 20, 23, 0.06) !important;
-}
-
-/* Light-mode Fixed Modal Backdrop Scrims (keep gentle translucent dim behind white modal dialogs) */
-html[data-theme="light"] .portfolio-root div.fixed.inset-0:where(.bg-black\/80, .bg-black\/75, .bg-black\/70, .bg-black\/60, .bg-slate-950\/80, .bg-slate-950\/85, .bg-slate-950\/90, .bg-\[\#030712\]\/80, .bg-\[\#030712\]\/90) {
-  background-color: rgba(20, 20, 23, 0.48) !important;
-}
-
-/* ONLY invert dark-mode light BUTTONS/LINKS (e.g., Live Demo, active Product UI tab, Spotlight Open Profile) -> Sleek Charcoal CTA */
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-\[\#f4f2ec\], a.bg-\[\#f4f2ec\],
-  button.bg-white.text-slate-950, a.bg-white.text-slate-950
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #141417 !important;
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-\[\#f4f2ec\], a.bg-\[\#f4f2ec\],
-  button.bg-white.text-slate-950, a.bg-white.text-slate-950
-):not([data-hero-surface]):not([data-hero-surface] *) * {
-  color: #ffffff !important;
-}
-
-/* Preserve Editorial Paper Case Study Brief Boxes (.bg-[#f4f2ec] divs & .bg-[#ebe7dd] metric strip) cleanly in Day Mode */
-html[data-theme="light"] .portfolio-root div.bg-\[\#f4f2ec\] {
-  background-color: #faf8f4 !important;
-  border: 1px solid rgba(20, 20, 23, 0.085) !important;
-}
-
-html[data-theme="light"] .portfolio-root div.bg-\[\#ebe7dd\] {
-  background-color: #f1ede4 !important;
-}
-
-/* ============================================================================
- * 4. CRISP HAIRLINE BORDERS & DIVIDERS (EXACT CLASS SELECTORS)
- * ============================================================================ */
-html[data-theme="light"] .portfolio-root :where(
-  .border-white\/\[0\.02\], .border-white\/\[0\.03\], .border-white\/\[0\.04\], .border-white\/\[0\.045\],
-  .border-white\/\[0\.05\], .border-white\/\[0\.055\], .border-white\/\[0\.06\], .border-white\/\[0\.07\],
-  .border-white\/\[0\.08\], .border-white\/\[0\.09\], .border-white\/\[0\.1\], .border-white\/\[0\.11\],
-  .border-white\/\[0\.12\], .border-white\/\[0\.14\], .border-white\/\[0\.15\], .border-white\/\[0\.16\],
-  .border-white\/\[0\.2\], .border-white\/\[0\.22\], .border-white\/\[0\.25\],
-  .border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25, .border-white\/30, .border-white\/45, .border-white\/50, .border-white\/55, .border-white\/60,
-  .border-slate-950, .border-slate-900, .border-slate-900\/60,
-  .border-slate-800, .border-slate-800\/90, .border-slate-800\/80, .border-slate-800\/70, .border-slate-800\/60, .border-slate-800\/50,
-  .border-slate-700, .border-slate-700\/80, .border-slate-700\/70, .border-slate-700\/60, .border-slate-700\/40,
-  .border-slate-500\/30
-):not([data-hero-surface]):not([data-hero-surface] *):not(#btn-access-cms-terminal) {
-  border-color: rgba(20, 20, 23, 0.1) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .divide-white\/\[0\.05\], .divide-white\/\[0\.06\], .divide-white\/\[0\.07\],
-  .divide-white\/\[0\.08\], .divide-white\/\[0\.1\], .divide-white\/10,
-  .divide-slate-800, .divide-slate-900\/60
-):not([data-hero-surface]):not([data-hero-surface] *) > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgba(20, 20, 23, 0.085) !important;
-}
-
-/* ============================================================================
- * 5. EDITORIAL TYPOGRAPHY & HIGH-CONTRAST INK HIERARCHY (EXACT CLASS SELECTORS)
- * ============================================================================ */
-html[data-theme="light"] .portfolio-root :where(
-  .text-white, .text-white\/90, .text-white\/85, .text-white\/80,
-  .text-slate-50, .text-slate-100, .text-slate-200, .text-slate-200\/95, .text-slate-200\/80,
-  .text-zinc-100, .text-zinc-200, .text-\[\#F8FAFC\], .text-\[\#FFFFFF\], .text-\[\#cbdce8\]
-):not([data-hero-surface]):not([data-hero-surface] *):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-\[\#2563EB\]):not(.bg-\[\#18181B\]):not(.bg-\[\#0f172a\]):not(button.bg-\[\#f4f2ec\]):not(a.bg-\[\#f4f2ec\]):not(button.bg-white):not(a.bg-white):not(#btn-access-cms-terminal) {
-  color: #141417 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-slate-300, .text-slate-300\/95, .text-slate-300\/90, .text-\[\#CBD5E1\]
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #3f3f46 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-slate-400, .text-slate-400\/90, .text-slate-400\/80, .text-slate-400\/75,
-  .text-zinc-400, .text-\[\#94A3B8\], .text-\[\#9ec4dc\]
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #57534e !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-slate-500, .text-slate-600
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #71717a !important;
-}
-
-/* Refined Daylight Semantic Accents (WCAG AA/AAA Contrast on Gallery White & Warm Stone) */
-html[data-theme="light"] .portfolio-root :where(
-  .text-emerald-200, .text-emerald-300, .text-emerald-300\/90, .text-emerald-300\/80,
-  .text-emerald-400, .text-emerald-400\/95, .text-emerald-400\/90, .text-emerald-400\/80, .text-emerald-500
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #047857 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-teal-300, .text-teal-400, .text-cyan-300, .text-cyan-400, .text-cyan-400\/80
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #0f766e !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #0369a1 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-amber-100\/90, .text-amber-200, .text-amber-300, .text-amber-300\/95, .text-amber-300\/90,
-  .text-amber-400, .text-amber-400\/90, .text-amber-500\/80
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #b45309 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-orange-300, .text-orange-400
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #c2410c !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-purple-300, .text-purple-400, .text-purple-500\/80
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #6d28d9 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-indigo-300, .text-indigo-400
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #4338ca !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .text-rose-200, .text-rose-300, .text-rose-400, .text-rose-500\/80
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  color: #be123c !important;
-}
-
-/* Daylight Semantic Tinted Chips & Badges */
-html[data-theme="light"] .portfolio-root :where(
-  .bg-emerald-500\/5, .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #ecfdf5 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .border-emerald-500\/20, .border-emerald-500\/25, .border-emerald-500\/30, .border-emerald-500\/35, .border-emerald-500\/40, .border-emerald-500\/50,
-  .border-emerald-400\/25, .border-emerald-400\/30, .border-emerald-400\/35, .border-emerald-400\/40, .border-emerald-400\/50
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  border-color: rgba(5, 150, 105, 0.28) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-amber-500\/10, .bg-amber-500\/15, .bg-amber-500\/20
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #fef3c7 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .border-amber-400\/30, .border-amber-400\/35, .border-amber-500\/30, .border-amber-500\/35, .border-amber-500\/40
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  border-color: rgba(180, 83, 9, 0.28) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-purple-500\/10, .bg-purple-500\/15, .bg-purple-500\/20
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #f3e8ff !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .border-purple-400\/35, .border-purple-500\/20, .border-purple-500\/30
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  border-color: rgba(109, 40, 217, 0.24) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-cyan-500\/10, .bg-cyan-500\/15, .bg-sky-500\/15
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #e0f2fe !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .border-cyan-400\/35, .border-cyan-500\/30, .border-sky-400\/35
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  border-color: rgba(3, 105, 161, 0.24) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-rose-500\/10, .bg-rose-500\/15
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #ffe4e6 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .border-rose-400\/35, .border-rose-500\/30, .border-rose-500\/40
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  border-color: rgba(190, 18, 60, 0.24) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-orange-500\/10, .bg-orange-500\/15
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #ffedd5 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .bg-indigo-500\/10, .bg-indigo-500\/15
-):not([data-hero-surface]):not([data-hero-surface] *) {
-  background-color: #eef2ff !important;
-}
-
-/* Clean Daylight Hover Fixes (prevents hover:text-white or hover:bg-slate-800 from flashing dark/invisible on light surfaces) */
-html[data-theme="light"] .portfolio-root :where(
-  .hover\:text-white:hover
-):not([data-hero-surface]):not([data-hero-surface] *):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-blue-600):not(.bg-\[\#2563EB\]):not(#btn-access-cms-terminal) {
-  color: #141417 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  .hover\:bg-slate-800:hover, .hover\:bg-slate-900:hover, .hover\:bg-\[\#0c1322\]:hover,
-  .hover\:bg-white\/\[0\.025\]:hover, .hover\:bg-white\/\[0\.03\]:hover, .hover\:bg-white\/\[0\.04\]:hover
-):not([data-hero-surface]):not([data-hero-surface] *):not(#btn-access-cms-terminal) {
-  background-color: #eae7e0 !important;
-}
-
-/* Refined Executive Daylight Primary Action Buttons (Dispatch Message, Launch Profile, Solid Emerald CTAs) */
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-emerald-500, a.bg-emerald-500,
-  button.bg-emerald-600, a.bg-emerald-600,
-  button.from-emerald-500, a.from-emerald-500,
-  button.from-emerald-600, a.from-emerald-600
-):not([data-hero-surface] *) {
-  background-image: none !important;
-  background-color: #059669 !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 10px -2px rgba(5, 150, 105, 0.32) !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-emerald-500, a.bg-emerald-500,
-  button.bg-emerald-600, a.bg-emerald-600,
-  button.from-emerald-500, a.from-emerald-500,
-  button.from-emerald-600, a.from-emerald-600
-):not([data-hero-surface] *) * {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-emerald-500, a.bg-emerald-500,
-  button.bg-emerald-600, a.bg-emerald-600,
-  button.from-emerald-500, a.from-emerald-500,
-  button.from-emerald-600, a.from-emerald-600
-):not([data-hero-surface] *):hover {
-  background-color: #047857 !important;
-}
-
-/* Solid Amber Action Buttons (e.g. Articles Active Tab & Read Essay CTA) keep rich dark ink */
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-amber-400, a.bg-amber-400,
-  button.from-amber-400, a.from-amber-400
-):not([data-hero-surface] *) {
-  background-image: none !important;
-  background-color: #f59e0b !important;
-  color: #141417 !important;
-}
-
-html[data-theme="light"] .portfolio-root :where(
-  button.bg-amber-400, a.bg-amber-400,
-  button.from-amber-400, a.from-amber-400
-):not([data-hero-surface] *) * {
-  color: #141417 !important;
-}
-
-/* Solid Brand Blue Buttons stay crisp white ink */
-html[data-theme="light"] .portfolio-root :where(.bg-\[\#2563EB\], .bg-blue-600) {
-  color: #ffffff !important;
-}
-html[data-theme="light"] .portfolio-root :where(.bg-\[\#2563EB\], .bg-blue-600) * {
-  color: #ffffff !important;
-}
-
-/* Keep translucent dark badges overlaid on cover imagery legible with pure white ink */
-html[data-theme="light"] .portfolio-root :where(.bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/65, .bg-black\/70, .bg-black\/75, .bg-black\/80, .bg-black\/85):not(.fixed) {
-  color: #ffffff !important;
-}
-html[data-theme="light"] .portfolio-root :where(.bg-black\/50, .bg-black\/55, .bg-black\/60, .bg-black\/65, .bg-black\/70, .bg-black\/75, .bg-black\/80, .bg-black\/85):not(.fixed) * {
-  color: #ffffff !important;
-}
-
-/* ============================================================================
- * 6. FORM CONTROLS, FOOTER & HERO LIFT
- * ============================================================================ */
-html[data-theme="light"] .portfolio-root input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="light"] .portfolio-root textarea,
-html[data-theme="light"] .portfolio-root select {
-  background-color: #ffffff !important;
-  color: #141417 !important;
-  border-color: rgba(20, 20, 23, 0.14) !important;
-  box-shadow: 0 1px 2px rgba(20, 20, 23, 0.03);
-}
-
-html[data-theme="light"] .portfolio-root input::placeholder,
-html[data-theme="light"] .portfolio-root textarea::placeholder {
-  color: #78716c !important;
-}
-
-/* Clean Architectural Studio Daylight Footer */
-html[data-theme="light"] .portfolio-root footer {
-  background-image: none !important;
-  background-color: #ffffff !important;
-  border-top: 1px solid rgba(20, 20, 23, 0.09) !important;
-  color: #57534e !important;
-}
-
-html[data-theme="light"] .portfolio-root [data-hero-surface="cream"] {
-  box-shadow: 0 1px 3px rgba(20, 20, 23, 0.06), 0 24px 48px -20px rgba(20, 20, 23, 0.14) !important;
-}
-
-html[data-theme="light"] .portfolio-root [data-hero-surface="dark-slate"] {
-  box-shadow: 0 24px 52px -18px rgba(20, 20, 23, 0.24) !important;
-}
-
-
-
-
-

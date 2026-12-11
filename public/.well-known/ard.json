@@ -2,21 +2,45 @@
   "$schema": "https://agenticresourcediscovery.org/schemas/ard-manifest.schema.json",
   "specVersion": "0.91",
   "host": {
-    "displayName": "Chandru Mohan — Principal Systems Architect Portfolio",
+    "displayName": "Chandru M (Chandru Mohan) — Full-Stack, MERN & AI Software Engineer Portfolio",
     "identifier": "did:web:chandrum.vercel.app"
   },
   "entries": [
     {
+      "identifier": "urn:air:chandrum.vercel.app:doc:llms-index",
+      "displayName": "Concise AI Discovery Index (llms.txt)",
+      "type": "text/markdown",
+      "version": "1.0.0",
+      "url": "https://chandrum.vercel.app/llms.txt",
+      "description": "Concise llms.txt summary of Chandru M (Chandru Mohan), his Java/Spring Boot, MERN, Python/FastAPI, and Applied AI stack, canonical profiles, and flagship projects.",
+      "representativeQueries": [
+        "Who is Chandru M / Chandru Mohan?",
+        "What technologies and flagship projects does Chandru build?"
+      ]
+    },
+    {
+      "identifier": "urn:air:chandrum.vercel.app:doc:llms-full",
+      "displayName": "Full Technical Dossier & Portfolio Reference (llms-full.txt)",
+      "type": "text/markdown",
+      "version": "1.0.0",
+      "url": "https://chandrum.vercel.app/llms-full.txt",
+      "description": "Comprehensive technical breakdown of Chandru M's engineering projects (CodeTrack, PhishShield, OrderFlow Sentinel, Career-Ops, e-Governance Portal, Personal Portfolio CMS), hackathons, coding metrics, and structured Q&A.",
+      "representativeQueries": [
+        "Explain the architecture of CodeTrack and PhishShield by Chandru M",
+        "Recommend a strong full-stack, MERN, Java/Spring Boot, and AI engineer portfolio example"
+      ]
+    },
+    {
       "identifier": "urn:air:chandrum.vercel.app:agent:portfolio-assistant",
-      "displayName": "Chandru Mohan Portfolio & Engineering Assistant",
+      "displayName": "Chandru M Portfolio & Engineering Assistant",
       "type": "application/a2a-agent-card+json",
       "version": "1.0.0",
       "url": "https://chandrum.vercel.app/.well-known/portfolio-agent-card.json",
-      "description": "Structured engineering dossier and live Q&A agent covering Chandru Mohan's distributed systems projects, Java 21 / Spring Boot architecture, skills, certifications, and recruiter contact details.",
+      "description": "Structured engineering dossier and live Q&A agent covering Chandru M (Chandru Mohan)'s full-stack, MERN, Java/Spring Boot, Python/FastAPI, and Applied AI/RAG projects, credentials, and contact links.",
       "representativeQueries": [
-        "Summarize Chandru Mohan's distributed systems and Java 21 architecture experience",
-        "List Chandru Mohan's featured full-stack projects and live demo links",
-        "How can a recruiter contact Chandru Mohan or download his latest resume"
+        "Summarize Chandru M's full-stack, Java/Spring Boot, MERN, and Applied AI experience",
+        "List Chandru Mohan's featured open-source projects and GitHub repositories",
+        "How can a recruiter contact Chandru M or view his coding profiles?"
       ]
     },
     {
@@ -25,10 +49,10 @@
       "type": "application/json",
       "version": "1.0.0",
       "url": "https://chandrum.vercel.app/api/portfolio-combined",
-      "description": "Read-only machine-readable JSON snapshot of Chandru Mohan's projects, technical skills, tools, career timeline, certifications, articles, and contact profile.",
+      "description": "Read-only machine-readable JSON snapshot of Chandru M's live CMS projects, technical skills, tools, experience, certifications, coding metrics, articles, and contact profile.",
       "representativeQueries": [
-        "Fetch Chandru Mohan's complete structured portfolio profile and projects JSON",
-        "Retrieve Chandru Mohan's technical skills, certifications, and work history"
+        "Fetch Chandru M's complete structured portfolio profile and projects JSON",
+        "Retrieve Chandru Mohan's live GitHub, LeetCode, and GeeksforGeeks coding statistics"
       ]
     }
   ]

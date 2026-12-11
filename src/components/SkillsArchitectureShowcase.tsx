@@ -768,7 +768,10 @@ export default function SkillsArchitectureShowcase({
                 </p>
               </div>
 
-              <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-px bg-white/[0.07] border border-white/[0.08] rounded-xl overflow-hidden">
+              <div
+                data-preserve-grid="true"
+                className="lg:col-span-9 grid grid-cols-3 md:grid-cols-2 xl:grid-cols-3 gap-px bg-white/[0.07] border border-white/[0.08] rounded-xl overflow-hidden"
+              >
                 {group.items.map((skill) => {
                   const dossier = deriveSkillDossier(skill);
                   const matched = projectsBySkillId.get(skill.id) || [];
@@ -776,16 +779,17 @@ export default function SkillsArchitectureShowcase({
                     <button
                       key={skill.id}
                       type="button"
+                      data-compact-btn="true"
                       onClick={() => {
                         onSelectSkillForModal(skill);
                         soundFx.playModalOpen();
                       }}
                       onMouseEnter={() => soundFx.playHover()}
-                      className="bg-[#070b14] hover:bg-[#0d1424] p-4 text-left transition-colors cursor-pointer group flex flex-col justify-between gap-3"
+                      className="bg-[#070b14] hover:bg-[#0d1424] min-h-[76px] md:min-h-0 px-2 py-2.5 md:p-4 text-center md:text-left transition-colors cursor-pointer group flex flex-col items-center md:items-stretch justify-center md:justify-between gap-1.5 md:gap-3"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-8 h-8 rounded-lg bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1.5 shrink-0">
+                      <div className="flex flex-col md:flex-row items-center md:items-start justify-center md:justify-between gap-1.5 md:gap-3 w-full">
+                        <div className="flex flex-col md:flex-row items-center gap-1.5 md:gap-3 min-w-0 w-full">
+                          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1 md:p-1.5 shrink-0">
                             <SkillMediaRenderer
                               src={skill.iconUrl}
                               customSvg={skill.customSvg}
@@ -795,23 +799,21 @@ export default function SkillsArchitectureShowcase({
                               alt={skill.name}
                             />
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
+                          <div className="min-w-0 w-full">
+                            <div className="text-[11px] md:text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors truncate leading-tight">
                               {skill.name}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-400">
+                            <div className="text-[9.5px] md:text-[11px] font-mono text-slate-400 truncate mt-0.5">
                               {dossier.years}+ yrs
                               {matched.length > 0
-                                ? ` · ${matched.length} ${
-                                    matched.length === 1 ? 'project' : 'projects'
-                                  }`
+                                ? ` · ${matched.length}p`
                                 : ''}
                             </div>
                           </div>
                         </div>
-                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 transition-colors shrink-0" />
+                        <ArrowUpRight className="hidden md:block w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 transition-colors shrink-0" />
                       </div>
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="hidden md:block text-xs text-slate-400 line-clamp-2 leading-relaxed">
                         {dossier.summary}
                       </p>
                     </button>
@@ -823,9 +825,9 @@ export default function SkillsArchitectureShowcase({
         </div>
       )}
 
-      {/* VIEW 3: Capability Matrix (Structured 3-Column Engineering Cards) */}
+      {/* VIEW 3: Capability Matrix (Compact 2-Col Mobile / Structured 3-Column Desktop Engineering Cards) */}
       {activeViewMode === 'proficiency-matrix' && filteredSkills.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div data-preserve-grid="true" className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5">
           {filteredSkills.map((skill) => {
             const dossier = deriveSkillDossier(skill);
             const matched = projectsBySkillId.get(skill.id) || [];
@@ -837,7 +839,7 @@ export default function SkillsArchitectureShowcase({
                   soundFx.playModalOpen();
                 }}
                 onMouseEnter={() => soundFx.playHover()}
-                className="group rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-5 flex flex-col justify-between gap-5 cursor-pointer transition-colors"
+                className="group rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-5 cursor-pointer transition-colors"
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">

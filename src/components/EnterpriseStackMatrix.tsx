@@ -493,10 +493,11 @@ const ToolBadge: React.FC<ToolBadgeProps> = ({
     >
       <button
         type="button"
+        data-compact-btn="true"
         onClick={onSelect}
         onFocus={() => setHovered(true)}
         onBlur={() => setHovered(false)}
-        className={`btn-unstyled w-full text-left px-3 py-2.5 rounded-lg border transition-all duration-150 flex items-start gap-2.5 cursor-pointer ${
+        className={`btn-unstyled w-full min-h-[44px] text-left px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-lg border transition-all duration-150 flex items-center sm:items-start gap-2 sm:gap-2.5 cursor-pointer ${
           isFlowHighlighted
             ? 'bg-[#FFFFFF] border-[#2563EB] ring-1 ring-[#2563EB]/20'
             : hovered
@@ -505,7 +506,7 @@ const ToolBadge: React.FC<ToolBadgeProps> = ({
         } ${isFlowDimmed ? 'opacity-40' : 'opacity-100'}`}
       >
         <div
-          className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-150 ${
+          className={`w-6 h-6 sm:w-7 sm:h-7 rounded-md border flex items-center justify-center shrink-0 sm:mt-0.5 transition-colors duration-150 ${
             isFlowHighlighted
               ? 'bg-[#EFF6FF] border-[#BFDBFE]'
               : hovered
@@ -517,10 +518,10 @@ const ToolBadge: React.FC<ToolBadgeProps> = ({
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-[#0F172A] leading-tight truncate">
+          <div className="text-[12px] sm:text-[13px] font-semibold text-[#0F172A] leading-tight truncate">
             {tool.name}
           </div>
-          <div className="text-[11px] text-[#475569] leading-snug mt-0.5 truncate">
+          <div className="text-[10px] sm:text-[11px] text-[#475569] leading-snug mt-0.5 truncate">
             {tool.proofTag}
           </div>
         </div>
@@ -706,13 +707,14 @@ const EnterpriseStackMatrix: React.FC<EnterpriseStackMatrixProps> = ({
 
               {/* Curated Tool Badges Grid */}
               <div
-                className={`grid grid-cols-1 sm:grid-cols-2 ${
+                data-preserve-grid="true"
+                className={`grid grid-cols-2 ${
                   module.tools.length >= 6 && visibleModules.length > 1
                     ? 'xl:grid-cols-3'
                     : visibleModules.length === 1
                       ? 'md:grid-cols-3'
                       : 'sm:grid-cols-2'
-                } gap-2.5`}
+                } gap-2 sm:gap-2.5`}
               >
                 {module.tools.map((tool) => {
                   const isFlowHighlighted = Boolean(

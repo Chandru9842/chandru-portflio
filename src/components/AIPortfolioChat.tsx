@@ -23,14 +23,15 @@ const SUGGESTED_PROMPTS = [
 
 interface AIPortfolioChatProps {
   profile?: any;
+  initialOpen?: boolean;
 }
 
-export default function AIPortfolioChat({ profile }: AIPortfolioChatProps) {
+export default function AIPortfolioChat({ profile, initialOpen = false }: AIPortfolioChatProps) {
   const ownerName = profile?.fullName || profile?.heroName || 'Chandru Mohan';
   const ownerFirstName = ownerName.split(' ')[0] || 'Chandru';
   const ownerEmail = profile?.email || 'chandrumohan550@gmail.com';
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(initialOpen);
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -215,6 +216,7 @@ export default function AIPortfolioChat({ profile }: AIPortfolioChatProps) {
       {/* Floating Trigger Launcher Button */}
       <div className="fixed bottom-4 right-14 sm:right-16 md:right-20 z-[90] flex items-center">
         <motion.button
+          data-floating-control="ai"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsOpen(!isOpen)}
@@ -244,6 +246,7 @@ export default function AIPortfolioChat({ profile }: AIPortfolioChatProps) {
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            data-ai-drawer="true"
             initial={{ opacity: 0, y: 30, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.95 }}

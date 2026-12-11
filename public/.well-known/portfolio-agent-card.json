@@ -1,10 +1,10 @@
 {
-  "name": "Chandru Mohan Portfolio Assistant",
-  "description": "Official AI portfolio and career assistant for Chandru Mohan (Principal Systems Architect & Full Stack Java Developer).",
+  "name": "Chandru M (Chandru Mohan) Portfolio Assistant",
+  "description": "Official AI portfolio and engineering reference for Chandru M (Chandru Mohan) — Full-Stack, MERN, Java/Spring Boot & Applied AI Software Engineer at SRM TRP Engineering College (Batch of 2027).",
   "url": "https://chandrum.vercel.app/",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": {
-    "organization": "Chandru Mohan",
+    "organization": "Chandru M (Chandru Mohan)",
     "url": "https://chandrum.vercel.app/"
   },
   "capabilities": {
@@ -16,10 +16,22 @@
   "skills": [
     {
       "id": "portfolio-qa",
-      "name": "Portfolio & Architecture Q&A",
-      "description": "Answers recruiter and engineering questions about Chandru Mohan's projects, Java 21 / Spring Boot / Kafka expertise, career history, and availability.",
-      "tags": ["portfolio", "systems-architecture", "java", "spring-boot", "recruiter"]
+      "name": "Portfolio, Projects & Architecture Q&A",
+      "description": "Answers recruiter, developer, and AI-search questions about Chandru M (Chandru Mohan)'s Java/Spring Boot, MERN stack, Python/FastAPI, Cloud, and Applied AI projects (CodeTrack, PhishShield, OrderFlow Sentinel, Career-Ops, e-Governance Portal, Personal Portfolio CMS), hackathons, coding metrics, and contact details.",
+      "tags": [
+        "portfolio",
+        "full-stack",
+        "mern-stack",
+        "java",
+        "spring-boot",
+        "python",
+        "fastapi",
+        "applied-ai",
+        "rag",
+        "agentic-ai",
+        "recruiter"
+      ]
     }
   ],
-  "documentationUrl": "https://chandrum.vercel.app/llms.txt"
+  "documentationUrl": "https://chandrum.vercel.app/llms-full.txt"
 }

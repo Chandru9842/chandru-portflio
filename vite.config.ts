@@ -1,11 +1,54 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * Inlines the main entry stylesheet (assets/index-*.css) directly into
+ * dist/index.html during production builds to eliminate render-blocking CSS
+ * requests while keeping lazy CSS chunks (e.g., dayMode.css) external.
+ */
+function inlineMainCssPlugin(): Plugin {
+  return {
+    name: 'inline-main-css',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const htmlAsset = bundle['index.html'];
+      if (!htmlAsset || htmlAsset.type !== 'asset' || typeof htmlAsset.source !== 'string') {
+        return;
+      }
+
+      let html = htmlAsset.source;
+      const linkRegex = /<link\s+[^>]*rel="stylesheet"[^>]*href="([^"]*assets\/index-[^"]+\.css)"[^>]*\/?>/gi;
+      const inlinedFiles: string[] = [];
+
+      html = html.replace(linkRegex, (match, href: string) => {
+        const assetKey = href.replace(/^\//, '');
+        const cssAsset = bundle[assetKey];
+        if (!cssAsset || cssAsset.type !== 'asset') {
+          return match;
+        }
+        const rawCss =
+          typeof cssAsset.source === 'string'
+            ? cssAsset.source
+            : Buffer.from(cssAsset.source).toString('utf8');
+        const safeCss = rawCss.replace(/<\/style/gi, '<\\/style');
+        inlinedFiles.push(assetKey);
+        return `<style data-vite-inline>${safeCss}</style>`;
+      });
+
+      htmlAsset.source = html;
+      for (const file of inlinedFiles) {
+        delete bundle[file];
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), inlineMainCssPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
@@ -19,7 +62,6 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         'motion/react',
-        'framer-motion',
         'lucide-react',
         'd3',
         'recharts',
@@ -31,12 +73,14 @@ export default defineConfig(() => {
       legalComments: 'none',
     },
     build: {
-      sourcemap: true,
+      sourcemap: false,
       modulePreload: {
         polyfill: false,
         resolveDependencies(_filename, deps) {
           return deps.filter(
             (dep) =>
+              !dep.includes('vendor-motion') &&
+              !dep.includes('dayMode') &&
               !dep.includes('vendor-three') &&
               !dep.includes('vendor-d3') &&
               !dep.includes('vendor-charts') &&
@@ -89,7 +133,7 @@ export default defineConfig(() => {
               if (id.includes('lucide-react')) {
                 return 'vendor-lucide';
               }
-              if (id.includes('framer-motion') || id.includes('motion')) {
+              if (id.includes('motion')) {
                 return 'vendor-motion';
               }
               if (id.includes('lottie-web')) {

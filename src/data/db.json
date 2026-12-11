@@ -450,6 +450,16 @@
         "elementId": "halfarc_leetcode",
         "label": "halfarc LeetCode",
         "count": 1
+      },
+      {
+        "elementId": "hero_cta_cta-get-in-touch",
+        "label": "Get in Touch",
+        "count": 1
+      },
+      {
+        "elementId": "hero_bottom_bottom-view-resume",
+        "label": "View Resume",
+        "count": 1
       }
     ],
     "resumeDownloads": 347,
@@ -624,8 +634,8 @@
     "experienceSummary": "Crafting Clean Systems & Interactive Developer Tools",
     "skillsSummary": "Microservice Design, Real-time WebSockets, PostgreSQL optimization, High-performance React, Tailwind CSS design languages, DevOps automation",
     "quickStats": "8+ Years Exp | 50+ Projects Mapped | 99.9% Core SLA Uptime | 120k+ Lines Written",
-    "seoTitle": "Chandru Mohan | Principal Systems Architect & Full Stack Java Developer",
-    "seoDescription": "Enterprise portfolio of Chandru Mohan featuring high-scale distributed systems, Java 21, Spring Boot microservices, Kafka event streams, and cloud architecture.",
+    "seoTitle": "Chandru M | Full-Stack, MERN & AI Software Engineer",
+    "seoDescription": "Official portfolio of Chandru M (Chandru Mohan), Full-Stack, MERN, Java/Spring Boot & AI Software Engineer building scalable web and AI systems.",
     "seoKeywords": "Chandru Mohan, Systems Architect, Full Stack Java Developer, Spring Boot, Kafka, React, Cloud, Microservices, TypeScript",
     "primaryCtaText": "Explore Engineering",
     "primaryCtaUrl": "#projects",
@@ -685,7 +695,7 @@
     "websiteLogo": "",
     "logoUrl": "",
     "faviconUrl": "/favicon.svg",
-    "ogTitle": "Chandru Mohan - Principal Systems Architect Portfolio CMS",
+    "ogTitle": "Chandru M | Full-Stack, MERN & AI Software Engineer",
     "ogImage": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop",
     "projectsShowcaseConfig": {
       "activeStyle": "outcome-cases",
@@ -739,7 +749,8 @@
       "certificates": "linkedin-licenses",
       "achievements": "editorial-honors",
       "testimonials": "spotlight-stage"
-    }
+    },
+    "ogDescription": "Official portfolio of Chandru M (Chandru Mohan), Full-Stack, MERN, Java/Spring Boot & AI Software Engineer building scalable web and AI systems."
   },
   "themeSettings": {
     "id": 1,
@@ -1811,7 +1822,7 @@
       "openInNewTab": true,
       "ratingOrRank": "3 ★ · 0 Forks",
       "problemsSolved": "49 Public Repos",
-      "streakOrPercentile": "99 Recent Events",
+      "streakOrPercentile": "97 Recent Events",
       "primaryLanguage": "JavaScript · HTML · TypeScript",
       "badgeLabel": "Since 2025",
       "liveStats": {
@@ -1819,12 +1830,12 @@
         "username": "Chandru9842",
         "profileUrl": "https://github.com/Chandru9842",
         "syncStatus": "live",
-        "syncedAt": "2026-12-10T06:01:05.600Z",
+        "syncedAt": "2026-12-11T06:44:39.943Z",
         "solvedCount": 49,
         "rating": 3,
         "rankLabel": "3 ★ · 0 Forks",
         "problemsSolvedLabel": "49 Public Repos",
-        "streakOrPercentile": "99 Recent Events",
+        "streakOrPercentile": "97 Recent Events",
         "primaryLanguage": "JavaScript · HTML · TypeScript",
         "badgeLabel": "Since 2025",
         "avatarUrl": "https://avatars.githubusercontent.com/u/197371535?v=4",
@@ -1868,10 +1879,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-13",
-            "count": 2
-          },
           {
             "date": "2026-11-14",
             "count": 1
@@ -1974,32 +1981,36 @@
           },
           {
             "date": "2026-12-09",
-            "count": 3
+            "count": 6
           },
           {
             "date": "2026-12-10",
+            "count": 0
+          },
+          {
+            "date": "2026-12-11",
             "count": 0
           }
         ],
         "recentActivity": [
           {
-            "title": "Pushed to LeetCode",
-            "timestamp": "2026-12-08T18:00:02Z",
+            "title": "Pushed to chandru-portflio",
+            "timestamp": "2026-12-09T10:14:14Z",
             "status": "Push"
           },
           {
             "title": "Pushed to Chandru9842",
-            "timestamp": "2026-12-09T10:45:20Z",
-            "status": "Push"
-          },
-          {
-            "title": "Pushed to LeetCode",
-            "timestamp": "2026-12-08T18:00:05Z",
+            "timestamp": "2026-12-09T10:42:03Z",
             "status": "Push"
           },
           {
             "title": "Pushed to chandru-portflio",
-            "timestamp": "2026-12-08T16:49:54Z",
+            "timestamp": "2026-12-09T10:30:39Z",
+            "status": "Push"
+          },
+          {
+            "title": "Pushed to LeetCode",
+            "timestamp": "2026-12-08T18:00:02Z",
             "status": "Push"
           }
         ],
@@ -2026,11 +2037,11 @@
           },
           {
             "label": "30d Public Events",
-            "value": "99"
+            "value": "97"
           }
         ]
       },
-      "lastSyncedAt": "2026-12-10T06:01:05.600Z",
+      "lastSyncedAt": "2026-12-11T06:44:39.943Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     },
@@ -2045,7 +2056,7 @@
       "visible": true,
       "featured": true,
       "openInNewTab": true,
-      "ratingOrRank": "Global #423,734",
+      "ratingOrRank": "Global #423,979",
       "problemsSolved": "347 Solved",
       "streakOrPercentile": "35d Streak",
       "primaryLanguage": "Java · MySQL",
@@ -2055,10 +2066,10 @@
         "username": "Chandrum06",
         "profileUrl": "https://leetcode.com/u/Chandrum06/",
         "syncStatus": "live",
-        "syncedAt": "2026-12-10T06:01:05.379Z",
+        "syncedAt": "2026-12-11T06:44:39.711Z",
         "solvedCount": 347,
         "rating": 1500,
-        "rankLabel": "Global #423,734",
+        "rankLabel": "Global #423,979",
         "problemsSolvedLabel": "347 Solved",
         "streakOrPercentile": "35d Streak",
         "primaryLanguage": "Java · MySQL",
@@ -2078,7 +2089,7 @@
           },
           {
             "label": "GLOBAL RANKING",
-            "value": "#423,734",
+            "value": "#423,979",
             "tone": "secondary"
           }
         ],
@@ -2115,10 +2126,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-13",
-            "count": 1
-          },
           {
             "date": "2026-11-14",
             "count": 1
@@ -2226,6 +2233,10 @@
           {
             "date": "2026-12-10",
             "count": 0
+          },
+          {
+            "date": "2026-12-11",
+            "count": 0
           }
         ],
         "languageBreakdown": [
@@ -2263,7 +2274,7 @@
         "extraMetrics": [
           {
             "label": "Global Ranking",
-            "value": "#423,734"
+            "value": "#423,979"
           },
           {
             "label": "Contest Rating",
@@ -2283,7 +2294,7 @@
           }
         ]
       },
-      "lastSyncedAt": "2026-12-10T06:01:05.379Z",
+      "lastSyncedAt": "2026-12-11T06:44:39.711Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     },
@@ -2308,7 +2319,7 @@
         "username": "chandrum06",
         "profileUrl": "https://www.geeksforgeeks.org/profile/chandrum06",
         "syncStatus": "live",
-        "syncedAt": "2026-12-10T06:01:05.866Z",
+        "syncedAt": "2026-12-11T06:44:40.141Z",
         "solvedCount": 169,
         "rating": 518,
         "rankLabel": "Score 518",
@@ -2349,10 +2360,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-13",
-            "count": 0
-          },
           {
             "date": "2026-11-14",
             "count": 0
@@ -2460,6 +2467,10 @@
           {
             "date": "2026-12-10",
             "count": 0
+          },
+          {
+            "date": "2026-12-11",
+            "count": 0
           }
         ],
         "recentActivity": [
@@ -2507,7 +2518,7 @@
           }
         ]
       },
-      "lastSyncedAt": "2026-12-10T06:01:05.866Z",
+      "lastSyncedAt": "2026-12-11T06:44:40.141Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     }
@@ -2861,8 +2872,8 @@
     }
   ],
   "seoConfig": {
-    "metaTitle": "Chandru Mohan | Principal Systems Architect & Full Stack Java Developer",
-    "metaDescription": "Enterprise portfolio of Chandru Mohan featuring high-scale distributed systems, Java 21, Spring Boot microservices, Kafka event streams, and cloud architecture.",
+    "metaTitle": "Chandru M | Full-Stack, MERN & AI Software Engineer",
+    "metaDescription": "Official portfolio of Chandru M (Chandru Mohan), Full-Stack, MERN, Java/Spring Boot & AI Software Engineer building scalable web and AI systems.",
     "keywords": "Chandru Mohan, Systems Architect, Full Stack Java Developer, Spring Boot, Kafka, React, Cloud, Microservices, TypeScript",
     "ogTitle": "Chandru Mohan - Principal Systems Architect Portfolio CMS",
     "ogDescription": "Architecting high-performance cloud applications & resilient enterprise platforms.",
