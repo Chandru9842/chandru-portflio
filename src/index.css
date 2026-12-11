@@ -113,6 +113,70 @@ body {
   will-change: transform;
 }
 
+/* Day Mode / Light System Theme Skeleton Overrides (inlined so zero dark flash ever appears) */
+html[data-theme="light"] body {
+  background-color: #f6f5f1;
+  color: #0f172a;
+}
+
+html[data-theme="light"] [data-skeleton-root="true"] {
+  background-color: #f6f5f1 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] [data-skeleton-nav="true"] {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html[data-theme="light"] [data-skeleton-surface="true"] {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] [data-skeleton-divider="true"] {
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html[data-theme="light"] [data-skeleton-image="true"] {
+  background-color: #edeae2 !important;
+}
+
+html[data-theme="light"] [data-skeleton-overlay="true"] {
+  background: linear-gradient(to top, rgba(246, 245, 241, 0.96), rgba(246, 245, 241, 0.65), transparent) !important;
+}
+
+html[data-theme="light"] [data-skeleton-toast="true"] {
+  background-color: #ffffff !important;
+  border-color: rgba(5, 150, 105, 0.28) !important;
+  color: #1e293b !important;
+}
+
+html[data-theme="light"] .skeleton-shimmer {
+  background-color: #e7e4dc !important;
+  border-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+html[data-theme="light"] .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.68) 38%,
+    rgba(5, 150, 105, 0.12) 50%,
+    rgba(255, 255, 255, 0.68) 62%,
+    transparent 100%
+  );
+}
+
+html[data-theme="light"] .skeleton-progress-bar {
+  background: rgba(5, 150, 105, 0.14);
+}
+
+html[data-theme="light"] .skeleton-progress-bar::after {
+  background: linear-gradient(90deg, transparent 0%, #059669 45%, #10b981 65%, transparent 100%);
+}
+
 @keyframes eqBarScale {
   0%, 100% {
     transform: scaleY(0.35);
@@ -286,14 +350,17 @@ body {
   backface-visibility: hidden;
 }
 
-/* Continuous uninterrupted orbital motion on hover */
-
+/* Continuous uninterrupted orbital motion across desktop & mobile (including battery-saver modes) */
 @media (prefers-reduced-motion: reduce) {
   .orbit-ring-cw,
-  .orbit-item-counter-cw,
-  .orbit-ring-ccw-slow,
+  .orbit-item-counter-cw {
+    animation-duration: 44s;
+  }
+  .orbit-ring-ccw-slow {
+    animation-duration: 60s;
+  }
   .orbit-ring-cw-outer {
-    animation: none;
+    animation-duration: 72s;
   }
 }
 

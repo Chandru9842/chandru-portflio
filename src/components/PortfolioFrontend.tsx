@@ -2398,12 +2398,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   const [selectedSkillCategory, setSelectedSkillCategory] = useState<string>('All');
   const [brandLogoFailed, setBrandLogoFailed] = useState(false);
 
-  // Professional Day & Night (Sun / Moon) theme mode persisted across sessions
+  // Professional Day & Night (Sun / Moon) theme mode: honors saved choice first, otherwise follows system theme
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem('portfolio_theme_mode');
       if (saved === 'light' || saved === 'dark') return saved;
     } catch {}
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: light)').matches
+    ) {
+      return 'light';
+    }
     return 'dark';
   });
 
@@ -2413,17 +2420,40 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       import('../styles/dayMode.css').catch(() => {});
     }
     root.setAttribute('data-theme', themeMode);
-    try {
-      localStorage.setItem('portfolio_theme_mode', themeMode);
-    } catch {}
-    return () => {
-      root.removeAttribute('data-theme');
-    };
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', themeMode === 'light' ? '#F6F5F1' : '#020617');
+    }
   }, [themeMode]);
+
+  // Follow system OS Day/Night changes automatically when the visitor has not locked a manual preference
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(prefers-color-scheme: light)');
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      try {
+        const saved = localStorage.getItem('portfolio_theme_mode');
+        if (saved === 'light' || saved === 'dark') return;
+      } catch {}
+      setThemeMode(e.matches ? 'light' : 'dark');
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleSystemThemeChange);
+      return () => mql.removeEventListener('change', handleSystemThemeChange);
+    }
+    mql.addListener(handleSystemThemeChange);
+    return () => mql.removeListener(handleSystemThemeChange);
+  }, []);
 
   const handleToggleThemeMode = () => {
     soundFx.playClick(themeMode === 'dark' ? 680 : 520);
-    setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('portfolio_theme_mode', next);
+      } catch {}
+      return next;
+    });
   };
 
   const brandLogoSrc = useMemo(() => {
@@ -5073,33 +5103,8 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 )}
 
                 <div className="bg-slate-950/90 p-4 sm:p-5 rounded-2xl border border-white/[0.04] space-y-3 text-[10px] font-mono shadow-inner backdrop-blur-md">
-                  <div className="flex items-center justify-between">
-                    <span className="text-emerald-400 font-bold uppercase tracking-wider">GATEWAY TELEMETRY:</span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-bold">
-                      TLS 1.3 Active
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 text-slate-400">
-                    <div className="flex items-center gap-2">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                      </span>
-                      <span>Direct Admin Inbound: <strong className="text-slate-200">ONLINE</strong></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-cyan-400 shrink-0" />
-                      <span>SLA Response Window: <strong className="text-slate-200">Within 24 Hours</strong></span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-teal-400 shrink-0" />
-                      <span>AES-256 Transport: <strong className="text-slate-200">VERIFIED</strong></span>
-                    </div>
-                  </div>
-
                   {/* One Click Direct Email Copy */}
-                  <div className="pt-2 border-t border-white/[0.05] flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-slate-300 truncate">
                       <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span className="truncate">{profile?.email || 'chandrumohan550@gmail.com'}</span>

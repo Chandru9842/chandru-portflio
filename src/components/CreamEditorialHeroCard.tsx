@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CodingProfileItem, SocialLinkItem } from '../data/cmsMockData';
 import {
   HeroBottomLinkItem,
@@ -132,6 +132,188 @@ const CreamOrbitalBadgeAnchor: React.FC<{
   );
 };
 
+interface OrbitalBadgeRingProps {
+  slots: HeroOrbitalLinkItem[];
+  isCompactMobile: boolean;
+  orbitDurationSec: number;
+  activeClipStyle: React.CSSProperties;
+  ringContainerPositionClass: string;
+  badgeSizeClass: string;
+  isAdminPreview: boolean;
+  isDarkSlate: boolean;
+  isActiveViewport: boolean;
+  onTrackClick?: (key: string, label: string) => void;
+  onNavigateSection?: (sectionId: string, e?: React.MouseEvent<any>) => void;
+}
+
+const OrbitalBadgeRing: React.FC<OrbitalBadgeRingProps> = ({
+  slots,
+  isCompactMobile,
+  orbitDurationSec,
+  activeClipStyle,
+  ringContainerPositionClass,
+  badgeSizeClass,
+  isAdminPreview,
+  isDarkSlate,
+  isActiveViewport,
+  onTrackClick,
+  onNavigateSection,
+}) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const ringRef = useRef<HTMLDivElement | null>(null);
+  const counterRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (!isActiveViewport || slots.length === 0) return;
+    const ringEl = ringRef.current;
+    if (!ringEl) return;
+
+    let rafId = 0;
+    let isVisible = true;
+    let lastTime = performance.now();
+    let angleDeg = 0;
+    const degPerMs = 360 / Math.max(1000, orbitDurationSec * 1000);
+
+    const applyAngle = (deg: number) => {
+      const normalized = deg % 360;
+      const cw = `translate3d(0, 0, 0) rotate(${normalized.toFixed(3)}deg)`;
+      const ccw = `translate3d(0, 0, 0) rotate(${(-normalized).toFixed(3)}deg)`;
+      ringEl.style.transform = cw;
+      const nodes = counterRefs.current;
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (el) el.style.transform = ccw;
+      }
+    };
+
+    const tick = (now: number) => {
+      if (!isVisible || document.hidden) {
+        lastTime = now;
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(now - lastTime, 100);
+      lastTime = now;
+      angleDeg = (angleDeg + dt * degPerMs) % 360;
+      applyAngle(angleDeg);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      if (rafId === 0 && isVisible && !document.hidden) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const stop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        start();
+      }
+    };
+
+    let observer: IntersectionObserver | null = null;
+    const observeTarget = stageRef.current?.parentElement || stageRef.current;
+    if (typeof IntersectionObserver !== 'undefined' && observeTarget) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries.some((entry) => entry.isIntersecting);
+          if (isVisible) {
+            start();
+          } else {
+            stop();
+          }
+        },
+        { rootMargin: '120px' }
+      );
+      observer.observe(observeTarget);
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    start();
+
+    return () => {
+      stop();
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isActiveViewport, orbitDurationSec, slots.length]);
+
+  const startOffsetDeg = isCompactMobile ? -150 : -52;
+
+  return (
+    <div
+      ref={stageRef}
+      role="group"
+      style={activeClipStyle}
+      aria-label="Orbital profile links"
+      className={`pointer-events-none absolute z-30 ${ringContainerPositionClass}`}
+    >
+      <div
+        ref={ringRef}
+        className="absolute inset-[9.5%] rounded-full"
+        style={{
+          transformOrigin: 'center center',
+          willChange: 'transform',
+          backfaceVisibility: 'hidden',
+          WebkitBackfaceVisibility: 'hidden',
+          transform: 'translate3d(0, 0, 0) rotate(0deg)',
+        }}
+      >
+        {slots.map((node, idx) => {
+          const slotAngleDeg = (idx * 360) / slots.length + startOffsetDeg;
+          const rad = (slotAngleDeg * Math.PI) / 180;
+          const leftPct = 50 + 50 * Math.cos(rad);
+          const topPct = 50 + 50 * Math.sin(rad);
+
+          return (
+            <div
+              key={`${isCompactMobile ? 'm' : 'd'}-halfarc-${node.id}-${idx}`}
+              className="pointer-events-auto absolute"
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                transform: 'translate3d(-50%, -50%, 0)',
+              }}
+            >
+              <div
+                ref={(el) => {
+                  counterRefs.current[idx] = el;
+                }}
+                style={{
+                  transformOrigin: 'center center',
+                  willChange: 'transform',
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                  transform: 'translate3d(0, 0, 0) rotate(0deg)',
+                }}
+              >
+                <CreamOrbitalBadgeAnchor
+                  node={node}
+                  sizeClass={badgeSizeClass}
+                  isAdminPreview={isAdminPreview}
+                  isDarkSlate={isDarkSlate}
+                  onTrackClick={onTrackClick}
+                  onNavigateSection={onNavigateSection}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 interface CreamEditorialHeroCardProps {
   profile: any;
   activeResume?: any;
@@ -252,8 +434,8 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     () => buildEqualSpacedOrbitSlots(activeSocialLinks, 12),
     [activeSocialLinks]
   );
-  const desktopOrbitDurationSec = Math.max(36, halfArcOrbitSlots.length * 3.2);
-  const mobileOrbitDurationSec = Math.max(24, halfArcOrbitSlots.length * 2.1);
+  const desktopOrbitDurationSec = Math.max(34, halfArcOrbitSlots.length * 3);
+  const mobileOrbitDurationSec = Math.max(20, halfArcOrbitSlots.length * 1.75);
 
   const initials = useMemo(() => {
     const src = (config.heroName || 'CM').trim();
@@ -620,65 +802,27 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
         </div>
 
         {/* Rotating Equal-Spaced Social Icons: Left Shoulder → Above Head (LeetCode) → Right Shoulder on Mobile; Right Half-Arc on Desktop */}
-        {halfArcOrbitSlots.length > 0 && (() => {
-          const orbitDurationSec = isCompactMobile
-            ? mobileOrbitDurationSec
-            : desktopOrbitDurationSec;
-          return (
-            <div
-              role="group"
-              style={activeClipStyle}
-              aria-label="Orbital profile links"
-              className={`pointer-events-none absolute z-30 ${ringContainerPositionClass}`}
-            >
-              <div
-                className="orbit-ring-cw absolute inset-[9.5%] rounded-full"
-                style={{
-                  animationDuration: `${orbitDurationSec}s`,
-                  WebkitAnimationDuration: `${orbitDurationSec}s`,
-                }}
-              >
-                {halfArcOrbitSlots.map((node, idx) => {
-                  // On mobile: -150° starts Slot 0 at left shoulder, Slot 1 upper-left, Slot 2 (LeetCode) directly above head (-90°), Slot 3 upper-right, Slot 4 right shoulder (-30°)
-                  const startOffsetDeg = isCompactMobile ? -150 : -52;
-                  const angleDeg = (idx * 360) / halfArcOrbitSlots.length + startOffsetDeg;
-                  const rad = (angleDeg * Math.PI) / 180;
-                  const leftPct = 50 + 50 * Math.cos(rad);
-                  const topPct = 50 + 50 * Math.sin(rad);
-
-                  return (
-                    <div
-                      key={`${isCompactMobile ? 'm' : 'd'}-halfarc-${node.id}-${idx}`}
-                      className="pointer-events-auto absolute"
-                      style={{
-                        left: `${leftPct}%`,
-                        top: `${topPct}%`,
-                        transform: 'translate3d(-50%, -50%, 0)',
-                      }}
-                    >
-                      <div
-                        className="orbit-item-counter-cw"
-                        style={{
-                          animationDuration: `${orbitDurationSec}s`,
-                          WebkitAnimationDuration: `${orbitDurationSec}s`,
-                        }}
-                      >
-                        <CreamOrbitalBadgeAnchor
-                          node={node}
-                          sizeClass={badgeSizeClass}
-                          isAdminPreview={isAdminPreview}
-                          isDarkSlate={isDarkSlate}
-                          onTrackClick={onTrackClick}
-                          onNavigateSection={onNavigateSection}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
+        {halfArcOrbitSlots.length > 0 && (
+          <OrbitalBadgeRing
+            slots={halfArcOrbitSlots}
+            isCompactMobile={isCompactMobile}
+            orbitDurationSec={isCompactMobile ? mobileOrbitDurationSec : desktopOrbitDurationSec}
+            activeClipStyle={activeClipStyle}
+            ringContainerPositionClass={ringContainerPositionClass}
+            badgeSizeClass={badgeSizeClass}
+            isAdminPreview={isAdminPreview}
+            isDarkSlate={isDarkSlate}
+            isActiveViewport={
+              previewMode === 'mobile'
+                ? isCompactMobile
+                : previewMode === 'desktop'
+                  ? !isCompactMobile
+                  : isCompactMobile === isMobileViewport
+            }
+            onTrackClick={onTrackClick}
+            onNavigateSection={onNavigateSection}
+          />
+        )}
       </div>
     );
   };

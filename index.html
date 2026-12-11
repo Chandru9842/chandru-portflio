@@ -12,6 +12,22 @@
     <link rel="shortcut icon" href="/favicon.svg" id="app-favicon-shortcut" />
     <link rel="apple-touch-icon" href="/favicon.svg" id="app-apple-touch-icon" />
     <meta name="theme-color" content="#020617" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('portfolio_theme_mode');
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F5F1' : '#020617');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <link rel="canonical" href="https://chandrum.vercel.app/" />
@@ -300,6 +316,57 @@
     }
     </script>
     <style>
+      :root {
+        --init-bg: #030712;
+        --init-text: #f1f5f9;
+        --init-nav-bg: rgba(3, 7, 18, 0.96);
+        --init-border: rgba(255, 255, 255, 0.06);
+        --init-skel-bg: #0d1424;
+        --init-skel-border: rgba(255, 255, 255, 0.045);
+        --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.055) 40%, rgba(52, 211, 153, 0.09) 50%, rgba(255, 255, 255, 0.055) 60%, transparent 100%);
+        --init-skel-accent-bg: rgba(16, 185, 129, 0.14);
+        --init-skel-accent-border: rgba(16, 185, 129, 0.28);
+        --init-skel-card-bar: #162036;
+        --init-skel-card-sub: #131c30;
+        --init-skel-progress-track: rgba(16, 185, 129, 0.12);
+        --init-skel-progress-bar: linear-gradient(90deg, transparent, #10b981, #34d399, transparent);
+      }
+      @media (prefers-color-scheme: light) {
+        html:not([data-theme="dark"]) {
+          --init-bg: #f6f5f1;
+          --init-text: #0f172a;
+          --init-nav-bg: rgba(255, 255, 255, 0.94);
+          --init-border: rgba(15, 23, 42, 0.09);
+          --init-skel-bg: #e7e4dc;
+          --init-skel-border: rgba(15, 23, 42, 0.07);
+          --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 42%, rgba(5, 150, 105, 0.12) 50%, rgba(255, 255, 255, 0.65) 58%, transparent 100%);
+          --init-skel-accent-bg: rgba(5, 150, 105, 0.14);
+          --init-skel-accent-border: rgba(5, 150, 105, 0.28);
+          --init-skel-card-bar: #dbd7cd;
+          --init-skel-card-sub: #e2dfd7;
+          --init-skel-progress-track: rgba(5, 150, 105, 0.14);
+          --init-skel-progress-bar: linear-gradient(90deg, transparent, #059669, #10b981, transparent);
+        }
+      }
+      html[data-theme="light"] {
+        --init-bg: #f6f5f1;
+        --init-text: #0f172a;
+        --init-nav-bg: rgba(255, 255, 255, 0.94);
+        --init-border: rgba(15, 23, 42, 0.09);
+        --init-skel-bg: #e7e4dc;
+        --init-skel-border: rgba(15, 23, 42, 0.07);
+        --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 42%, rgba(5, 150, 105, 0.12) 50%, rgba(255, 255, 255, 0.65) 58%, transparent 100%);
+        --init-skel-accent-bg: rgba(5, 150, 105, 0.14);
+        --init-skel-accent-border: rgba(5, 150, 105, 0.28);
+        --init-skel-card-bar: #dbd7cd;
+        --init-skel-card-sub: #e2dfd7;
+        --init-skel-progress-track: rgba(5, 150, 105, 0.14);
+        --init-skel-progress-bar: linear-gradient(90deg, transparent, #059669, #10b981, transparent);
+      }
+      html[data-theme="light"] body {
+        background-color: #f6f5f1;
+        color: #0f172a;
+      }
       @keyframes initSkelSweep {
         0% { transform: translate3d(-100%, 0, 0); }
         100% { transform: translate3d(100%, 0, 0); }
@@ -311,15 +378,15 @@
       .init-skel-shimmer {
         position: relative;
         overflow: hidden;
-        background: #0d1424;
-        border: 1px solid rgba(255, 255, 255, 0.045);
+        background: var(--init-skel-bg);
+        border: 1px solid var(--init-skel-border);
       }
       .init-skel-shimmer::after {
         content: "";
         position: absolute;
         inset: 0;
         transform: translate3d(-100%, 0, 0);
-        background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.055) 40%, rgba(52,211,153,0.09) 50%, rgba(255,255,255,0.055) 60%, transparent 100%);
+        background: var(--init-skel-sweep);
         animation: initSkelSweep 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
       }
       .init-skel-progress {
@@ -328,7 +395,7 @@
         left: 0;
         right: 0;
         height: 2px;
-        background: rgba(16, 185, 129, 0.12);
+        background: var(--init-skel-progress-track);
         overflow: hidden;
         z-index: 9999;
       }
@@ -337,7 +404,7 @@
         display: block;
         width: 35%;
         height: 100%;
-        background: linear-gradient(90deg, transparent, #10b981, #34d399, transparent);
+        background: var(--init-skel-progress-bar);
         animation: initSkelBar 1.2s ease-in-out infinite;
       }
     </style>
@@ -349,10 +416,10 @@
         <h1>Chandru M — Full-Stack, MERN &amp; AI Software Engineer</h1>
         <p>Official portfolio of Chandru M (Chandru Mohan), Full-Stack, MERN, Java/Spring Boot &amp; AI Software Engineer building scalable web and AI systems.</p>
       </main>
-      <!-- Instant 0ms Zero-JS Skeletal Shell (replaced seamlessly when React mounts) -->
-      <div role="status" aria-busy="true" aria-label="Loading portfolio" style="min-height:100vh;background:#030712;color:#f1f5f9;font-family:Inter,system-ui,sans-serif;overflow:hidden;">
+      <!-- Instant 0ms Zero-JS Theme-Aware Skeletal Shell (replaced seamlessly when React mounts) -->
+      <div role="status" aria-busy="true" aria-label="Loading portfolio" style="min-height:100vh;background:var(--init-bg);color:var(--init-text);font-family:Inter,system-ui,sans-serif;overflow:hidden;">
         <div class="init-skel-progress"></div>
-        <div style="position:fixed;top:0;left:0;right:0;height:64px;border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(3,7,18,0.96);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:50;">
+        <div style="position:fixed;top:0;left:0;right:0;height:64px;border-bottom:1px solid var(--init-border);background:var(--init-nav-bg);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:50;">
           <div style="display:flex;align-items:center;gap:12px;">
             <div class="init-skel-shimmer" style="width:36px;height:36px;border-radius:10px;"></div>
             <div style="display:flex;flex-direction:column;gap:6px;">
@@ -369,7 +436,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <div class="init-skel-shimmer" style="width:88px;height:34px;border-radius:10px;"></div>
-            <div class="init-skel-shimmer" style="width:76px;height:34px;border-radius:10px;border-color:rgba(16,185,129,0.2);"></div>
+            <div class="init-skel-shimmer" style="width:76px;height:34px;border-radius:10px;border-color:var(--init-skel-accent-border);"></div>
           </div>
         </div>
         <div style="max-width:1280px;margin:0 auto;padding:112px 24px 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;align-items:stretch;">
@@ -390,7 +457,7 @@
             </div>
             <div style="display:flex;flex-direction:column;gap:18px;">
               <div style="display:flex;flex-wrap:wrap;gap:12px;">
-                <div class="init-skel-shimmer" style="width:176px;height:44px;border-radius:12px;background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.28);"></div>
+                <div class="init-skel-shimmer" style="width:176px;height:44px;border-radius:12px;background:var(--init-skel-accent-bg);border-color:var(--init-skel-accent-border);"></div>
                 <div class="init-skel-shimmer" style="width:132px;height:44px;border-radius:12px;"></div>
                 <div class="init-skel-shimmer" style="width:118px;height:44px;border-radius:12px;opacity:0.75;"></div>
               </div>
@@ -405,10 +472,10 @@
           <div class="init-skel-shimmer" style="min-height:460px;border-radius:18px;position:relative;">
             <div style="position:absolute;left:24px;right:24px;bottom:24px;display:flex;justify-content:space-between;align-items:flex-end;">
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <div class="init-skel-shimmer" style="width:118px;height:14px;border-radius:4px;background:#162036;"></div>
-                <div class="init-skel-shimmer" style="width:196px;height:11px;border-radius:4px;background:#131c30;"></div>
+                <div class="init-skel-shimmer" style="width:118px;height:14px;border-radius:4px;background:var(--init-skel-card-bar);"></div>
+                <div class="init-skel-shimmer" style="width:196px;height:11px;border-radius:4px;background:var(--init-skel-card-sub);"></div>
               </div>
-              <div class="init-skel-shimmer" style="width:52px;height:14px;border-radius:4px;background:rgba(16,185,129,0.18);"></div>
+              <div class="init-skel-shimmer" style="width:52px;height:14px;border-radius:4px;background:var(--init-skel-accent-bg);border-color:var(--init-skel-accent-border);"></div>
             </div>
           </div>
         </div>

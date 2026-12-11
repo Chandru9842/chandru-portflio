@@ -69,7 +69,7 @@ export const SkeletonImage: React.FC<SkeletonImageProps> = ({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#0b101d] ${containerClassName}`}>
+    <div data-skeleton-image="true" className={`relative overflow-hidden bg-[#0b101d] ${containerClassName}`}>
       {/* GPU Shimmer Skeleton while image bytes download */}
       {!loaded && (
         <div
@@ -134,7 +134,7 @@ export const SectionSkeleton: React.FC<{
       ))}
 
       {/* Section Header Skeleton */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.06] pb-6">
+      <div data-skeleton-divider="true" className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.06] pb-6">
         <div className="space-y-3 max-w-xl w-full">
           <div className="flex items-center gap-2">
             <SkeletonBlock className="h-3 w-36 rounded-md bg-emerald-500/[0.12] border-emerald-500/20" />
@@ -155,6 +155,7 @@ export const SectionSkeleton: React.FC<{
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
+              data-skeleton-surface="true"
               className="rounded-2xl bg-[#0a0f1d] border border-white/[0.06] p-4 space-y-3.5"
             >
               <div className="flex items-center gap-3">
@@ -173,6 +174,7 @@ export const SectionSkeleton: React.FC<{
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
+              data-skeleton-surface="true"
               className="rounded-2xl bg-[#0a0f1d] border border-white/[0.06] overflow-hidden p-5 space-y-5"
             >
               <div className="flex items-center justify-between">
@@ -205,6 +207,7 @@ export const SectionSkeleton: React.FC<{
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
+                data-skeleton-surface="true"
                 className="rounded-2xl bg-[#0a0f1d] border border-white/[0.06] p-5 space-y-3"
               >
                 <div className="flex items-center justify-between gap-3">
@@ -221,6 +224,7 @@ export const SectionSkeleton: React.FC<{
             {Array.from({ length: 2 }).map((_, i) => (
               <div
                 key={i}
+                data-skeleton-surface="true"
                 className="rounded-2xl bg-[#0a0f1d] border border-white/[0.06] p-5 space-y-3"
               >
                 <SkeletonBlock className="h-5 w-44 rounded-md" />
@@ -235,6 +239,7 @@ export const SectionSkeleton: React.FC<{
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
+              data-skeleton-surface="true"
               className="rounded-2xl bg-[#0a0f1d] border border-white/[0.06] p-5 space-y-4"
             >
               <div className="flex items-center justify-between">
@@ -252,7 +257,7 @@ export const SectionSkeleton: React.FC<{
       ) : (
         /* Editorial Split Lead Feature Card + 3-Card Row */
         <div className="space-y-6">
-          <div className="rounded-2xl bg-[#0a0f1d] border border-white/[0.07] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div data-skeleton-surface="true" className="rounded-2xl bg-[#0a0f1d] border border-white/[0.07] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
             <SkeletonBlock className="lg:col-span-6 h-64 sm:h-80 rounded-none border-0" />
             <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
@@ -269,7 +274,7 @@ export const SectionSkeleton: React.FC<{
                   <SkeletonBlock className="h-7 w-20 rounded-lg" />
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-4 border-t border-white/[0.06]">
+              <div data-skeleton-divider="true" className="flex items-center justify-between pt-4 border-t border-white/[0.06]">
                 <SkeletonBlock className="h-9 w-36 rounded-xl" />
                 <SkeletonBlock className="h-9 w-24 rounded-xl" />
               </div>
@@ -290,6 +295,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
 }> = ({ statusMessage }) => {
   return (
     <div
+      data-skeleton-root="true"
       role="status"
       aria-busy="true"
       aria-label="Loading portfolio"
@@ -299,7 +305,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
       <div className="fixed top-0 left-0 right-0 h-[2px] z-[100] skeleton-progress-bar" />
 
       {/* Sticky Navbar Skeleton */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-white/[0.06] bg-[#030712]/96 px-4 sm:px-6 lg:px-8">
+      <header data-skeleton-nav="true" className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-white/[0.06] bg-[#030712]/96 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
             <SkeletonBlock className="w-9 h-9 rounded-xl bg-emerald-500/[0.1] border-emerald-500/20" />
@@ -328,7 +334,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
         {/* Hero Split Skeleton (Matches AboutHeroSection Flagship Layout) */}
         <section className="space-y-10">
           {/* Top Coordinate Hairline Row */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/[0.06]">
+          <div data-skeleton-divider="true" className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/[0.06]">
             <div className="flex items-center gap-3">
               <SkeletonBlock className="h-3.5 w-28 rounded" />
               <SkeletonBlock className="h-3.5 w-20 rounded opacity-75" />
@@ -359,7 +365,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
                   <SkeletonBlock className="h-11 w-28 rounded-xl opacity-75" />
                   <SkeletonBlock className="h-11 w-28 rounded-xl opacity-75" />
                 </div>
-                <div className="flex items-center gap-2.5 pt-2 border-t border-white/[0.06]">
+                <div data-skeleton-divider="true" className="flex items-center gap-2.5 pt-2 border-t border-white/[0.06]">
                   {Array.from({ length: 4 }).map((_, i) => (
                     <SkeletonBlock key={i} className="w-10 h-10 rounded-xl" />
                   ))}
@@ -370,7 +376,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
             {/* Right Editorial Portrait Photo Frame Skeleton */}
             <div className="lg:col-span-5">
               <div className="relative w-full min-h-[380px] sm:min-h-[450px] lg:min-h-[500px] rounded-2xl overflow-hidden border border-white/[0.08] bg-[#0b101d] skeleton-shimmer">
-                <div className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4 bg-gradient-to-t from-[#030712]/95 via-[#030712]/60 to-transparent">
+                <div data-skeleton-overlay="true" className="absolute inset-x-0 bottom-0 p-6 flex items-end justify-between gap-4 bg-gradient-to-t from-[#030712]/95 via-[#030712]/60 to-transparent">
                   <div className="space-y-2">
                     <SkeletonBlock className="h-4 w-28 rounded bg-[#162036]" />
                     <SkeletonBlock className="h-3 w-48 rounded bg-[#131c30] opacity-80" />
@@ -382,7 +388,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
           </div>
 
           {/* 4-Column Quantitative Proof Strip Skeleton */}
-          <div className="rounded-2xl border border-white/[0.07] bg-[#070d1b] grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.06]">
+          <div data-skeleton-surface="true" className="rounded-2xl border border-white/[0.07] bg-[#070d1b] grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.06]">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className="p-6 space-y-3">
                 <SkeletonBlock className="h-8 w-20 rounded-lg" />
@@ -393,8 +399,8 @@ export const FullPagePortfolioSkeleton: React.FC<{
 
           {/* 12-Col Editorial Bento Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 rounded-2xl border border-white/[0.07] bg-[#070d1b] p-7 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
+            <div data-skeleton-surface="true" className="lg:col-span-7 rounded-2xl border border-white/[0.07] bg-[#070d1b] p-7 space-y-4">
+              <div data-skeleton-divider="true" className="flex items-center justify-between border-b border-white/[0.06] pb-4">
                 <SkeletonBlock className="h-5 w-48 rounded-md" />
                 <SkeletonBlock className="h-8 w-40 rounded-xl" />
               </div>
@@ -402,7 +408,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
               <SkeletonBlock className="h-4 w-11/12 rounded opacity-85" />
               <SkeletonBlock className="h-4 w-4/5 rounded opacity-70" />
             </div>
-            <div className="lg:col-span-5 rounded-2xl border border-white/[0.07] bg-[#070d1b] p-7 space-y-4">
+            <div data-skeleton-surface="true" className="lg:col-span-5 rounded-2xl border border-white/[0.07] bg-[#070d1b] p-7 space-y-4">
               <SkeletonBlock className="h-5 w-40 rounded-md" />
               {Array.from({ length: 4 }).map((_, i) => (
                 <div key={i} className="flex items-center justify-between py-1">
@@ -418,7 +424,7 @@ export const FullPagePortfolioSkeleton: React.FC<{
         <SectionSkeleton variant="cards" minHeight="360px" />
 
         {statusMessage && (
-          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-emerald-500/25 text-[11px] font-mono text-slate-300 shadow-2xl">
+          <div data-skeleton-toast="true" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-emerald-500/25 text-[11px] font-mono text-slate-300 shadow-2xl">
             {statusMessage}
           </div>
         )}
