@@ -2165,61 +2165,151 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   }, []);
 
   useEffect(() => {
-    const sections = ["hero", "home", "about", "projects", "coding-profiles", "skills", "tools", "timeline", "experience", "education", "credentials", "certificates", "achievements", "articles", "testimonials", "contact"];
-    const observers = sections.map((id) => {
-      const el = document.getElementById(id);
-      if (!el) return null;
-      return { id, el };
-    }).filter(Boolean) as { id: string, el: HTMLElement }[];
+    const sectionOrder: { id: string; navId: string }[] = [
+      { id: "hero", navId: "about" },
+      { id: "about", navId: "about" },
+      { id: "projects", navId: "projects" },
+      { id: "coding-profiles", navId: "coding-profiles" },
+      { id: "skills", navId: "skills" },
+      { id: "tools", navId: "tools" },
+      { id: "experience", navId: "timeline" },
+      { id: "timeline", navId: "timeline" },
+      { id: "education", navId: "education" },
+      { id: "credentials", navId: "credentials" },
+      { id: "certificates", navId: "credentials" },
+      { id: "achievements", navId: "achievements" },
+      { id: "articles", navId: "articles" },
+      { id: "testimonials", navId: "testimonials" },
+      { id: "contact", navId: "contact" },
+    ];
 
-    const observerOptions = {
-      root: null,
-      rootMargin: "-25% 0px -55% 0px",
-      threshold: 0,
-    };
+    let rafId = 0;
 
-    let activeSectionDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const handleIntersection = (entries: IntersectionObserverEntry[]) => {
+    const computeActiveSection = () => {
+      rafId = 0;
       if (isProgrammaticScrollRef.current) return;
-      const intersectingEntries = entries.filter(e => e.isIntersecting);
-      if (intersectingEntries.length > 0) {
-        const currentId = intersectingEntries[0].target.id;
-        if (activeSectionDebounceTimer) {
-          clearTimeout(activeSectionDebounceTimer);
-        }
-        activeSectionDebounceTimer = setTimeout(() => {
-          const navSectionId = currentId === 'hero' || currentId === 'home' ? 'about' : currentId;
-          setActiveSection(prev => (prev === navSectionId ? prev : navSectionId));
 
-          if (window.parent && window.parent !== window) {
-            let mappedId = currentId;
-            if (currentId === 'home') mappedId = 'hero';
-            if (currentId === 'timeline') mappedId = 'experience';
+      const scrollY = window.scrollY || window.pageYOffset || 0;
+      const viewportH = window.innerHeight || 800;
+      const docHeight = document.documentElement.scrollHeight || 0;
 
-            if (window.scrollY < 80) {
-              mappedId = 'all';
+      let resolvedNavId = "about";
+      let resolvedRawId = "hero";
+
+      if (scrollY < 100) {
+        resolvedNavId = "about";
+        resolvedRawId = "hero";
+      } else if (docHeight > viewportH + 120 && scrollY + viewportH >= docHeight - 48) {
+        resolvedNavId = "contact";
+        resolvedRawId = "contact";
+      } else {
+        const activationLine = Math.min(220, Math.max(120, viewportH * 0.28));
+        const seenNavIds = new Set<string>();
+        const mounted: { id: string; navId: string; top: number }[] = [];
+
+        for (const item of sectionOrder) {
+          const el = document.getElementById(item.id);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          const isZeroBox = rect.width === 0 && rect.height === 0;
+          if (item.id === "education" && rect.height < 20) continue;
+          // Skip detached or display:none elements; prefer real section containers over 0px anchor divs when same navId already found
+          if (isZeroBox && seenNavIds.has(item.navId)) continue;
+          if (el.offsetParent === null && window.getComputedStyle(el).position !== "fixed") continue;
+          if (!seenNavIds.has(item.navId) || rect.height > 40) {
+            // Replace earlier 0px anchor if a full-height section exists for the same navId
+            const existingIdx = mounted.findIndex((m) => m.navId === item.navId);
+            if (existingIdx >= 0) {
+              if (rect.height > 40) {
+                mounted[existingIdx] = { id: item.id, navId: item.navId, top: rect.top };
+              }
+            } else {
+              mounted.push({ id: item.id, navId: item.navId, top: rect.top });
+              seenNavIds.add(item.navId);
             }
-
-            window.parent.postMessage({
-              type: 'PREVIEW_ACTIVE_SECTION',
-              sectionId: mappedId
-            }, '*');
           }
-        }, 140);
+        }
+
+        // Sort by visual vertical position so CMS-reordered sections track accurately too
+        mounted.sort((a, b) => a.top - b.top);
+
+        for (const sec of mounted) {
+          if (sec.top <= activationLine) {
+            resolvedNavId = sec.navId;
+            resolvedRawId = sec.id;
+          } else {
+            break;
+          }
+        }
+      }
+
+      setActiveSection((prev) => (prev === resolvedNavId ? prev : resolvedNavId));
+
+      if (window.parent && window.parent !== window) {
+        let mappedId = resolvedRawId;
+        if (mappedId === "home") mappedId = "hero";
+        if (mappedId === "timeline") mappedId = "experience";
+        if (scrollY < 80) mappedId = "all";
+        window.parent.postMessage(
+          {
+            type: "PREVIEW_ACTIVE_SECTION",
+            sectionId: mappedId,
+          },
+          "*"
+        );
       }
     };
 
-    const observer = new IntersectionObserver(handleIntersection, observerOptions);
-    observers.forEach(({ el }) => observer.observe(el));
+    const scheduleCheck = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(computeActiveSection);
+      }
+    };
+
+    // If user manually scrolls (wheel, touch, or keyboard), immediately release programmatic scroll lock so the green underline tracks right away
+    const releaseProgrammaticLock = () => {
+      if (isProgrammaticScrollRef.current) {
+        isProgrammaticScrollRef.current = false;
+        if (programmaticScrollTimerRef.current) {
+          clearTimeout(programmaticScrollTimerRef.current);
+          programmaticScrollTimerRef.current = null;
+        }
+        scheduleCheck();
+      }
+    };
+
+    const handleKeyScroll = (e: KeyboardEvent) => {
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp" ||
+        e.key === "PageDown" ||
+        e.key === "PageUp" ||
+        e.key === "Home" ||
+        e.key === "End" ||
+        e.key === " "
+      ) {
+        releaseProgrammaticLock();
+      }
+    };
+
+    window.addEventListener("scroll", scheduleCheck, { passive: true });
+    window.addEventListener("resize", scheduleCheck, { passive: true });
+    window.addEventListener("wheel", releaseProgrammaticLock, { passive: true });
+    window.addEventListener("touchstart", releaseProgrammaticLock, { passive: true });
+    window.addEventListener("keydown", handleKeyScroll, { passive: true });
+
+    // Initial sync on mount & after lazy hydration
+    scheduleCheck();
 
     return () => {
-      if (activeSectionDebounceTimer) {
-        clearTimeout(activeSectionDebounceTimer);
-      }
-      observers.forEach(({ el }) => observer.unobserve(el));
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleCheck);
+      window.removeEventListener("resize", scheduleCheck);
+      window.removeEventListener("wheel", releaseProgrammaticLock);
+      window.removeEventListener("touchstart", releaseProgrammaticLock);
+      window.removeEventListener("keydown", handleKeyScroll);
     };
-  }, [projects.length, skills.length, certificates.length, achievements.length, experiences.length, education.length, tools.length, testimonials.length, articles.length]);
+  }, [forceHydrateAllSections, projects.length, skills.length, certificates.length, achievements.length, experiences.length, education.length, tools.length, testimonials.length, articles.length]);
 
   // Prevent body scrolling when mobile drawer is open
   useEffect(() => {
@@ -2246,6 +2336,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
   const isNavItemActive = (itemId: string, currentActive: string) => {
     if (itemId === currentActive) return true;
+    if (itemId === 'about' && (currentActive === 'hero' || currentActive === 'home')) return true;
     if (itemId === 'hero' && (currentActive === 'hero' || currentActive === 'home')) return true;
     if (itemId === 'timeline' && (currentActive === 'experience' || currentActive === 'timeline')) return true;
     if (itemId === 'credentials' && (currentActive === 'credentials' || currentActive === 'certificates')) return true;
@@ -2273,7 +2364,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       return (
         document.getElementById(normalizedId) || 
         document.getElementById(`section-${normalizedId}`) ||
-        (normalizedId === 'timeline' ? (document.getElementById('timeline') || document.getElementById('experience')) : null) ||
+        (normalizedId === 'timeline' ? (document.getElementById('experience') || document.getElementById('timeline')) : null) ||
         (normalizedId === 'experience' ? (document.getElementById('experience') || document.getElementById('timeline')) : null) ||
         (normalizedId === 'hero' ? (document.getElementById('hero') || document.getElementById('home')) : null) ||
         (normalizedId === 'home' ? (document.getElementById('home') || document.getElementById('hero')) : null) ||
@@ -2300,15 +2391,22 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     const performJump = () => {
       const element = findTargetElement();
       if (element) {
+        const headerOffset = 76;
+        const elementTop = element.getBoundingClientRect().top + window.scrollY;
+        const offsetPosition = Math.max(0, elementTop - headerOffset);
+        const distance = Math.abs(offsetPosition - window.scrollY);
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isInstant = prefersReducedMotion || distance > 800;
+
         isProgrammaticScrollRef.current = true;
         if (programmaticScrollTimerRef.current) {
           clearTimeout(programmaticScrollTimerRef.current);
         }
         programmaticScrollTimerRef.current = setTimeout(() => {
           isProgrammaticScrollRef.current = false;
-        }, 380);
+        }, isInstant ? 160 : 520);
 
-        setActiveSection(normalizedId);
+        setActiveSection(normalizedId === 'hero' || normalizedId === 'home' ? 'about' : normalizedId);
 
         if (window.history && window.history.replaceState) {
           try {
@@ -2318,16 +2416,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           }
         }
 
-        const headerOffset = 76;
-        const elementTop = element.getBoundingClientRect().top + window.scrollY;
-        const offsetPosition = Math.max(0, elementTop - headerOffset);
-        const distance = Math.abs(offsetPosition - window.scrollY);
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
         // Instant jump for long-distance navigation (>800px) so clicking any section is immediate
         window.scrollTo({
           top: offsetPosition,
-          behavior: prefersReducedMotion || distance > 800 ? 'auto' : 'smooth'
+          behavior: isInstant ? 'auto' : 'smooth'
         });
       }
     };
