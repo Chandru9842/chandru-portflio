@@ -1,4 +1,5 @@
 import { notifyCmsUpdate } from './notifyCmsSync';
+import { saveProfileToFirestore } from '../services/firestoreProfileSync';
 
 export function getAdminAuthToken(): string {
   try {
@@ -111,7 +112,7 @@ export function mergeLocalProfileCache(patch: Record<string, unknown>) {
 
 export async function saveProfilePatch(
   patch: Record<string, unknown>
-): Promise<{ ok: boolean; status?: number; profile?: Record<string, unknown> }> {
+): Promise<{ ok: boolean; status?: number; profile?: Record<string, unknown>; cloudSynced?: boolean }> {
   const token = getAdminAuthToken();
   const res = await fetch('/api/profile', {
     method: 'PUT',
@@ -139,7 +140,25 @@ export async function saveProfilePatch(
       : {}),
   });
 
-  mergeLocalProfileCache(mergedResult);
+  let cloudSynced = false;
+  let cloudVersion: number | undefined;
+  try {
+    const cloudResult = await saveProfileToFirestore(mergedResult);
+    cloudSynced = cloudResult.synced;
+    cloudVersion = cloudResult.version;
+  } catch {
+    // Cloud sync is best-effort when Google Admin session isn't connected
+  }
+
+  const finalMerged = {
+    ...mergedResult,
+    __cloudSynced: cloudSynced,
+    __unsyncedLocalEdit: !cloudSynced,
+    ...(cloudVersion ? { __cloudVersion: cloudVersion } : {}),
+  };
+
+  mergeLocalProfileCache(finalMerged);
   notifyCmsUpdate();
-  return { ok: true, status: res.status, profile: mergedResult };
+
+  return { ok: true, status: res.status, profile: finalMerged, cloudSynced };
 }

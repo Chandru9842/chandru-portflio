@@ -10,6 +10,8 @@ import { ArticleItem } from '../../data/cmsMockData';
 import ImageUploader from '../ImageUploader';
 import MediaLibraryModal from './MediaLibraryModal';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
+import { saveProfilePatch } from '../../utils/profileSync';
+import { fetchProfileFromFirestore, mergeProfileRevisions } from '../../services/firestoreProfileSync';
 import ArticlesAnimationStudioPanel from './ArticlesAnimationStudioPanel';
 import {
   ARTICLES_SHOWCASE_STYLES,
@@ -108,9 +110,14 @@ export default function ArticlesPage({
   };
 
   useEffect(() => {
-    fetch('/api/profile')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+    Promise.all([
+      fetch('/api/profile').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetchProfileFromFirestore().catch(() => null),
+    ])
+      .then(([apiData, cloudProfile]) => {
+        const data = cloudProfile
+          ? mergeProfileRevisions(apiData || {}, cloudProfile, true)
+          : apiData;
         if (data) {
           if (data.articlesBadge !== undefined) setArticlesBadge(data.articlesBadge);
           if (data.articlesHeading !== undefined) setArticlesHeading(data.articlesHeading);
@@ -127,25 +134,19 @@ export default function ArticlesPage({
     setSavingHeaderConfig(true);
     setHeaderSavedSuccess(false);
     try {
-      const token = getAdminAuthToken();
       const patch = {
         articlesBadge,
         articlesHeading,
         articlesSubtitle,
       };
-      const res = await fetch('/api/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(patch),
-      });
+      const res = await saveProfilePatch(patch);
       if (res.ok) {
-        syncLocalProfileCache(patch);
-        notifyCmsUpdate();
         setHeaderSavedSuccess(true);
-        showToast('Saved Articles section header settings.');
+        showToast(
+          res.cloudSynced
+            ? 'Saved Articles section header settings to Cloud!'
+            : 'Saved Articles section header settings.'
+        );
         setTimeout(() => setHeaderSavedSuccess(false), 2500);
       }
     } catch (e) {
@@ -159,23 +160,16 @@ export default function ArticlesPage({
     setSavingShowcaseConfig(true);
     setShowcaseSavedSuccess(false);
     try {
-      const token = getAdminAuthToken();
       const sanitized = sanitizeArticlesShowcaseConfig(overrideConfig || articlesShowcaseConfig);
-      const patch = { articlesShowcaseConfig: sanitized };
-      const res = await fetch('/api/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(patch),
-      });
+      const res = await saveProfilePatch({ articlesShowcaseConfig: sanitized });
       if (res.ok) {
         setArticlesShowcaseConfig(sanitized);
-        syncLocalProfileCache(patch);
-        notifyCmsUpdate();
         setShowcaseSavedSuccess(true);
-        showToast('Articles editorial showcase layout published live.');
+        showToast(
+          res.cloudSynced
+            ? 'Articles editorial showcase layout synced live to Cloud!'
+            : 'Articles editorial showcase layout published live.'
+        );
         setTimeout(() => setShowcaseSavedSuccess(false), 2500);
       } else {
         showToast('Failed to publish showcase settings. Please verify admin session.');

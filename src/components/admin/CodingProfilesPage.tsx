@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { CodingProfileItem, LiveCodingStatsSnapshot, initialProfile } from '../../data/cmsMockData';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
+import { saveProfilePatch } from '../../utils/profileSync';
+import { fetchProfileFromFirestore, mergeProfileRevisions } from '../../services/firestoreProfileSync';
 
 // Platform Lucide Icon mapping helper
 export const getPlatformIconComponent = (platform: string) => {
@@ -127,15 +129,18 @@ export default function CodingProfilesPage({
   useEffect(() => {
     const loadSectionHeader = async () => {
       try {
-        const res = await fetch('/api/profile');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.codingProfilesBadge) setSectionBadge(data.codingProfilesBadge);
-          if (data.codingProfilesHeading) setSectionHeading(data.codingProfilesHeading);
-          if (data.codingProfilesSubtitle) setSectionSubtitle(data.codingProfilesSubtitle);
+        const [res, cloudProfile] = await Promise.all([
+          fetch('/api/profile').catch(() => null),
+          fetchProfileFromFirestore().catch(() => null),
+        ]);
+        let data: any = res && res.ok ? await res.json() : {};
+        if (cloudProfile) {
+          data = mergeProfileRevisions(data, cloudProfile, true);
         }
+        if (data.codingProfilesBadge) setSectionBadge(data.codingProfilesBadge);
+        if (data.codingProfilesHeading) setSectionHeading(data.codingProfilesHeading);
+        if (data.codingProfilesSubtitle) setSectionSubtitle(data.codingProfilesSubtitle);
       } catch (e) {
-        // Fallback to localStorage overrides if any
         try {
           const localStr = localStorage.getItem('cms_profile_overrides');
           if (localStr) {
@@ -154,45 +159,11 @@ export default function CodingProfilesPage({
     e.preventDefault();
     setSavingHeader(true);
     try {
-      const getRes = await fetch('/api/profile');
-      const existingProfile = getRes.ok ? await getRes.json() : initialProfile;
-      const updatedProfile = {
-        ...existingProfile,
+      await saveProfilePatch({
         codingProfilesBadge: sectionBadge.trim(),
         codingProfilesHeading: sectionHeading.trim(),
-        codingProfilesSubtitle: sectionSubtitle.trim()
-      };
-
-      const token =
-        localStorage.getItem('admin_token') ||
-        localStorage.getItem('admin_jwt_token') ||
-        localStorage.getItem('alex_dev_jwt_token') ||
-        sessionStorage.getItem('admin_token') ||
-        sessionStorage.getItem('admin_jwt_token') ||
-        '';
-      await fetch('/api/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify(updatedProfile)
+        codingProfilesSubtitle: sectionSubtitle.trim(),
       });
-
-      try {
-        const existingOverrides = JSON.parse(localStorage.getItem('cms_profile_overrides') || '{}');
-        localStorage.setItem(
-          'cms_profile_overrides',
-          JSON.stringify({
-            ...existingOverrides,
-            codingProfilesBadge: sectionBadge.trim(),
-            codingProfilesHeading: sectionHeading.trim(),
-            codingProfilesSubtitle: sectionSubtitle.trim()
-          })
-        );
-      } catch (_) {}
-
-      notifyCmsUpdate();
       setHeaderSavedSuccess(true);
       setTimeout(() => setHeaderSavedSuccess(false), 2500);
     } catch (err) {

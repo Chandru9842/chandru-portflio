@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Search, Save, Globe, Share2, FileCode, Check, RefreshCw, Smartphone, Eye, ExternalLink, Image as ImageIcon, Sparkles, Folder, Trash2 } from 'lucide-react';
 import MediaLibraryModal from './MediaLibraryModal';
 import MediaUploader from './MediaUploader';
+import {
+  fetchProfileFromFirestore,
+  saveProfileToFirestore,
+} from '../../services/firestoreProfileSync';
 
 // Notify all open tabs & previews of CMS updates
 const notifyCmsUpdate = () => {
@@ -35,24 +39,34 @@ export default function SEOManagerPage({ triggerToast }: { triggerToast: (msg: s
   });
 
   useEffect(() => {
-    fetch('/api/seo')
-      .then(res => res.json())
-      .then(data => {
-        if (data && Object.keys(data).length > 0) {
-          let merged = { ...seoConfig, ...data };
-          try {
-            const overridesStr = localStorage.getItem('cms_profile_overrides');
-            if (overridesStr) {
-              const overrides = JSON.parse(overridesStr);
-              if (overrides.websiteLogo !== undefined) merged.websiteLogo = overrides.websiteLogo;
-              if (overrides.faviconUrl !== undefined) merged.faviconUrl = overrides.faviconUrl;
-              if (overrides.seoTitle) merged.metaTitle = overrides.seoTitle;
-              if (overrides.seoDescription) merged.metaDescription = overrides.seoDescription;
-              if (overrides.seoKeywords) merged.keywords = overrides.seoKeywords;
-            }
-          } catch (e) {}
-          setSeoConfig(merged);
+    Promise.all([
+      fetch('/api/seo').then(res => res.json()).catch(() => ({})),
+      fetchProfileFromFirestore().catch(() => null),
+    ])
+      .then(([data, cloudProfile]) => {
+        let merged = { ...seoConfig, ...(data && Object.keys(data).length > 0 ? data : {}) };
+        if (cloudProfile) {
+          if (cloudProfile.websiteLogo !== undefined) merged.websiteLogo = cloudProfile.websiteLogo;
+          if (cloudProfile.faviconUrl !== undefined) merged.faviconUrl = cloudProfile.faviconUrl;
+          if (cloudProfile.ogImage !== undefined) merged.ogImage = cloudProfile.ogImage;
+          if (cloudProfile.seoTitle) merged.metaTitle = cloudProfile.seoTitle;
+          if (cloudProfile.seoDescription) merged.metaDescription = cloudProfile.seoDescription;
+          if (cloudProfile.seoKeywords) merged.keywords = cloudProfile.seoKeywords;
+          if (cloudProfile.ogTitle) merged.ogTitle = cloudProfile.ogTitle;
+          if (cloudProfile.ogDescription) merged.ogDescription = cloudProfile.ogDescription;
         }
+        try {
+          const overridesStr = localStorage.getItem('cms_profile_overrides');
+          if (overridesStr && !cloudProfile) {
+            const overrides = JSON.parse(overridesStr);
+            if (overrides.websiteLogo !== undefined) merged.websiteLogo = overrides.websiteLogo;
+            if (overrides.faviconUrl !== undefined) merged.faviconUrl = overrides.faviconUrl;
+            if (overrides.seoTitle) merged.metaTitle = overrides.seoTitle;
+            if (overrides.seoDescription) merged.metaDescription = overrides.seoDescription;
+            if (overrides.seoKeywords) merged.keywords = overrides.seoKeywords;
+          }
+        } catch (e) {}
+        setSeoConfig(merged);
       })
       .catch(() => triggerToast('Failed to load SEO configuration', 'error'));
   }, []);
@@ -94,9 +108,10 @@ export default function SEOManagerPage({ triggerToast }: { triggerToast: (msg: s
         body: JSON.stringify(seoConfig)
       });
       if (res.ok) {
+        let overrides: Record<string, any> = {};
         try {
           const overridesStr = localStorage.getItem('cms_profile_overrides');
-          const overrides = overridesStr ? JSON.parse(overridesStr) : {};
+          overrides = overridesStr ? JSON.parse(overridesStr) : {};
           overrides.websiteLogo = seoConfig.websiteLogo || '';
           overrides.logoUrl = seoConfig.websiteLogo || '';
           overrides.faviconUrl = seoConfig.faviconUrl || '';
@@ -104,8 +119,9 @@ export default function SEOManagerPage({ triggerToast }: { triggerToast: (msg: s
           overrides.seoDescription = seoConfig.metaDescription;
           overrides.seoKeywords = seoConfig.keywords;
           overrides.ogTitle = seoConfig.ogTitle;
+          overrides.ogDescription = seoConfig.ogDescription;
           overrides.ogImage = seoConfig.ogImage || '';
-          localStorage.setItem('cms_profile_overrides', JSON.stringify(overrides));
+          overrides.updatedAt = new Date().toISOString();
 
           const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
           const deleted = deletedStr ? JSON.parse(deletedStr) : {};
@@ -115,8 +131,23 @@ export default function SEOManagerPage({ triggerToast }: { triggerToast: (msg: s
           localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
         } catch (e) {}
 
+        const cloudBase = await fetchProfileFromFirestore().catch(() => null);
+        const cloudPayload = { ...(cloudBase || {}), ...overrides };
+        const cloudRes = await saveProfileToFirestore(cloudPayload).catch(() => ({ synced: false }));
+        try {
+          localStorage.setItem(
+            'cms_profile_overrides',
+            JSON.stringify({ ...cloudPayload, __cloudSynced: cloudRes.synced, __unsyncedLocalEdit: !cloudRes.synced })
+          );
+        } catch (e) {}
+
         notifyCmsUpdate();
-        triggerToast('SEO, Site Logo & Browser Favicon configurations updated successfully!', 'success');
+        triggerToast(
+          cloudRes.synced
+            ? 'SEO, Site Logo & Browser Favicon synced live to Cloud!'
+            : 'SEO, Site Logo & Browser Favicon configurations updated successfully!',
+          'success'
+        );
       } else {
         throw new Error('Failed to update SEO configuration');
       }

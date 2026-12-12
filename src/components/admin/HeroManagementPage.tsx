@@ -44,6 +44,11 @@ import {
 } from '../../utils/heroConfig';
 import { HeroOrbitalLinkItem } from '../../utils/heroOrbitalLinks';
 import { saveProfilePatch } from '../../utils/profileSync';
+import {
+  fetchProfileFromFirestore,
+  mergeProfileRevisions,
+  parseProfileTimestamp,
+} from '../../services/firestoreProfileSync';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
 
@@ -217,14 +222,18 @@ export default function HeroManagementPage({
     setLoading(true);
     try {
       const cacheBuster = `t=${Date.now()}`;
-      const [profileRes, socialRes, codingRes] = await Promise.all([
+      const [profileRes, socialRes, codingRes, cloudProfile] = await Promise.all([
         fetch(`/api/profile?${cacheBuster}`),
         fetch(`/api/social-links?${cacheBuster}`).catch(() => null),
         fetch(`/api/coding-profiles?${cacheBuster}`).catch(() => null),
+        fetchProfileFromFirestore().catch(() => null),
       ]);
 
-      if (profileRes.ok) {
-        let raw: any = await profileRes.json();
+      if (profileRes.ok || cloudProfile) {
+        let raw: any = profileRes.ok ? await profileRes.json() : {};
+        if (cloudProfile) {
+          raw = mergeProfileRevisions(raw, cloudProfile, true);
+        }
         const socials = socialRes && socialRes.ok ? await socialRes.json().catch(() => []) : [];
         const codings = codingRes && codingRes.ok ? await codingRes.json().catch(() => []) : [];
 
@@ -232,10 +241,13 @@ export default function HeroManagementPage({
           const overridesStr = localStorage.getItem('cms_profile_overrides');
           if (overridesStr) {
             const overrides = JSON.parse(overridesStr);
-            const serverUpdatedAt = raw?.updatedAt ? Date.parse(raw.updatedAt) : 0;
-            const localUpdatedAt = overrides?.updatedAt ? Date.parse(overrides.updatedAt) : 0;
-            if (localUpdatedAt > serverUpdatedAt) {
-              raw = { ...raw, ...overrides };
+            const serverUpdatedAt = parseProfileTimestamp(raw);
+            const localUpdatedAt = parseProfileTimestamp(overrides);
+            const shouldOverlayLocal =
+              (!cloudProfile && localUpdatedAt > serverUpdatedAt) ||
+              (Boolean(overrides?.__unsyncedLocalEdit) && localUpdatedAt > serverUpdatedAt);
+            if (shouldOverlayLocal) {
+              raw = mergeProfileRevisions(raw, overrides, true);
             }
           }
           const deletedStr = localStorage.getItem('cms_deleted_hero_assets');

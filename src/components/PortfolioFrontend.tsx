@@ -33,6 +33,12 @@ import { notifyCmsUpdate } from '../utils/notifyCmsSync';
 import { sanitizeSectionLayoutsConfig } from '../utils/sectionLayoutsConfig';
 import { resolveEngineeringStackConfig } from '../utils/engineeringStackConfig';
 import {
+  fetchProfileFromFirestore,
+  mergeProfileRevisions,
+  parseProfileTimestamp,
+  subscribePublicProfile,
+} from '../services/firestoreProfileSync';
+import {
   FullPagePortfolioSkeleton,
   SectionSkeleton,
   SectionSkeletonVariant,
@@ -3131,100 +3137,62 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         }
       } catch (e) {}
 
-      // Merge server profile with any newer local Admin layout/config overrides
-      // (protects against ephemeral serverless containers returning older bundled db.json right after an Admin save)
+      // Merge server profile with authoritative Firestore cloud profile and any unsynced local Admin edits
+      // (Firestore ALWAYS wins over bundled/cold serverless db.json even if db.json has a future timestamp)
       let finalProfile = data.profile ? { ...data.profile } : { ...initialProfile };
+      let hasCloudProfile = false;
+      try {
+        const cloudProfile = await fetchProfileFromFirestore();
+        if (cloudProfile) {
+          finalProfile = mergeProfileRevisions(finalProfile, cloudProfile, true);
+          hasCloudProfile = true;
+        }
+      } catch (e) {}
+
       try {
         const localOverrideRaw = localStorage.getItem('cms_profile_overrides');
         if (localOverrideRaw) {
           const localOverride = JSON.parse(localOverrideRaw);
           if (localOverride && typeof localOverride === 'object') {
-            const parseTs = (v: unknown) => {
-              if (typeof v !== 'string' || !v) return 0;
-              const t = Date.parse(v);
-              return Number.isFinite(t) ? t : 0;
-            };
-            const localLayoutTs = Math.max(
-              parseTs(localOverride.sectionLayoutsUpdatedAt),
-              parseTs(localOverride.updatedAt)
-            );
-            const serverLayoutTs = Math.max(
-              parseTs(finalProfile.sectionLayoutsUpdatedAt),
-              parseTs(finalProfile.updatedAt)
-            );
+            const localTs = parseProfileTimestamp(localOverride);
+            const currentTs = parseProfileTimestamp(finalProfile);
+            const shouldOverlayLocal =
+              (!hasCloudProfile && localTs > currentTs) ||
+              (Boolean(localOverride.__unsyncedLocalEdit) && localTs > currentTs);
 
-            if (localOverride.sectionLayouts && localLayoutTs > serverLayoutTs) {
-              finalProfile = {
-                ...finalProfile,
-                sectionLayouts: {
-                  ...(finalProfile.sectionLayouts || {}),
-                  ...localOverride.sectionLayouts,
+            if (shouldOverlayLocal) {
+              finalProfile = mergeProfileRevisions(finalProfile, localOverride, true);
+              if (finalProfile.sectionLayouts) {
+                finalProfile.sectionLayouts = {
+                  ...finalProfile.sectionLayouts,
                   allowVisitorLayoutSwitch: false,
-                },
-                sectionLayoutsUpdatedAt:
-                  localOverride.sectionLayoutsUpdatedAt || localOverride.updatedAt,
-                updatedAt: localOverride.updatedAt || finalProfile.updatedAt,
-              };
+                };
+              }
             }
-            if (localOverride.projectsShowcaseConfig && localLayoutTs > serverLayoutTs) {
-              finalProfile.projectsShowcaseConfig = {
-                ...(finalProfile.projectsShowcaseConfig || {}),
-                ...localOverride.projectsShowcaseConfig,
-              };
-            }
-            if (localOverride.articlesShowcaseConfig && localLayoutTs > serverLayoutTs) {
-              finalProfile.articlesShowcaseConfig = {
-                ...(finalProfile.articlesShowcaseConfig || {}),
-                ...localOverride.articlesShowcaseConfig,
-              };
-            }
-            if (localLayoutTs > serverLayoutTs) {
-              const heroCrudKeys = [
-                'heroEyebrow',
-                'heroEyebrowVisible',
-                'heroGreeting',
-                'heroGreetingVisible',
-                'heroName',
-                'fullName',
-                'heroRoleTitle',
-                'heroRoleTitleVisible',
-                'heroTitle',
-                'title',
-                'heroDescription',
-                'heroDescriptionVisible',
-                'shortIntroduction',
-                'heroRingText',
-                'heroRingTextVisible',
-                'heroPortraitUrl',
-                'heroAvatar',
-                'heroPortraitPositionX',
-                'heroPortraitPositionY',
-                'heroPortraitScale',
-                'heroCtaButtons',
-                'heroBottomLinks',
-                'heroSocialLinks',
-                'heroOrbitalLinks',
-                'heroVisibility',
-                'engineeringStackConfig',
-              ];
-              heroCrudKeys.forEach((key) => {
-                if (localOverride[key] !== undefined) {
-                  (finalProfile as any)[key] = localOverride[key];
-                }
-              });
-              finalProfile.updatedAt = localOverride.updatedAt || finalProfile.updatedAt;
-            }
-          }
-        }
-        if (data.profile) {
-          localStorage.setItem('cms_profile_overrides', JSON.stringify(finalProfile));
-          if (finalProfile.heroPortraitUrl !== '' && finalProfile.heroAvatar !== '') {
-            localStorage.removeItem('cms_deleted_hero_assets');
           }
         }
       } catch (e) {}
+
       setActiveResume(finalActiveResume);
-      setProfile(finalProfile);
+      setProfile((prev: any) => {
+        // Never overwrite an already-received newer live Firestore snapshot with stale API data
+        const prevCloudVersion = Number(prev?.__cloudVersion || 0);
+        const nextCloudVersion = Number(finalProfile?.__cloudVersion || 0);
+        const resolved =
+          prev?.__cloudSynced && (!finalProfile?.__cloudSynced || prevCloudVersion > nextCloudVersion)
+            ? mergeProfileRevisions(finalProfile, prev, true)
+            : finalProfile;
+
+        try {
+          if (resolved) {
+            localStorage.setItem('cms_profile_overrides', JSON.stringify(resolved));
+            if (resolved.heroPortraitUrl !== '' && resolved.heroAvatar !== '') {
+              localStorage.removeItem('cms_deleted_hero_assets');
+            }
+          }
+        } catch (e) {}
+        return resolved;
+      });
 
       // Cache full dataset for instant 0ms zero-flash subsequent loads
       try {
@@ -3496,6 +3464,34 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     window.addEventListener('cms-data-updated', handleCustomCmsUpdate);
     window.addEventListener('message', handleMessageUpdate);
 
+    // Real-time Firestore listener: live cross-laptop sync for Profile, About, Hero & Layouts
+    const unsubscribeCloudProfile = subscribePublicProfile((cloudProfile) => {
+      setProfile((prev: any) => {
+        const merged = mergeProfileRevisions(prev || initialProfile, cloudProfile);
+        if (merged.sectionLayouts) {
+          merged.sectionLayouts = {
+            ...merged.sectionLayouts,
+            allowVisitorLayoutSwitch: false,
+          };
+        }
+        try {
+          localStorage.setItem('cms_profile_overrides', JSON.stringify(merged));
+          const cachedCombined = localStorage.getItem('cms_portfolio_combined_cache');
+          if (cachedCombined) {
+            const parsed = JSON.parse(cachedCombined);
+            if (parsed && typeof parsed === 'object') {
+              parsed.profile = merged;
+              localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(parsed));
+            }
+          }
+        } catch (e) {}
+        if (merged.seoTitle) {
+          document.title = merged.seoTitle;
+        }
+        return merged;
+      });
+    });
+
     // Real-time polling when iframe live preview mode is active
     let pollInterval: any = null;
     try {
@@ -3511,6 +3507,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('cms-data-updated', handleCustomCmsUpdate);
       window.removeEventListener('message', handleMessageUpdate);
+      unsubscribeCloudProfile();
       if (pollInterval) clearInterval(pollInterval);
     };
   }, []);

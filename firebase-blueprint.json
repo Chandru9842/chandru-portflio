@@ -1,0 +1,131 @@
+{
+  "entities": {
+    "PortfolioPublicProfile": {
+      "title": "PortfolioPublicProfile",
+      "description": "Publicly readable, admin-managed portfolio profile, About section, hero configuration, SEO metadata, and layout state synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verified administrator who saved this revision.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated Firestore timestamp of the latest revision."
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "description": "ISO-8601 timestamp string mirrored for client-side freshness comparison.",
+          "minLength": 10,
+          "maxLength": 64
+        },
+        "version": {
+          "type": "integer",
+          "description": "Monotonically increasing revision counter."
+        },
+        "identity": {
+          "type": "object",
+          "description": "Public professional identity, role, location, availability, experience stats, and public contact coordinates."
+        },
+        "about": {
+          "type": "object",
+          "description": "Public About section badge, heading, short bio, full biography, secondary description, career objective, about portrait, and highlight cards."
+        },
+        "hero": {
+          "type": "object",
+          "description": "Hero banner headings, visibility toggles, CTA buttons, orbital social links, and portrait framing settings."
+        },
+        "media": {
+          "type": "object",
+          "description": "Public portfolio media URLs (profile image, cover image, logo, favicon, OpenGraph image)."
+        },
+        "seo": {
+          "type": "object",
+          "description": "Public SEO title, meta description, keywords, OpenGraph copy, and contact/footer copy."
+        },
+        "layout": {
+          "type": "object",
+          "description": "Section layout selections, showcase display configs, engineering stack config, and biography milestones."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "updatedAt",
+        "updatedAtIso",
+        "version",
+        "identity",
+        "about",
+        "hero",
+        "media",
+        "seo",
+        "layout"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator RBAC document granting write privileges to portfolio collections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Strict RBAC role label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest update timestamp."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "ConnectionCheck": {
+      "title": "ConnectionCheck",
+      "description": "Read-only sentinel document used to verify Firestore network connectivity on startup.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Health sentinel flag."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/portfolio_public/{docId}": {
+      "schema": { "$ref": "#/entities/PortfolioPublicProfile" },
+      "description": "Singleton public portfolio state (`docId == 'profile'`) readable by all visitors and writable only by verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator directory isolated strictly to bootstrapped and verified admins."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionCheck" },
+      "description": "Read-only startup connection probe (`docId == 'connection'`)."
+    }
+  }
+}

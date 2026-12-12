@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // PILLAR 0: Global Default-Deny Catch-All
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PILLAR 3: Hardened Global Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'chandrumohan550@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalBoundedString(mapObj, key, maxLen) {
+      return !(key in mapObj) || (mapObj[key] is string && mapObj[key].size() <= maxLen);
+    }
+
+    // =========================================================================
+    // PILLAR 2: Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidPortfolioPublicProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso',
+          'version',
+          'identity',
+          'about',
+          'hero',
+          'media',
+          'seo',
+          'layout'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso',
+          'version',
+          'identity',
+          'about',
+          'hero',
+          'media',
+          'seo',
+          'layout'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.updatedAtIso is string
+        && data.updatedAtIso.size() >= 10
+        && data.updatedAtIso.size() <= 64
+        && data.version is int
+        && data.version >= 1
+        && data.version <= 10000000
+        && data.identity is map
+        && data.identity.size() <= 45
+        && isOptionalBoundedString(data.identity, 'fullName', 200)
+        && isOptionalBoundedString(data.identity, 'displayName', 200)
+        && isOptionalBoundedString(data.identity, 'email', 254)
+        && isOptionalBoundedString(data.identity, 'title', 200)
+        && isOptionalBoundedString(data.identity, 'professionalLabel', 200)
+        && data.about is map
+        && data.about.size() <= 20
+        && isOptionalBoundedString(data.about, 'aboutBadge', 200)
+        && isOptionalBoundedString(data.about, 'aboutHeading', 400)
+        && isOptionalBoundedString(data.about, 'aboutImage', 350000)
+        && isOptionalBoundedString(data.about, 'shortBio', 4000)
+        && isOptionalBoundedString(data.about, 'biography', 25000)
+        && isOptionalBoundedString(data.about, 'aboutDescription', 15000)
+        && isOptionalBoundedString(data.about, 'careerObjective', 5000)
+        && (!('aboutHighlights' in data.about) || (
+          data.about.aboutHighlights is list &&
+          data.about.aboutHighlights.size() <= 20 &&
+          (data.about.aboutHighlights.size() == 0 || data.about.aboutHighlights[0] is map)
+        ))
+        && data.hero is map
+        && data.hero.size() <= 45
+        && data.media is map
+        && data.media.size() <= 20
+        && data.seo is map
+        && data.seo.size() <= 40
+        && isOptionalBoundedString(data.seo, 'seoTitle', 300)
+        && isOptionalBoundedString(data.seo, 'seoDescription', 600)
+        && data.layout is map
+        && data.layout.size() <= 30;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == adminUid
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 254
+        && data.role is string
+        && data.role.size() <= 16
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // =========================================================================
+    // COLLECTION 1: /portfolio_public/{docId}
+    // Public read for singleton `profile`; verified admin-only validated writes
+    // =========================================================================
+    match /portfolio_public/{docId} {
+      allow get: if isValidId(docId) && docId == 'profile';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(docId)
+        && docId == 'profile'
+        && isValidPortfolioPublicProfile(incoming())
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(docId)
+        && docId == 'profile'
+        && isValidPortfolioPublicProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso',
+          'version',
+          'identity',
+          'about',
+          'hero',
+          'media',
+          'seo',
+          'layout'
+        ])
+        && incoming().version >= existing().version
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // COLLECTION 2: /admins/{adminUid}
+    // Strict PII & RBAC isolation — only bootstrapped admin manages admins
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminUid)
+        && (request.auth.uid == adminUid || isBootstrappedAdmin());
+
+      allow list: if isBootstrappedAdmin() && resource.data.role == 'admin';
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+
+      allow update: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    // =========================================================================
+    // COLLECTION 3: /test/{docId}
+    // Read-only startup connectivity probe
+    // =========================================================================
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}

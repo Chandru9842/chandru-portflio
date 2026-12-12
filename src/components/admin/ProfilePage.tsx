@@ -11,6 +11,21 @@ import TechStackPage from './TechStackPage';
 import { AnimatedProfileAvatar } from '../AnimatedProfileAvatar';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { isDemoSessionActive, checkAndBlockDemoAction, DEMO_RESTRICTION_MESSAGE } from '../../utils/demoAuthUtils';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { formatFirebaseErrorMessage } from '../../firebase';
+import {
+  ADMIN_OWNER_EMAIL,
+  consumeGoogleRedirectResult,
+  fetchProfileFromFirestoreDetailed,
+  isFirebaseAdminUser,
+  mergeProfileRevisions,
+  parseProfileTimestamp,
+  saveProfileToFirestore,
+  signInAdminGoogle,
+  signInAdminGoogleRedirect,
+  signOutAdminGoogle,
+  subscribeFirebaseAuth,
+} from '../../services/firestoreProfileSync';
 
 interface ProfileData {
   id: number;
@@ -172,20 +187,180 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   const [hasDraftChanges, setHasDraftChanges] = useState(false);
   const [mediaModalField, setMediaModalField] = useState<'profileImage' | 'coverImage' | 'aboutImage' | 'heroBackground' | 'heroAvatar' | 'websiteLogo' | 'ogImage' | 'faviconUrl' | null>(null);
 
-  // Load profile data & resumes
+  // Firebase Cross-Device Cloud Sync State
+  const [cloudUser, setCloudUser] = useState<FirebaseUser | null>(null);
+  const [cloudAuthReady, setCloudAuthReady] = useState(false);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<{ code: string; message: string } | null>(null);
+  const isCloudAdminConnected = isFirebaseAdminUser(cloudUser);
+
+  useEffect(() => {
+    const unsubscribe = subscribeFirebaseAuth((user) => {
+      setCloudUser(user);
+      setCloudAuthReady(true);
+      if (isFirebaseAdminUser(user)) {
+        setCloudError(null);
+      }
+    });
+
+    // Complete redirect sign-in if the user used the redirect fallback
+    consumeGoogleRedirectResult().then((res) => {
+      if (res.errorMessage) {
+        setCloudError({ code: res.errorCode || 'auth/redirect-error', message: res.errorMessage });
+        onTriggerToast(res.errorMessage, 'error');
+      } else if (res.user && isFirebaseAdminUser(res.user)) {
+        setCloudError(null);
+        onTriggerToast('Cloud Sync connected via Google Redirect!', 'success');
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  const handleConnectCloudSync = async () => {
+    setCloudSyncing(true);
+    setCloudError(null);
+    try {
+      const user = await signInAdminGoogle();
+      if (!isFirebaseAdminUser(user)) {
+        const msg = `[auth/unauthorized-admin] Signed in as ${user.email || 'unknown'} (verified: ${String(user.emailVerified)}). Please sign in with verified account ${ADMIN_OWNER_EMAIL}.`;
+        setCloudError({ code: 'auth/unauthorized-admin', message: msg });
+        onTriggerToast(msg, 'error');
+        return;
+      }
+      if (profile) {
+        const stamped = { ...profile, updatedAt: new Date().toISOString() };
+        const result = await saveProfileToFirestore(stamped);
+        if (result.synced) {
+          setLastCloudSyncIso(result.updatedAtIso || new Date().toISOString());
+          try {
+            localStorage.setItem(
+              'cms_profile_overrides',
+              JSON.stringify({ ...stamped, __cloudSynced: true, __unsyncedLocalEdit: false, __cloudVersion: result.version })
+            );
+          } catch {}
+          onTriggerToast(
+            'Cloud Sync connected! Your Profile & About settings are now synced live across all laptops.',
+            'success'
+          );
+        } else {
+          const errMsg = result.errorMessage || 'Cloud Sync connected. Click Publish Live to push updates.';
+          if (result.errorCode) {
+            setCloudError({ code: result.errorCode, message: errMsg });
+            onTriggerToast(errMsg, 'error');
+          } else {
+            onTriggerToast(errMsg, 'success');
+          }
+        }
+      } else {
+        onTriggerToast('Cloud Sync connected with Google! All saves will sync live across devices.', 'success');
+      }
+    } catch (err: any) {
+      const formatted = formatFirebaseErrorMessage(err);
+      setCloudError(formatted);
+      onTriggerToast(formatted.message, 'error');
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
+
+  const handleConnectCloudSyncRedirect = async () => {
+    setCloudSyncing(true);
+    setCloudError(null);
+    try {
+      await signInAdminGoogleRedirect();
+    } catch (err: any) {
+      const formatted = formatFirebaseErrorMessage(err);
+      setCloudError(formatted);
+      onTriggerToast(formatted.message, 'error');
+      setCloudSyncing(false);
+    }
+  };
+
+  const handleDisconnectCloudSync = async () => {
+    try {
+      await signOutAdminGoogle();
+      setCloudError(null);
+      onTriggerToast('Disconnected Google Cloud Sync on this browser.', 'success');
+    } catch (err: any) {
+      const formatted = formatFirebaseErrorMessage(err);
+      setCloudError(formatted);
+      onTriggerToast(formatted.message, 'error');
+    }
+  };
+
+  const handlePushCloudNow = async () => {
+    if (!profile) return;
+    setCloudSyncing(true);
+    setCloudError(null);
+    try {
+      const stamped = { ...profile, updatedAt: new Date().toISOString() };
+      const result = await saveProfileToFirestore(stamped);
+      if (result.synced) {
+        setLastCloudSyncIso(result.updatedAtIso || new Date().toISOString());
+        const syncedObj = {
+          ...stamped,
+          __cloudSynced: true,
+          __unsyncedLocalEdit: false,
+          __cloudVersion: result.version,
+        };
+        setProfile(syncedObj);
+        setOriginalProfile(JSON.parse(JSON.stringify(syncedObj)));
+        try {
+          localStorage.setItem('cms_profile_overrides', JSON.stringify(syncedObj));
+        } catch {}
+        onTriggerToast('Pushed latest Profile & About changes live to all laptops!', 'success');
+      } else {
+        const errMsg = result.errorMessage || 'Sign in with Google first to sync across laptops.';
+        if (result.errorCode) {
+          setCloudError({ code: result.errorCode, message: errMsg });
+        }
+        onTriggerToast(errMsg, 'error');
+      }
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
+
+  // Load profile data & resumes (Firestore Cloud is authoritative over bundled/ephemeral /api/profile defaults)
   const fetchProfileAndResumes = async () => {
     setLoading(true);
     try {
       const cacheBuster = `t=${Date.now()}`;
-      // Load profile
-      const profileRes = await fetch(`/api/profile?${cacheBuster}`);
-      if (profileRes.ok) {
-        let data = await profileRes.json();
+      const [profileRes, cloudFetch] = await Promise.all([
+        fetch(`/api/profile?${cacheBuster}`),
+        fetchProfileFromFirestoreDetailed(),
+      ]);
+
+      if (cloudFetch.errorCode && cloudFetch.errorMessage) {
+        setCloudError({ code: cloudFetch.errorCode, message: cloudFetch.errorMessage });
+      }
+
+      const cloudProfile = cloudFetch.profile;
+
+      if (profileRes.ok || cloudProfile) {
+        let data = profileRes.ok ? await profileRes.json() : {};
+        if (cloudProfile) {
+          // Always let authoritative Firestore cloud data win over bundled db.json defaults
+          data = mergeProfileRevisions(data, cloudProfile, true);
+          if (cloudProfile.updatedAt) {
+            setLastCloudSyncIso(cloudProfile.updatedAt);
+          }
+        }
         try {
           const overridesStr = localStorage.getItem('cms_profile_overrides');
           if (overridesStr) {
             const overrides = JSON.parse(overridesStr);
-            data = { ...data, ...overrides };
+            const localTs = parseProfileTimestamp(overrides);
+            const mergedTs = parseProfileTimestamp(data);
+            // Only apply localStorage overrides if no cloud doc exists yet OR it is an explicit newer unsynced local edit
+            const shouldOverlayLocal =
+              (!cloudProfile && localTs > mergedTs) ||
+              (Boolean(overrides?.__unsyncedLocalEdit) && localTs > mergedTs);
+            if (shouldOverlayLocal) {
+              data = mergeProfileRevisions(data, overrides, true);
+            }
           }
           const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
           if (deletedStr) {
@@ -572,16 +747,19 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
 
     if (!isAutosave) setSaving(true);
     try {
+      const nowIso = new Date().toISOString();
+      const outgoingProfile = { ...profile, updatedAt: nowIso };
       const res = await fetch('/api/profile', {
         method: 'PUT',
         headers: { 
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify(profile)
+        body: JSON.stringify(outgoingProfile)
       });
       if (res.ok) {
-        const savedData = await res.json();
+        const apiSavedData = await res.json();
+        const savedData = { ...outgoingProfile, ...apiSavedData, updatedAt: apiSavedData?.updatedAt || nowIso };
         setProfile(savedData);
         setOriginalProfile(JSON.parse(JSON.stringify(savedData)));
         try {
@@ -600,11 +778,42 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           onProfileUpdated(savedData);
         }
         notifyCmsUpdate();
+
+        // Push to Firebase Firestore for permanent cross-laptop live sync
+        const cloudResult = await saveProfileToFirestore(savedData);
+        const finalSaved = {
+          ...savedData,
+          __cloudSynced: cloudResult.synced,
+          __unsyncedLocalEdit: !cloudResult.synced,
+          ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
+        };
+        setProfile(finalSaved);
+        setOriginalProfile(JSON.parse(JSON.stringify(finalSaved)));
+        try {
+          localStorage.setItem('cms_profile_overrides', JSON.stringify(finalSaved));
+          const cachedCombined = localStorage.getItem('cms_portfolio_combined_cache');
+          if (cachedCombined) {
+            const parsed = JSON.parse(cachedCombined);
+            parsed.profile = finalSaved;
+            localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(parsed));
+          }
+        } catch (e) {}
+
+        if (cloudResult.synced) {
+          setCloudError(null);
+          setLastCloudSyncIso(cloudResult.updatedAtIso || nowIso);
+        } else if (cloudResult.errorCode && cloudResult.errorMessage) {
+          setCloudError({ code: cloudResult.errorCode, message: cloudResult.errorMessage });
+        }
         
         if (isAutosave) {
           setLastAutosavedTime(new Date().toLocaleTimeString());
+        } else if (cloudResult.synced) {
+          onTriggerToast("Profile & About saved to Cloud — synced live to all devices!", "success");
+        } else if (cloudResult.reason === 'not_signed_in') {
+          onTriggerToast("Saved on this device. Click 'Sign in with Google' in the Cloud Sync bar above so changes sync live to your other laptop!", "success");
         } else {
-          onTriggerToast("Profile details successfully saved and published live to portfolio!", "success");
+          onTriggerToast(cloudResult.errorMessage || "Saved locally, but Cloud Sync failed.", "error");
         }
       } else {
         const errorData = await res.json();
@@ -715,6 +924,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
             } catch (e) {}
             if (onProfileUpdated) onProfileUpdated(returnedProfile);
             notifyCmsUpdate();
+            await saveProfileToFirestore(returnedProfile).catch(() => {});
             onTriggerToast(`Asset successfully deleted from server and published!`, "success");
             return;
           }
@@ -933,6 +1143,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           if (onProfileUpdated) {
             onProfileUpdated(returnedProfile);
           }
+          await saveProfileToFirestore(returnedProfile).catch(() => {});
         }
       }
     } catch (err) {
@@ -1006,6 +1217,119 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           </button>
         </div>
       </div>
+
+      {/* Cross-Laptop Cloud Sync Banner (Firebase Firestore) */}
+      {cloudAuthReady && (
+        <div
+          className={`rounded-2xl border px-4 py-3.5 space-y-3 ${
+            cloudError
+              ? 'border-rose-500/45 bg-rose-500/10'
+              : isCloudAdminConnected
+                ? 'border-emerald-500/30 bg-emerald-500/10'
+                : 'border-amber-500/35 bg-amber-500/10'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  cloudError
+                    ? 'bg-rose-500/20 text-rose-300'
+                    : isCloudAdminConnected
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-amber-500/20 text-amber-300'
+                }`}
+              >
+                {cloudError ? <AlertTriangle className="w-4.5 h-4.5" /> : <UploadCloud className="w-4.5 h-4.5" />}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold font-mono text-slate-100">
+                  {isCloudAdminConnected
+                    ? `Cross-Laptop Cloud Sync Active (${cloudUser?.email})`
+                    : 'Connect Cross-Laptop Cloud Sync'}
+                </p>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  {isCloudAdminConnected
+                    ? `Profile & About edits save permanently to Firestore and update live on other laptops without refreshing.${
+                        lastCloudSyncIso ? ` Last cloud sync: ${new Date(lastCloudSyncIso).toLocaleTimeString()}` : ''
+                      }`
+                    : `Sign in with Google (${ADMIN_OWNER_EMAIL}) so edits made on this laptop persist across refreshes and appear live on your preview laptop.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isCloudAdminConnected ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePushCloudNow}
+                    disabled={cloudSyncing}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-xs font-mono inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
+                    <span>{cloudSyncing ? 'Syncing...' : 'Sync Now'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectCloudSync}
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:bg-slate-800 text-slate-300 text-xs font-mono transition cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleConnectCloudSync}
+                    disabled={cloudSyncing}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-bold text-xs font-mono inline-flex items-center gap-2 transition shadow-md cursor-pointer"
+                  >
+                    {cloudSyncing ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Globe className="w-3.5 h-3.5" />
+                    )}
+                    <span>{cloudSyncing ? 'Connecting...' : 'Sign in with Google'}</span>
+                  </button>
+                  {(cloudError?.code === 'auth/popup-blocked' ||
+                    cloudError?.code === 'auth/operation-not-supported-in-this-environment') && (
+                    <button
+                      type="button"
+                      onClick={handleConnectCloudSyncRedirect}
+                      disabled={cloudSyncing}
+                      className="min-h-[40px] px-3.5 py-2 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-bold text-xs font-mono transition cursor-pointer"
+                    >
+                      Try Redirect Sign-In
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {cloudError && (
+            <div className="rounded-xl border border-rose-500/35 bg-rose-950/50 px-3.5 py-2.5 flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[11px] font-mono font-bold text-rose-300">
+                  Firebase Error: {cloudError.code}
+                </p>
+                <p className="text-[11px] text-rose-100/90 leading-relaxed break-words">
+                  {cloudError.message}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCloudError(null)}
+                className="text-[11px] font-mono text-rose-300 hover:text-white shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Subtab selection rails (Live About, Logo & Brand Controls) */}
       <div className="flex flex-wrap gap-1.5 bg-slate-900/50 border border-slate-900 rounded-2xl p-2.5">

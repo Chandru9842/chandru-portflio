@@ -801,10 +801,11 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.07]">
               <div>
                 <p className="text-xs font-mono text-emerald-400">
-                  About &amp; Perspective
+                  {profile?.aboutBadge || 'About & Perspective'}
                 </p>
                 <h2 className="text-lg sm:text-xl font-editorial font-semibold text-white tracking-tight mt-0.5">
-                  {profile?.experienceSummary ||
+                  {profile?.aboutHeading ||
+                    profile?.experienceSummary ||
                     'Engineering Principles & Background'}
                 </h2>
               </div>

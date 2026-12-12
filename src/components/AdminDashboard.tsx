@@ -12,6 +12,11 @@ import {
 // Subpages
 import DashboardPage from './admin/DashboardPage';
 import ProfilePage from './admin/ProfilePage';
+import {
+  fetchProfileFromFirestore,
+  mergeProfileRevisions,
+  parseProfileTimestamp,
+} from '../services/firestoreProfileSync';
 import SectionHeadingsPage from './admin/SectionHeadingsPage';
 import AdminSectionLayoutBar from './admin/AdminSectionLayoutBar';
 import ProjectsPage from './admin/ProjectsPage';
@@ -245,7 +250,25 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         setArticles(sortByOrder<ArticleItem>(artData));
       }
       if (profileRes.ok) {
-        setProfile(await profileRes.json());
+        let mergedProfile = await profileRes.json();
+        try {
+          const cloudProfile = await fetchProfileFromFirestore();
+          if (cloudProfile) {
+            mergedProfile = mergeProfileRevisions(mergedProfile, cloudProfile, true);
+          }
+          const localRaw = localStorage.getItem('cms_profile_overrides');
+          if (localRaw) {
+            const localParsed = JSON.parse(localRaw);
+            const shouldOverlayLocal =
+              (!cloudProfile && parseProfileTimestamp(localParsed) > parseProfileTimestamp(mergedProfile)) ||
+              (Boolean(localParsed?.__unsyncedLocalEdit) &&
+                parseProfileTimestamp(localParsed) > parseProfileTimestamp(mergedProfile));
+            if (shouldOverlayLocal) {
+              mergedProfile = mergeProfileRevisions(mergedProfile, localParsed, true);
+            }
+          }
+        } catch {}
+        setProfile(mergedProfile);
       }
       if (footerSocialsRes.ok) {
         const fsData = await footerSocialsRes.json();
