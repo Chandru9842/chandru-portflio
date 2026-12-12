@@ -8,35 +8,46 @@ import {
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import appletFirebaseConfig from '../firebase-applet-config.json';
 
+function cleanEnv(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  return val.trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
+function cleanAuthDomain(val: unknown): string {
+  return cleanEnv(val)
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+}
+
 export const FIREBASE_PROJECT_ID = 'poetic-quarter-0rtgb';
 export const FIREBASE_REGION = 'asia-southeast1';
 export const FIRESTORE_DATABASE_ID =
-  (import.meta.env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim() ||
-  appletFirebaseConfig.firestoreDatabaseId?.trim() ||
+  cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) ||
+  cleanEnv(appletFirebaseConfig.firestoreDatabaseId) ||
   'ai-studio-chandrudev-fba7ae6f-6676-4785-9018-51e02c6e1104';
 
 const firebaseConfig = {
   apiKey:
-    (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined)?.trim() ||
-    appletFirebaseConfig.apiKey,
+    cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY) ||
+    cleanEnv(appletFirebaseConfig.apiKey),
   authDomain:
-    (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined)?.trim() ||
-    appletFirebaseConfig.authDomain ||
+    cleanAuthDomain(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) ||
+    cleanAuthDomain(appletFirebaseConfig.authDomain) ||
     `${FIREBASE_PROJECT_ID}.firebaseapp.com`,
   projectId:
-    (import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined)?.trim() ||
-    appletFirebaseConfig.projectId ||
+    cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) ||
+    cleanEnv(appletFirebaseConfig.projectId) ||
     FIREBASE_PROJECT_ID,
   storageBucket:
-    (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined)?.trim() ||
-    appletFirebaseConfig.storageBucket ||
+    cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) ||
+    cleanEnv(appletFirebaseConfig.storageBucket) ||
     `${FIREBASE_PROJECT_ID}.firebasestorage.app`,
   messagingSenderId:
-    (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined)?.trim() ||
-    appletFirebaseConfig.messagingSenderId,
+    cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) ||
+    cleanEnv(appletFirebaseConfig.messagingSenderId),
   appId:
-    (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined)?.trim() ||
-    appletFirebaseConfig.appId,
+    cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID) ||
+    cleanEnv(appletFirebaseConfig.appId),
 };
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -125,6 +136,11 @@ export function formatFirebaseErrorMessage(error: unknown): {
       return {
         code,
         message: `[${code}] Another Google sign-in popup request is already open.`,
+      };
+    case 'auth/network-request-failed':
+      return {
+        code,
+        message: `[${code}] Your browser or network blocked the request to ${firebaseConfig.authDomain} / googleapis.com. Disable AdBlock or Brave Shields for "${host}", try "Try Redirect Sign-In", or switch DNS/network (some Wi-Fi/ISP networks block *.firebaseapp.com).`,
       };
     case 'auth/operation-not-supported-in-this-environment':
       return {

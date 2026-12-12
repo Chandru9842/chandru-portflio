@@ -1294,6 +1294,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                     <span>{cloudSyncing ? 'Connecting...' : 'Sign in with Google'}</span>
                   </button>
                   {(cloudError?.code === 'auth/popup-blocked' ||
+                    cloudError?.code === 'auth/network-request-failed' ||
                     cloudError?.code === 'auth/operation-not-supported-in-this-environment') && (
                     <button
                       type="button"
