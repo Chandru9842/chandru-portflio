@@ -113,6 +113,7 @@ const MEDIA_KEYS = [
   'heroBackground',
   'websiteLogo',
   'logoUrl',
+  'logoText',
   'faviconUrl',
   'ogImage',
 ] as const;
@@ -152,12 +153,21 @@ const LAYOUT_KEYS = [
 const STRING_MAX_LENGTHS: Record<string, number> = {
   fullName: 200,
   displayName: 200,
+  logoText: 200,
   email: 254,
   title: 200,
   professionalLabel: 200,
   aboutBadge: 200,
   aboutHeading: 400,
-  aboutImage: 350000,
+  aboutImage: 320000,
+  profileImage: 220000,
+  heroAvatar: 220000,
+  websiteLogo: 220000,
+  logoUrl: 220000,
+  faviconUrl: 120000,
+  ogImage: 220000,
+  coverImage: 220000,
+  heroBackground: 220000,
   shortBio: 4000,
   biography: 25000,
   aboutDescription: 15000,
@@ -323,6 +333,13 @@ export function deserializeFirestoreProfile(
     if (bucket && typeof bucket === 'object') {
       Object.assign(flat, bucket);
     }
+  }
+
+  // Keep websiteLogo and logoUrl mirrored when deserializing from Firestore
+  if (typeof flat.websiteLogo === 'string' && flat.websiteLogo && !flat.logoUrl) {
+    flat.logoUrl = flat.websiteLogo;
+  } else if (typeof flat.logoUrl === 'string' && flat.logoUrl && !flat.websiteLogo) {
+    flat.websiteLogo = flat.logoUrl;
   }
 
   let updatedAtIso = typeof docData.updatedAtIso === 'string' ? docData.updatedAtIso : '';
@@ -546,6 +563,15 @@ export async function saveProfileToFirestore(
         ? flatProfile.updatedAt.slice(0, 64)
         : new Date().toISOString();
 
+    const mediaGroup = pickGroup(flatProfile, MEDIA_KEYS);
+    if (
+      typeof mediaGroup.websiteLogo === 'string' &&
+      mediaGroup.websiteLogo.startsWith('data:') &&
+      mediaGroup.logoUrl === mediaGroup.websiteLogo
+    ) {
+      delete mediaGroup.logoUrl;
+    }
+
     const payload = {
       ownerUid: user.uid,
       updatedAt: serverTimestamp(),
@@ -554,7 +580,7 @@ export async function saveProfileToFirestore(
       identity: pickGroup(flatProfile, IDENTITY_KEYS),
       about: pickGroup(flatProfile, ABOUT_KEYS),
       hero: pickGroup(flatProfile, HERO_KEYS),
-      media: pickGroup(flatProfile, MEDIA_KEYS),
+      media: mediaGroup,
       seo: pickGroup(flatProfile, SEO_KEYS),
       layout: pickGroup(flatProfile, LAYOUT_KEYS),
     };

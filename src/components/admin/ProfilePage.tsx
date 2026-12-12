@@ -749,38 +749,29 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     try {
       const nowIso = new Date().toISOString();
       const outgoingProfile = { ...profile, updatedAt: nowIso };
-      const res = await fetch('/api/profile', {
-        method: 'PUT',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(outgoingProfile)
-      });
-      if (res.ok) {
-        const apiSavedData = await res.json();
-        const savedData = { ...outgoingProfile, ...apiSavedData, updatedAt: apiSavedData?.updatedAt || nowIso };
-        setProfile(savedData);
-        setOriginalProfile(JSON.parse(JSON.stringify(savedData)));
-        try {
-          localStorage.setItem('cms_profile_overrides', JSON.stringify(savedData));
-          const cachedCombined = localStorage.getItem('cms_portfolio_combined_cache');
-          if (cachedCombined) {
-            try {
-              const parsed = JSON.parse(cachedCombined);
-              parsed.profile = savedData;
-              localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(parsed));
-            } catch (e) {}
-          }
-          localStorage.removeItem('cms_deleted_hero_assets');
-        } catch (e) {}
-        if (onProfileUpdated) {
-          onProfileUpdated(savedData);
+      let savedData: ProfileData = outgoingProfile;
+      let apiSucceeded = false;
+      try {
+        const res = await fetch('/api/profile', {
+          method: 'PUT',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(outgoingProfile)
+        });
+        if (res.ok) {
+          const apiSavedData = await res.json();
+          savedData = { ...outgoingProfile, ...apiSavedData, updatedAt: apiSavedData?.updatedAt || nowIso };
+          apiSucceeded = true;
         }
-        notifyCmsUpdate();
+      } catch {
+        // Proceed directly to Firebase Firestore cloud publish even if optional /api route is unreachable
+      }
 
-        // Push to Firebase Firestore for permanent cross-laptop live sync
-        const cloudResult = await saveProfileToFirestore(savedData);
+      // Always push to Firebase Firestore for permanent cross-laptop live sync
+      const cloudResult = await saveProfileToFirestore(savedData);
+      if (apiSucceeded || cloudResult.synced) {
         const finalSaved = {
           ...savedData,
           __cloudSynced: cloudResult.synced,
@@ -797,7 +788,12 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
             parsed.profile = finalSaved;
             localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(parsed));
           }
+          localStorage.removeItem('cms_deleted_hero_assets');
         } catch (e) {}
+        if (onProfileUpdated) {
+          onProfileUpdated(finalSaved);
+        }
+        notifyCmsUpdate();
 
         if (cloudResult.synced) {
           setCloudError(null);
@@ -809,18 +805,20 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         if (isAutosave) {
           setLastAutosavedTime(new Date().toLocaleTimeString());
         } else if (cloudResult.synced) {
-          onTriggerToast("Profile & About saved to Cloud — synced live to all devices!", "success");
+          onTriggerToast("Profile & Branding saved to Cloud — synced live to all devices!", "success");
         } else if (cloudResult.reason === 'not_signed_in') {
           onTriggerToast("Saved on this device. Click 'Sign in with Google' in the Cloud Sync bar above so changes sync live to your other laptop!", "success");
         } else {
           onTriggerToast(cloudResult.errorMessage || "Saved locally, but Cloud Sync failed.", "error");
         }
       } else {
-        const errorData = await res.json();
-        onTriggerToast(errorData.error || "Failed to commit changes.", "error");
+        if (cloudResult.errorCode && cloudResult.errorMessage) {
+          setCloudError({ code: cloudResult.errorCode, message: cloudResult.errorMessage });
+        }
+        onTriggerToast(cloudResult.errorMessage || "Failed to commit changes. Sign in with Google above to publish directly to Cloud.", "error");
       }
     } catch (err) {
-      onTriggerToast("Network error trying to contact API gateway.", "error");
+      onTriggerToast("Network error trying to save profile changes.", "error");
     } finally {
       if (!isAutosave) setSaving(false);
     }
@@ -886,13 +884,16 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     if (checkAndBlockDemoAction(onTriggerToast)) return;
 
     if (confirm(`Are you sure you want to delete this asset from your portfolio?`)) {
+      const nowIso = new Date().toISOString();
       const updated = { 
         ...profile, 
         [field]: "",
-        ...(field === 'websiteLogo' ? { logoUrl: "" } : {})
+        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+        updatedAt: nowIso
       };
       updateProfileStateWithHistory(updated);
 
+      let latestProfile = updated;
       const token = getAuthToken();
       if (token) {
         try {
@@ -912,26 +913,39 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           });
           if (res.ok) {
             const data = await res.json();
-            const returnedProfile = data.profile || data;
-            setProfile(returnedProfile);
-            setOriginalProfile(JSON.parse(JSON.stringify(returnedProfile)));
-            try {
-              localStorage.setItem('cms_profile_overrides', JSON.stringify(returnedProfile));
-              const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
-              const deleted = deletedStr ? JSON.parse(deletedStr) : {};
-              deleted[field] = true;
-              localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
-            } catch (e) {}
-            if (onProfileUpdated) onProfileUpdated(returnedProfile);
-            notifyCmsUpdate();
-            await saveProfileToFirestore(returnedProfile).catch(() => {});
-            onTriggerToast(`Asset successfully deleted from server and published!`, "success");
-            return;
+            latestProfile = { ...updated, ...(data.profile || data), [field]: "", ...(field === 'websiteLogo' ? { logoUrl: "" } : {}), updatedAt: nowIso };
           }
         } catch (e) {}
       }
 
-      onTriggerToast(`Cleared ${field.replace('Image', ' Asset')} from draft. Click "Publish Live" to commit.`, "success");
+      const cloudResult = await saveProfileToFirestore(latestProfile);
+      const finalProfile = {
+        ...latestProfile,
+        __cloudSynced: cloudResult.synced,
+        __unsyncedLocalEdit: !cloudResult.synced,
+        ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
+      };
+      setProfile(finalProfile);
+      setOriginalProfile(JSON.parse(JSON.stringify(finalProfile)));
+      try {
+        localStorage.setItem('cms_profile_overrides', JSON.stringify(finalProfile));
+        const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
+        const deleted = deletedStr ? JSON.parse(deletedStr) : {};
+        deleted[field] = true;
+        localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
+      } catch (e) {}
+      if (onProfileUpdated) onProfileUpdated(finalProfile);
+      notifyCmsUpdate();
+      if (cloudResult.synced) {
+        setCloudError(null);
+        setLastCloudSyncIso(cloudResult.updatedAtIso || nowIso);
+        onTriggerToast(`Asset deleted and synced live to Cloud!`, "success");
+      } else {
+        if (cloudResult.errorCode && cloudResult.errorMessage) {
+          setCloudError({ code: cloudResult.errorCode, message: cloudResult.errorMessage });
+        }
+        onTriggerToast(`Cleared ${field.replace('Image', ' Asset')} locally. Sign in with Google and click "Publish Live" to sync to Cloud.`, "success");
+      }
     }
   };
 
@@ -1036,8 +1050,8 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       targetWidth = 400;
       targetHeight = 400;
     } else if (cropModalConfig.imageType === 'website-logo') {
-      targetWidth = 400;
-      targetHeight = 400;
+      targetWidth = 256;
+      targetHeight = 256;
     } else if (cropModalConfig.imageType === 'og-image') {
       targetWidth = 1200;
       targetHeight = 630;
@@ -1071,16 +1085,19 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       targetWidth, targetHeight
     );
 
-    // Apply JPEG/PNG compression to generate optimized Cloudinary CDN representation
+    // Apply JPEG/PNG/WebP compression to keep asset compact for Firestore cloud sync
     const isPngOrSvg = cropModalConfig.originalFileName?.toLowerCase().endsWith('.png') || 
                        cropModalConfig.originalFileName?.toLowerCase().endsWith('.svg') || 
                        cropModalConfig.imageType === 'website-logo' || 
                        cropModalConfig.imageType === 'favicon';
-    const compressedDataUrl = canvas.toDataURL(isPngOrSvg ? 'image/png' : 'image/jpeg', isPngOrSvg ? 0.95 : 0.85);
+    let compressedDataUrl = canvas.toDataURL(isPngOrSvg ? 'image/webp' : 'image/jpeg', isPngOrSvg ? 0.9 : 0.82);
+    if (!compressedDataUrl || compressedDataUrl.length > 210000) {
+      compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    }
     
     const originalSizeKb = Math.round((cropModalConfig.imageSrc.length * 0.75) / 1024);
     const compressedSizeKb = Math.round((compressedDataUrl.length * 0.75) / 1024);
-    const percentageSaved = Math.max(0, Math.round(((originalSizeKb - compressedSizeKb) / originalSizeKb) * 100));
+    const percentageSaved = Math.max(0, Math.round(((originalSizeKb - compressedSizeKb) / Math.max(1, originalSizeKb)) * 100));
 
     // Set on profile draft immediately so image preview renders instantly in UI
     const imageField: any = 
@@ -1093,18 +1110,20 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       cropModalConfig.imageType === 'favicon' ? 'faviconUrl' :
       'heroBackground';
 
+    const nowIso = new Date().toISOString();
     const localUpdates: any = { [imageField]: compressedDataUrl };
     if (cropModalConfig.imageType === 'website-logo') {
       localUpdates.logoUrl = compressedDataUrl;
     }
-    const updatedDraft = { ...profile, ...localUpdates, updatedAt: new Date().toISOString() };
+    const updatedDraft = { ...profile, ...localUpdates, updatedAt: nowIso };
     updateProfileStateWithHistory(updatedDraft);
     if (onProfileUpdated) {
       onProfileUpdated(updatedDraft);
     }
     notifyCmsUpdate();
 
-    // Upload directly to server if authenticated token exists
+    // Upload to optional server API if available, then always sync directly to Firestore
+    let profileToSync = updatedDraft;
     const token = getAuthToken();
     try {
       const patchRoute = `/api/profile/${
@@ -1129,28 +1148,46 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         const resData = await uploadRes.json();
         const returnedProfile = resData?.profile || resData;
         if (returnedProfile) {
-          setProfile(returnedProfile);
-          setOriginalProfile(JSON.parse(JSON.stringify(returnedProfile)));
-          try {
-            localStorage.setItem('cms_profile_overrides', JSON.stringify(returnedProfile));
-            const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
-            if (deletedStr) {
-              const deleted = JSON.parse(deletedStr);
-              delete deleted[imageField];
-              localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
-            }
-          } catch (e) {}
-          if (onProfileUpdated) {
-            onProfileUpdated(returnedProfile);
-          }
-          await saveProfileToFirestore(returnedProfile).catch(() => {});
+          profileToSync = { ...updatedDraft, ...returnedProfile, ...localUpdates, updatedAt: nowIso };
         }
       }
     } catch (err) {
-      // Local state and draft already persisted
+      // Proceed with Firestore cloud sync using updatedDraft
     }
 
-    onTriggerToast(`Image asset optimized (${percentageSaved}% storage saved) and updated successfully!`, "success");
+    const cloudResult = await saveProfileToFirestore(profileToSync);
+    const finalProfile = {
+      ...profileToSync,
+      __cloudSynced: cloudResult.synced,
+      __unsyncedLocalEdit: !cloudResult.synced,
+      ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
+    };
+    setProfile(finalProfile);
+    setOriginalProfile(JSON.parse(JSON.stringify(finalProfile)));
+    try {
+      localStorage.setItem('cms_profile_overrides', JSON.stringify(finalProfile));
+      const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
+      if (deletedStr) {
+        const deleted = JSON.parse(deletedStr);
+        delete deleted[imageField];
+        localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
+      }
+    } catch (e) {}
+    if (onProfileUpdated) {
+      onProfileUpdated(finalProfile);
+    }
+    notifyCmsUpdate();
+
+    if (cloudResult.synced) {
+      setCloudError(null);
+      setLastCloudSyncIso(cloudResult.updatedAtIso || nowIso);
+      onTriggerToast(`Image optimized (${percentageSaved}% saved) and synced live to Cloud!`, "success");
+    } else {
+      if (cloudResult.errorCode && cloudResult.errorMessage) {
+        setCloudError({ code: cloudResult.errorCode, message: cloudResult.errorMessage });
+      }
+      onTriggerToast(`Image asset optimized (${percentageSaved}% storage saved) locally. Click "Publish Live" after Google Sign-In to sync to Cloud.`, "success");
+    }
     setCropModalConfig(null);
   };
 
@@ -2586,12 +2623,12 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                       <label className="block text-[10px] font-mono text-slate-400">Navbar Brand / Monogram Text</label>
                       <input 
                         type="text" 
-                        value={profile.logoText || profile.displayName || profile.fullName || ""} 
+                        value={profile.logoText ?? ""} 
                         onChange={(e) => updateProfileStateWithHistory({ ...profile, logoText: e.target.value })}
                         className="w-full min-h-[44px] bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-100 transition focus:outline-none"
-                        placeholder="e.g. CHANDRU M or Chandru Dev"
+                        placeholder={`Defaults to Display Name (${profile.displayName || profile.fullName || "Chandru M"})`}
                       />
-                      <span className="text-[9px] text-slate-500 font-mono block">Shown beside logo in the top navbar banner.</span>
+                      <span className="text-[9px] text-slate-500 font-mono block">Leave blank to automatically display your synced Display Name / Full Name in the top navbar.</span>
                     </div>
                   </div>
                 </div>
@@ -2852,15 +2889,58 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
             </div>
           )}
 
-          {/* 2. PROFILE IMAGES */}
+          {/* 2. PROFILE IMAGES & NAVBAR BRANDING */}
           {activeSubTab === 'images' && (
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-slate-900 pb-3">
                 <div className="flex items-center gap-2">
                   <ImageIcon className="w-4.5 h-4.5 text-emerald-400" />
-                  <h3 className="text-sm font-bold text-slate-100 font-mono">Image Asset Configuration</h3>
+                  <h3 className="text-sm font-bold text-slate-100 font-mono">Navbar Branding &amp; Portrait Assets</h3>
                 </div>
-                <span className="text-[9px] font-mono text-slate-500">Limits: 10MB JPG, PNG, WEBP, SVG</span>
+                <span className="text-[9px] font-mono text-slate-500">Synced live to portfolio_public/profile</span>
+              </div>
+
+              {/* Navbar Brand Text Override (synced to Firestore portfolio_public/profile) */}
+              <div className="border border-slate-800 bg-slate-950/50 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-mono text-slate-300 font-semibold">
+                    Navbar Brand Text Override (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={profile.logoText ?? ""}
+                    onChange={(e) => updateProfileStateWithHistory({ ...profile, logoText: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
+                    placeholder={`Uses Display Name: ${profile.displayName || profile.fullName || "Chandru M"}`}
+                  />
+                  <p className="text-[10px] font-mono text-slate-500">
+                    Leave blank to show Display Name / Full Name ({profile.displayName || profile.fullName || "Chandru M"}) in the top Navbar.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-800/80 bg-slate-900/40 px-3.5 py-2.5 flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center overflow-hidden shrink-0">
+                    {profile.websiteLogo || profile.logoUrl ? (
+                      <img
+                        src={profile.websiteLogo || profile.logoUrl}
+                        alt={(profile.logoText || "").trim() || (profile.displayName || "").trim() || (profile.fullName || "").trim() || "Chandru M"}
+                        className="w-full h-full object-contain p-0.5"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className="font-bold text-emerald-400 text-sm">
+                        {((profile.logoText || "").trim() || (profile.displayName || "").trim() || (profile.fullName || "").trim() || "Chandru M").charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold uppercase text-white truncate">
+                      {(profile.logoText || "").trim() || (profile.displayName || "").trim() || (profile.fullName || "").trim() || "Chandru M"}
+                    </div>
+                    <div className="text-[10px] font-mono text-emerald-400/80 uppercase truncate">
+                      {profile.title || "Principal Systems Architect"}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

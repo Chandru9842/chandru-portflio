@@ -2573,6 +2573,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
   const isCustomBrandLogo = Boolean((profile?.websiteLogo || profile?.logoUrl || '').trim());
 
+  const navbarBrandName = useMemo(() => {
+    return (
+      (profile?.logoText || '').trim() ||
+      (profile?.displayName || '').trim() ||
+      (profile?.fullName || '').trim() ||
+      'Chandru M'
+    );
+  }, [profile?.logoText, profile?.displayName, profile?.fullName]);
+
   useEffect(() => {
     setBrandLogoFailed(false);
   }, [brandLogoSrc]);
@@ -3935,7 +3944,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               {brandLogoSrc && !brandLogoFailed ? (
                 <img
                   src={brandLogoSrc}
-                  alt={profile?.logoText || profile?.displayName || profile?.fullName || 'Chandru Dev'}
+                  alt={navbarBrandName}
                   width={36}
                   height={36}
                   decoding="async"
@@ -3945,13 +3954,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 />
               ) : (
                 <span className="font-luxury font-bold text-emerald-400 text-lg">
-                  {profile?.logoText ? profile.logoText.charAt(0).toUpperCase() : (profile?.fullName ? profile.fullName.charAt(0).toUpperCase() : "C")}
+                  {navbarBrandName.charAt(0).toUpperCase() || 'C'}
                 </span>
               )}
             </div>
             <div className="min-w-0 flex-1 max-w-[210px] sm:max-w-[260px] md:max-w-none">
               <h2 className="text-[11px] xs:text-xs sm:text-sm font-bold tracking-tight text-white uppercase font-display truncate group-hover:text-emerald-400 transition-colors">
-                {profile?.logoText || profile?.displayName || profile?.fullName || "Chandru Mohan"}
+                {navbarBrandName}
               </h2>
               <span className="text-[8px] xs:text-[9px] font-mono tracking-wider text-emerald-400/80 block uppercase font-bold truncate">
                 {profile?.title || "Principal Systems Architect"}
