@@ -218,6 +218,23 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     return unsubscribe;
   }, []);
 
+  const computeExplicitlyClearedKeys = (
+    current: Record<string, any> | null,
+    original: Record<string, any> | null
+  ): string[] => {
+    if (!current || !original) return [];
+    const cleared: string[] = [];
+    for (const [key, val] of Object.entries(current)) {
+      if (typeof val === 'string' && val.trim() === '') {
+        const origVal = original[key];
+        if (typeof origVal === 'string' && origVal.trim() !== '') {
+          cleared.push(key);
+        }
+      }
+    }
+    return cleared;
+  };
+
   const handleConnectCloudSync = async () => {
     setCloudSyncing(true);
     setCloudError(null);
@@ -229,32 +246,52 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         onTriggerToast(msg, 'error');
         return;
       }
-      if (profile) {
-        const stamped = { ...profile, updatedAt: new Date().toISOString() };
-        const result = await saveProfileToFirestore(stamped);
-        if (result.synced) {
-          setLastCloudSyncIso(result.updatedAtIso || new Date().toISOString());
-          try {
-            localStorage.setItem(
-              'cms_profile_overrides',
-              JSON.stringify({ ...stamped, __cloudSynced: true, __unsyncedLocalEdit: false, __cloudVersion: result.version })
-            );
-          } catch {}
-          onTriggerToast(
-            'Cloud Sync connected! Your Profile & About settings are now synced live across all laptops.',
-            'success'
-          );
-        } else {
-          const errMsg = result.errorMessage || 'Cloud Sync connected. Click Publish Live to push updates.';
-          if (result.errorCode) {
-            setCloudError({ code: result.errorCode, message: errMsg });
-            onTriggerToast(errMsg, 'error');
-          } else {
-            onTriggerToast(errMsg, 'success');
-          }
+
+      // CRITICAL: Never push local state to Firestore automatically on sign-in.
+      // Always fetch the authoritative Firestore cloud document first so signing in
+      // on a fresh deploy/browser never overwrites live production data with db.json defaults.
+      const existingCloud = await fetchProfileFromFirestoreDetailed();
+      if (existingCloud.errorCode && existingCloud.errorMessage) {
+        setCloudError({ code: existingCloud.errorCode, message: existingCloud.errorMessage });
+        onTriggerToast(existingCloud.errorMessage, 'error');
+        return;
+      }
+
+      if (existingCloud.exists && existingCloud.profile) {
+        const hydrated = mergeProfileRevisions(
+          (profile as Record<string, any>) || {},
+          existingCloud.profile,
+          true
+        ) as ProfileData;
+        setProfile(hydrated);
+        setOriginalProfile(JSON.parse(JSON.stringify(hydrated)));
+        setHistory([JSON.parse(JSON.stringify(hydrated))]);
+        setCurrentHistoryIndex(0);
+        if (existingCloud.profile.updatedAt) {
+          setLastCloudSyncIso(existingCloud.profile.updatedAt);
         }
+        try {
+          localStorage.setItem(
+            'cms_profile_overrides',
+            JSON.stringify({
+              ...hydrated,
+              __cloudSynced: true,
+              __unsyncedLocalEdit: false,
+            })
+          );
+        } catch {}
+        if (onProfileUpdated) {
+          onProfileUpdated(hydrated);
+        }
+        onTriggerToast(
+          'Cloud Sync connected! Loaded your latest live Profile & About settings from Firestore.',
+          'success'
+        );
       } else {
-        onTriggerToast('Cloud Sync connected with Google! All saves will sync live across devices.', 'success');
+        onTriggerToast(
+          'Cloud Sync connected with Google! Click "Publish Live" whenever you are ready to save changes to Cloud.',
+          'success'
+        );
       }
     } catch (err: any) {
       const formatted = formatFirebaseErrorMessage(err);
@@ -295,21 +332,35 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     setCloudSyncing(true);
     setCloudError(null);
     try {
-      const stamped = { ...profile, updatedAt: new Date().toISOString() };
-      const result = await saveProfileToFirestore(stamped);
+      const nowIso = new Date().toISOString();
+      const stamped = { ...profile, updatedAt: nowIso };
+      const allowClearKeys = computeExplicitlyClearedKeys(
+        profile as unknown as Record<string, any>,
+        originalProfile as unknown as Record<string, any> | null
+      );
+      const result = await saveProfileToFirestore(stamped, {
+        preserveExisting: true,
+        preserveLayouts: true,
+        preserveNonEmptyStrings: true,
+        allowClearKeys,
+      });
       if (result.synced) {
-        setLastCloudSyncIso(result.updatedAtIso || new Date().toISOString());
+        setLastCloudSyncIso(result.updatedAtIso || nowIso);
         const syncedObj = {
           ...stamped,
+          ...(result.mergedProfile || {}),
           __cloudSynced: true,
           __unsyncedLocalEdit: false,
           __cloudVersion: result.version,
-        };
+        } as unknown as ProfileData;
         setProfile(syncedObj);
         setOriginalProfile(JSON.parse(JSON.stringify(syncedObj)));
         try {
           localStorage.setItem('cms_profile_overrides', JSON.stringify(syncedObj));
         } catch {}
+        if (onProfileUpdated) {
+          onProfileUpdated(syncedObj);
+        }
         onTriggerToast('Pushed latest Profile & About changes live to all laptops!', 'success');
       } else {
         const errMsg = result.errorMessage || 'Sign in with Google first to sync across laptops.';
@@ -329,7 +380,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     try {
       const cacheBuster = `t=${Date.now()}`;
       const [profileRes, cloudFetch] = await Promise.all([
-        fetch(`/api/profile?${cacheBuster}`),
+        fetch(`/api/profile?${cacheBuster}`).catch(() => null),
         fetchProfileFromFirestoreDetailed(),
       ]);
 
@@ -337,10 +388,10 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         setCloudError({ code: cloudFetch.errorCode, message: cloudFetch.errorMessage });
       }
 
-      const cloudProfile = cloudFetch.profile;
+      const cloudProfile = cloudFetch.exists ? cloudFetch.profile : null;
 
-      if (profileRes.ok || cloudProfile) {
-        let data = profileRes.ok ? await profileRes.json() : {};
+      if ((profileRes && profileRes.ok) || cloudProfile) {
+        let data = profileRes && profileRes.ok ? await profileRes.json().catch(() => ({})) : {};
         if (cloudProfile) {
           // Always let authoritative Firestore cloud data win over bundled db.json defaults
           data = mergeProfileRevisions(data, cloudProfile, true);
@@ -362,20 +413,23 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
               data = mergeProfileRevisions(data, overrides, true);
             }
           }
-          const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
-          if (deletedStr) {
-            const deleted = JSON.parse(deletedStr);
-            if (deleted.heroBackground) data.heroBackground = "";
-            if (deleted.heroAvatar) data.heroAvatar = "";
-            if (deleted.aboutImage) data.aboutImage = "";
-            if (deleted.coverImage) data.coverImage = "";
-            if (deleted.profileImage) data.profileImage = "";
-            if (deleted.websiteLogo) {
-              data.websiteLogo = "";
-              data.logoUrl = "";
+          // Only apply local deleted-asset markers when cloud doc does not exist yet
+          if (!cloudProfile) {
+            const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
+            if (deletedStr) {
+              const deleted = JSON.parse(deletedStr);
+              if (deleted.heroBackground) data.heroBackground = "";
+              if (deleted.heroAvatar) data.heroAvatar = "";
+              if (deleted.aboutImage) data.aboutImage = "";
+              if (deleted.coverImage) data.coverImage = "";
+              if (deleted.profileImage) data.profileImage = "";
+              if (deleted.websiteLogo) {
+                data.websiteLogo = "";
+                data.logoUrl = "";
+              }
+              if (deleted.faviconUrl) data.faviconUrl = "";
+              if (deleted.ogImage) data.ogImage = "";
             }
-            if (deleted.faviconUrl) data.faviconUrl = "";
-            if (deleted.ogImage) data.ogImage = "";
           }
         } catch (e) {}
         setProfile(data);
@@ -769,9 +823,18 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         // Proceed directly to Firebase Firestore cloud publish even if optional /api route is unreachable
       }
 
-      // Always push to Firebase Firestore for permanent cross-laptop live sync
-      // preserveLayouts: true guarantees Profile edits never overwrite section layouts published in other tabs
-      const cloudResult = await saveProfileToFirestore(savedData, { preserveLayouts: true });
+      // Always push directly from outgoingProfile (never polluted by serverless /api/profile defaults)
+      // preserveLayouts & preserveNonEmptyStrings guarantee untouched fields & layouts in Firestore stay intact
+      const allowClearKeys = computeExplicitlyClearedKeys(
+        outgoingProfile as unknown as Record<string, any>,
+        originalProfile as unknown as Record<string, any> | null
+      );
+      const cloudResult = await saveProfileToFirestore(outgoingProfile, {
+        preserveExisting: true,
+        preserveLayouts: true,
+        preserveNonEmptyStrings: true,
+        allowClearKeys,
+      });
       if (apiSucceeded || cloudResult.synced) {
         const finalSaved = {
           ...savedData,
@@ -915,18 +978,38 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           });
           if (res.ok) {
             const data = await res.json();
-            latestProfile = { ...updated, ...(data.profile || data), [field]: "", ...(field === 'websiteLogo' ? { logoUrl: "" } : {}), updatedAt: nowIso };
+            // Keep updated (live state) AFTER optional /api response so cold db.json defaults never overwrite cloud fields
+            latestProfile = {
+              ...(data.profile || data),
+              ...updated,
+              [field]: "",
+              ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+              updatedAt: nowIso,
+            };
           }
         } catch (e) {}
       }
 
-      const cloudResult = await saveProfileToFirestore(latestProfile);
+      const clearKeys = [field, ...(field === 'websiteLogo' ? ['logoUrl'] : [])];
+      const targetedDeletePatch: Record<string, any> = {
+        [field]: "",
+        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+        updatedAt: nowIso,
+      };
+      const cloudResult = await saveProfileToFirestore(targetedDeletePatch, {
+        preserveExisting: true,
+        preserveLayouts: true,
+        allowClearKeys: clearKeys,
+      });
       const finalProfile = {
         ...latestProfile,
+        ...(cloudResult.mergedProfile || {}),
+        [field]: "",
+        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
         __cloudSynced: cloudResult.synced,
         __unsyncedLocalEdit: !cloudResult.synced,
         ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
-      };
+      } as unknown as ProfileData;
       setProfile(finalProfile);
       setOriginalProfile(JSON.parse(JSON.stringify(finalProfile)));
       try {
@@ -1150,20 +1233,27 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         const resData = await uploadRes.json();
         const returnedProfile = resData?.profile || resData;
         if (returnedProfile) {
-          profileToSync = { ...updatedDraft, ...returnedProfile, ...localUpdates, updatedAt: nowIso };
+          // Keep updatedDraft AFTER optional /api response so cold db.json defaults never overwrite cloud fields
+          profileToSync = { ...returnedProfile, ...updatedDraft, ...localUpdates, updatedAt: nowIso };
         }
       }
     } catch (err) {
       // Proceed with Firestore cloud sync using updatedDraft
     }
 
-    const cloudResult = await saveProfileToFirestore(profileToSync);
+    // Send ONLY the targeted image patch to Firestore so all other cloud fields & layouts are preserved
+    const cloudResult = await saveProfileToFirestore(
+      { ...localUpdates, updatedAt: nowIso },
+      { preserveExisting: true, preserveLayouts: true }
+    );
     const finalProfile = {
       ...profileToSync,
+      ...(cloudResult.mergedProfile || {}),
+      ...localUpdates,
       __cloudSynced: cloudResult.synced,
       __unsyncedLocalEdit: !cloudResult.synced,
       ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
-    };
+    } as unknown as ProfileData;
     setProfile(finalProfile);
     setOriginalProfile(JSON.parse(JSON.stringify(finalProfile)));
     try {

@@ -259,6 +259,9 @@ function sanitizeValueForFirestore(key: string, value: unknown): unknown {
   }
 
   if (typeof value === 'boolean' || typeof value === 'number') {
+    if (key in STRING_MAX_LENGTHS) {
+      return String(value).slice(0, STRING_MAX_LENGTHS[key]);
+    }
     return value;
   }
 
@@ -419,8 +422,11 @@ export function mergeProfileRevisions(
     return base;
   }
 
-  // If incoming is authoritative Firestore cloud data and base is NOT cloud data, always prefer cloud
-  const incomingIsAuthoritativeCloud = Boolean(incomingProfile.__cloudSynced) && !base.__cloudSynced;
+  // Authoritative cloud data ALWAYS wins over non-cloud defaults (db.json / /api) regardless of build timestamps.
+  // Between two cloud snapshots, equal-or-newer cloud version ALWAYS wins regardless of clock skew.
+  const incomingIsAuthoritativeCloud =
+    Boolean(incomingProfile.__cloudSynced) &&
+    (!base.__cloudSynced || incomingCloudVersion >= baseCloudVersion);
 
   if (!forceIncoming && !incomingIsAuthoritativeCloud) {
     const baseTs = parseProfileTimestamp(base);
@@ -550,7 +556,12 @@ const NESTED_LAYOUT_OBJECT_KEYS = [
 
 export async function saveProfileToFirestore(
   flatProfile: Record<string, any>,
-  options?: { preserveExisting?: boolean; preserveLayouts?: boolean }
+  options?: {
+    preserveExisting?: boolean;
+    preserveLayouts?: boolean;
+    preserveNonEmptyStrings?: boolean;
+    allowClearKeys?: string[];
+  }
 ): Promise<FirestoreSaveResult> {
   const user = auth.currentUser;
   if (!user) {
@@ -575,24 +586,23 @@ export async function saveProfileToFirestore(
   const ref = doc(db, PUBLIC_PROFILE_COLLECTION, PUBLIC_PROFILE_DOC_ID);
   const preserveExisting = options?.preserveExisting !== false;
   const preserveLayouts = Boolean(options?.preserveLayouts);
+  const preserveNonEmptyStrings = Boolean(options?.preserveNonEmptyStrings);
+  const allowClearSet = new Set(options?.allowClearKeys || []);
 
   try {
-    // Always read current cloud document before writing so version increments cleanly
-    // AND existing sibling fields/layouts are never wiped out by partial saves or stale serverless db.json defaults
+    // Always read current cloud document BEFORE writing so version increments cleanly
+    // AND existing sibling fields/layouts are NEVER wiped out by partial saves or stale serverless db.json defaults.
+    // If the pre-read itself fails (e.g. offline / permission-denied), abort rather than performing a blind overwrite.
     let existingVersion = cachedCloudVersion;
     let existingCloudFlat: Record<string, any> | null = null;
-    try {
-      const existingSnap = await getDoc(ref);
-      if (existingSnap.exists()) {
-        const rawExisting = existingSnap.data();
-        const v = Number(rawExisting?.version || 0);
-        if (Number.isFinite(v) && v >= 1) {
-          existingVersion = Math.max(existingVersion, v);
-        }
-        existingCloudFlat = deserializeFirestoreProfile(rawExisting);
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const rawExisting = existingSnap.data();
+      const v = Number(rawExisting?.version || 0);
+      if (Number.isFinite(v) && v >= 1) {
+        existingVersion = Math.max(existingVersion, v);
       }
-    } catch {
-      // Proceed with cachedCloudVersion if pre-read fails (e.g. brand-new doc)
+      existingCloudFlat = deserializeFirestoreProfile(rawExisting);
     }
     const nextVersion = Math.max(1, existingVersion + 1);
 
@@ -608,6 +618,16 @@ export async function saveProfileToFirestore(
           existingCloudFlat[key] !== undefined
         ) {
           // When saving from ProfilePage (identity/bio/photos), keep the authoritative cloud layout settings untouched
+          continue;
+        }
+        if (
+          preserveNonEmptyStrings &&
+          !allowClearSet.has(key) &&
+          value === '' &&
+          typeof existingCloudFlat[key] === 'string' &&
+          existingCloudFlat[key].trim().length > 0
+        ) {
+          // Never let an uninitialized empty string overwrite a populated Firestore field
           continue;
         }
         if (

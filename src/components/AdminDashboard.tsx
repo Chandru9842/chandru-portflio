@@ -14,7 +14,7 @@ import DashboardPage from './admin/DashboardPage';
 import ProfilePage from './admin/ProfilePage';
 import AdminCloudSyncBar, { CloudSyncAlert } from './admin/AdminCloudSyncBar';
 import {
-  fetchProfileFromFirestore,
+  fetchProfileFromFirestoreDetailed,
   mergeProfileRevisions,
   parseProfileTimestamp,
   saveProfileToFirestore,
@@ -190,51 +190,114 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     };
   };
 
-  // Fetch all database lists from Express APIs
+  // Fetch all database lists from Firestore (authoritative) + optional Express /api fallbacks
   const fetchAllData = async () => {
     try {
       const cacheBuster = `t=${Date.now()}`;
       const authHeader = getAuthHeader();
-      const [projectsRes, skillsRes, certsRes, achievementsRes, expRes, eduRes, msgRes, analyticsRes, settingsRes, footerRes, socialsRes, themeRes, profileRes, footerSocialsRes, codingProfilesRes, toolsRes, metricsRes, testimonialsRes, articlesRes] = await Promise.all([
-        fetch(`/api/projects?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/skills?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/certificates?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/achievements?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/experiences?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/education?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/messages?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/analytics?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/settings?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/footer?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/social-links?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/theme?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/profile?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/footer/social-links?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/coding-profiles?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/tools?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/portfolio-metrics?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/testimonials?${cacheBuster}`, { headers: authHeader }),
-        fetch(`/api/articles?${cacheBuster}`, { headers: authHeader })
+      const safeFetch = (url: string) =>
+        fetch(url, { headers: authHeader }).catch(() => null);
+      const safeJson = async <T,>(res: Response | null, fallback: T): Promise<T> => {
+        if (!res || !res.ok) return fallback;
+        try {
+          return (await res.json()) as T;
+        } catch {
+          return fallback;
+        }
+      };
+
+      const [
+        cloudSections,
+        cloudProfileFetch,
+        projectsRes,
+        skillsRes,
+        certsRes,
+        achievementsRes,
+        expRes,
+        eduRes,
+        msgRes,
+        analyticsRes,
+        settingsRes,
+        footerRes,
+        socialsRes,
+        themeRes,
+        profileRes,
+        footerSocialsRes,
+        codingProfilesRes,
+        toolsRes,
+        metricsRes,
+        testimonialsRes,
+        articlesRes,
+      ] = await Promise.all([
+        fetchAllPortfolioSectionsFromFirestore().catch(() => null),
+        fetchProfileFromFirestoreDetailed().catch(() => ({
+          exists: false,
+          profile: null,
+          errorCode: 'firestore/read-failed',
+          errorMessage: 'Failed to fetch Firestore profile.',
+        })),
+        safeFetch(`/api/projects?${cacheBuster}`),
+        safeFetch(`/api/skills?${cacheBuster}`),
+        safeFetch(`/api/certificates?${cacheBuster}`),
+        safeFetch(`/api/achievements?${cacheBuster}`),
+        safeFetch(`/api/experiences?${cacheBuster}`),
+        safeFetch(`/api/education?${cacheBuster}`),
+        safeFetch(`/api/messages?${cacheBuster}`),
+        safeFetch(`/api/analytics?${cacheBuster}`),
+        safeFetch(`/api/settings?${cacheBuster}`),
+        safeFetch(`/api/footer?${cacheBuster}`),
+        safeFetch(`/api/social-links?${cacheBuster}`),
+        safeFetch(`/api/theme?${cacheBuster}`),
+        safeFetch(`/api/profile?${cacheBuster}`),
+        safeFetch(`/api/footer/social-links?${cacheBuster}`),
+        safeFetch(`/api/coding-profiles?${cacheBuster}`),
+        safeFetch(`/api/tools?${cacheBuster}`),
+        safeFetch(`/api/portfolio-metrics?${cacheBuster}`),
+        safeFetch(`/api/testimonials?${cacheBuster}`),
+        safeFetch(`/api/articles?${cacheBuster}`),
       ]);
 
-      const projectsData = projectsRes.ok ? await projectsRes.json() : [];
-      const skillsData = skillsRes.ok ? await skillsRes.json() : [];
-      const certsData = certsRes.ok ? await certsRes.json() : [];
-      const achievementsData = achievementsRes.ok ? await achievementsRes.json() : [];
-      const expData = expRes.ok ? await expRes.json() : [];
-      const eduData = eduRes.ok ? await eduRes.json() : [];
-      const msgData = msgRes.ok ? await msgRes.json() : [];
-      const analyticsData = analyticsRes.ok ? await analyticsRes.json() : null;
-      const settingsData = settingsRes.ok ? await settingsRes.json() : null;
-      const footerData = footerRes.ok ? await footerRes.json() : null;
-      const socialsData = socialsRes.ok ? await socialsRes.json() : [];
-      const themeData = themeRes.ok ? await themeRes.json() : null;
-      const cpData = codingProfilesRes.ok ? await codingProfilesRes.json() : [];
-      const toolsData = toolsRes.ok ? await toolsRes.json() : [];
-      const metricsData = metricsRes.ok ? await metricsRes.json() : [];
-      const testData = testimonialsRes.ok ? await testimonialsRes.json() : [];
-      const artData = articlesRes.ok ? await articlesRes.json() : [];
-      const fsData = footerSocialsRes.ok ? await footerSocialsRes.json() : [];
+      const [
+        projectsData,
+        skillsData,
+        certsData,
+        achievementsData,
+        expData,
+        eduData,
+        msgData,
+        analyticsData,
+        settingsData,
+        footerData,
+        socialsData,
+        themeData,
+        apiProfileData,
+        fsData,
+        cpData,
+        toolsData,
+        metricsData,
+        testData,
+        artData,
+      ] = await Promise.all([
+        safeJson(projectsRes, []),
+        safeJson(skillsRes, []),
+        safeJson(certsRes, []),
+        safeJson(achievementsRes, []),
+        safeJson(expRes, []),
+        safeJson(eduRes, []),
+        safeJson(msgRes, []),
+        safeJson(analyticsRes, null),
+        safeJson(settingsRes, null),
+        safeJson(footerRes, null),
+        safeJson(socialsRes, []),
+        safeJson(themeRes, null),
+        safeJson<any>(profileRes, null),
+        safeJson(footerSocialsRes, []),
+        safeJson(codingProfilesRes, []),
+        safeJson(toolsRes, []),
+        safeJson(metricsRes, []),
+        safeJson(testimonialsRes, []),
+        safeJson(articlesRes, []),
+      ]);
 
       const sortByOrder = <T extends Record<string, any>>(arr: unknown): T[] =>
         Array.isArray(arr)
@@ -244,62 +307,96 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             )
           : [];
 
-      // Authoritative Firestore cloud fetch — cloud documents ALWAYS win over bundled db.json / /api defaults
-      const cloudSections = await fetchAllPortfolioSectionsFromFirestore().catch(() => null);
-      const pickList = <T extends Record<string, any>>(docId: PortfolioListSectionDocId, apiFallback: unknown): T[] => {
+      // Authoritative Firestore hydration: cloud documents ALWAYS win over bundled db.json / /api defaults.
+      // Never overwrite an already cloud-hydrated section or overwrite on transient cloud read error.
+      const applyList = <T extends Record<string, any>>(
+        docId: PortfolioListSectionDocId,
+        apiFallback: unknown,
+        setter: React.Dispatch<React.SetStateAction<T[]>>
+      ) => {
         const snap = cloudSections?.lists?.[docId];
         if (snap?.exists) {
           hydratedCloudDocsRef.current.add(docId);
-          return sortByOrder<T>(snap.items);
+          setter(sortByOrder<T>(snap.items));
+          return;
         }
-        return sortByOrder<T>(apiFallback);
+        if (hydratedCloudDocsRef.current.has(docId) || snap?.errorCode) {
+          return;
+        }
+        setter(sortByOrder<T>(apiFallback));
       };
 
-      setProjects(pickList<ProjectItem>('projects', projectsData));
-      setSkills(pickList<SkillItem>('skills', skillsData));
-      setCertificates(pickList<CertificateItem>('certificates', certsData));
-      setAchievements(pickList<AchievementItem>('achievements', achievementsData));
-      setExperiences(pickList<ExperienceItem>('experience', expData));
-      setEducation(pickList<EducationItem>('education', eduData));
-      setCodingProfiles(pickList<CodingProfileItem>('coding_profiles', cpData));
-      setTools(pickList<ToolItem>('tools', toolsData));
-      setTestimonials(pickList<TestimonialItem>('testimonials', testData));
-      setArticles(pickList<ArticleItem>('articles', artData));
+      applyList<ProjectItem>('projects', projectsData, setProjects);
+      applyList<SkillItem>('skills', skillsData, setSkills);
+      applyList<CertificateItem>('certificates', certsData, setCertificates);
+      applyList<AchievementItem>('achievements', achievementsData, setAchievements);
+      applyList<ExperienceItem>('experience', expData, setExperiences);
+      applyList<EducationItem>('education', eduData, setEducation);
+      applyList<CodingProfileItem>('coding_profiles', cpData, setCodingProfiles);
+      applyList<ToolItem>('tools', toolsData, setTools);
+      applyList<TestimonialItem>('testimonials', testData, setTestimonials);
+      applyList<ArticleItem>('articles', artData, setArticles);
 
       setMessages(Array.isArray(msgData) ? msgData : []);
-      setAnalytics(analyticsData);
+      if (analyticsData) setAnalytics(analyticsData);
 
-      const cloudContact = cloudSections?.contact?.exists ? cloudSections.contact.data : null;
-      if (cloudSections?.contact?.exists) {
+      const contactSnap = cloudSections?.contact;
+      if (contactSnap?.exists && contactSnap.data) {
         hydratedCloudDocsRef.current.add('contact');
+        const cloudContact = contactSnap.data;
+        setSettings((cloudContact.settings as SettingsConfig) || settingsData);
+        setFooter(cloudContact.footer || footerData);
+        setSocialLinks(sortByOrder<SocialLinkItem>(cloudContact.socialLinks ?? socialsData));
+        setThemeSettings((cloudContact.theme as ThemeSettings) || themeData);
+        setPortfolioMetrics(sortByOrder<PortfolioMetricItem>(cloudContact.portfolioMetrics ?? metricsData));
+        setFooterSocialLinks(sortByOrder<FooterSocialLinkItem>(cloudContact.footerSocialLinks ?? fsData));
+      } else if (!hydratedCloudDocsRef.current.has('contact') && !contactSnap?.errorCode) {
+        setSettings(settingsData);
+        setFooter(footerData);
+        setSocialLinks(sortByOrder<SocialLinkItem>(socialsData));
+        setThemeSettings(themeData);
+        setPortfolioMetrics(sortByOrder<PortfolioMetricItem>(metricsData));
+        setFooterSocialLinks(sortByOrder<FooterSocialLinkItem>(fsData));
       }
-      setSettings((cloudContact?.settings as SettingsConfig) || settingsData);
-      setFooter(cloudContact?.footer || footerData);
-      setSocialLinks(sortByOrder<SocialLinkItem>(cloudContact?.socialLinks ?? socialsData));
-      setThemeSettings((cloudContact?.theme as ThemeSettings) || themeData);
-      setPortfolioMetrics(sortByOrder<PortfolioMetricItem>(cloudContact?.portfolioMetrics ?? metricsData));
-      setFooterSocialLinks(sortByOrder<FooterSocialLinkItem>(cloudContact?.footerSocialLinks ?? fsData));
 
-      if (profileRes.ok) {
-        let mergedProfile = await profileRes.json();
+      const cloudProfile = cloudProfileFetch.exists ? cloudProfileFetch.profile : null;
+      if (cloudProfile) {
+        hydratedCloudDocsRef.current.add('profile');
+        let mergedProfile = mergeProfileRevisions(apiProfileData || {}, cloudProfile, true);
         try {
-          const cloudProfile = await fetchProfileFromFirestore();
-          if (cloudProfile) {
-            mergedProfile = mergeProfileRevisions(mergedProfile, cloudProfile, true);
-          }
           const localRaw = localStorage.getItem('cms_profile_overrides');
           if (localRaw) {
             const localParsed = JSON.parse(localRaw);
-            const shouldOverlayLocal =
-              (!cloudProfile && parseProfileTimestamp(localParsed) > parseProfileTimestamp(mergedProfile)) ||
-              (Boolean(localParsed?.__unsyncedLocalEdit) &&
-                parseProfileTimestamp(localParsed) > parseProfileTimestamp(mergedProfile));
-            if (shouldOverlayLocal) {
+            if (
+              Boolean(localParsed?.__unsyncedLocalEdit) &&
+              parseProfileTimestamp(localParsed) > parseProfileTimestamp(mergedProfile)
+            ) {
               mergedProfile = mergeProfileRevisions(mergedProfile, localParsed, true);
             }
           }
         } catch {}
-        setProfile(mergedProfile);
+        setProfile((prev: any) =>
+          prev?.__cloudSynced &&
+          Number(prev?.__cloudVersion || 0) > Number(mergedProfile?.__cloudVersion || 0)
+            ? mergeProfileRevisions(mergedProfile, prev, true)
+            : mergedProfile
+        );
+      } else if (
+        apiProfileData &&
+        !hydratedCloudDocsRef.current.has('profile') &&
+        !cloudProfileFetch.errorCode
+      ) {
+        let fallbackProfile = apiProfileData;
+        try {
+          const localRaw = localStorage.getItem('cms_profile_overrides');
+          if (localRaw) {
+            const localParsed = JSON.parse(localRaw);
+            if (parseProfileTimestamp(localParsed) > parseProfileTimestamp(fallbackProfile)) {
+              fallbackProfile = mergeProfileRevisions(fallbackProfile, localParsed, true);
+            }
+          }
+        } catch {}
+        setProfile(fallbackProfile);
       }
     } catch (error) {
       console.error('Error fetching CMS tables:', error);
@@ -385,9 +482,22 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     setCloudError(null);
     try {
       if (profile) {
-        const existingProfile = await fetchProfileFromFirestore();
-        if (!existingProfile) {
-          await saveProfileToFirestore(profile);
+        // Strictly check existence AND absence of read error before initializing missing profile doc
+        const profileCheck = await fetchProfileFromFirestoreDetailed();
+        if (profileCheck.errorCode && profileCheck.errorMessage) {
+          setCloudError({
+            code: profileCheck.errorCode,
+            message: profileCheck.errorMessage,
+            section: 'Profile',
+          });
+          triggerToast(
+            `Skipped profile seed because Firestore pre-read failed: [${profileCheck.errorCode}] ${profileCheck.errorMessage}`,
+            'error'
+          );
+          return;
+        }
+        if (!profileCheck.exists) {
+          await saveProfileToFirestore(profile, { preserveExisting: true, preserveLayouts: true });
         }
       }
       const result = await seedMissingSectionsToFirestore({
@@ -448,6 +558,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     // Real-time Firestore listeners so Admin stays live across multiple browsers/laptops
     const unsubProfile = subscribePublicProfile(
       (cloudProfile) => {
+        hydratedCloudDocsRef.current.add('profile');
         setProfile((prev: any) => mergeProfileRevisions(prev || {}, cloudProfile, true));
       },
       (err) => {

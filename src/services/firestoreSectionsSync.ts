@@ -36,6 +36,7 @@ export const PORTFOLIO_LIST_SECTION_IDS = [
 export type PortfolioListSectionDocId = (typeof PORTFOLIO_LIST_SECTION_IDS)[number];
 
 export const CONTACT_SECTION_DOC_ID = 'contact' as const;
+export const SECTIONS_DATA_DOC_ID = 'sections_data' as const;
 
 export interface ContactSectionData {
   footer?: Record<string, any> | null;
@@ -63,6 +64,8 @@ export interface SectionListSnapshot<T = Record<string, any>> {
   items: T[];
   version: number;
   updatedAtIso: string;
+  errorCode?: string;
+  errorMessage?: string;
 }
 
 export interface ContactSectionSnapshot {
@@ -70,6 +73,17 @@ export interface ContactSectionSnapshot {
   data: ContactSectionData;
   version: number;
   updatedAtIso: string;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface SectionsDataSnapshot {
+  exists: boolean;
+  data: Record<string, any>;
+  version: number;
+  updatedAtIso: string;
+  errorCode?: string;
+  errorMessage?: string;
 }
 
 const cachedSectionVersions: Record<string, number> = {};
@@ -212,10 +226,18 @@ export async function fetchSectionListFromFirestore<T = Record<string, any>>(
       updatedAtIso: extractUpdatedAtIso(raw),
     };
   } catch (error) {
+    const formatted = formatFirebaseErrorMessage(error);
     try {
       handleFirestoreError(error, OperationType.GET, path);
     } catch {
-      return { exists: false, items: [], version: 0, updatedAtIso: '' };
+      return {
+        exists: false,
+        items: [],
+        version: 0,
+        updatedAtIso: '',
+        errorCode: formatted.code,
+        errorMessage: formatted.message,
+      };
     }
   }
 }
@@ -242,10 +264,56 @@ export async function fetchContactSectionFromFirestore(): Promise<ContactSection
       updatedAtIso: extractUpdatedAtIso(raw),
     };
   } catch (error) {
+    const formatted = formatFirebaseErrorMessage(error);
     try {
       handleFirestoreError(error, OperationType.GET, path);
     } catch {
+      return {
+        exists: false,
+        data: {},
+        version: 0,
+        updatedAtIso: '',
+        errorCode: formatted.code,
+        errorMessage: formatted.message,
+      };
+    }
+  }
+}
+
+export async function fetchSectionsDataFromFirestore(): Promise<SectionsDataSnapshot> {
+  const path = `${PUBLIC_PROFILE_COLLECTION}/${SECTIONS_DATA_DOC_ID}`;
+  try {
+    const snap = await getDoc(doc(db, PUBLIC_PROFILE_COLLECTION, SECTIONS_DATA_DOC_ID));
+    if (!snap.exists()) {
       return { exists: false, data: {}, version: 0, updatedAtIso: '' };
+    }
+    const raw = snap.data();
+    const version = typeof raw?.version === 'number' ? raw.version : 1;
+    cachedSectionVersions[SECTIONS_DATA_DOC_ID] = Math.max(
+      cachedSectionVersions[SECTIONS_DATA_DOC_ID] || 0,
+      version
+    );
+    const data =
+      raw?.data && typeof raw.data === 'object' ? (raw.data as Record<string, any>) : {};
+    return {
+      exists: true,
+      data,
+      version,
+      updatedAtIso: extractUpdatedAtIso(raw),
+    };
+  } catch (error) {
+    const formatted = formatFirebaseErrorMessage(error);
+    try {
+      handleFirestoreError(error, OperationType.GET, path);
+    } catch {
+      return {
+        exists: false,
+        data: {},
+        version: 0,
+        updatedAtIso: '',
+        errorCode: formatted.code,
+        errorMessage: formatted.message,
+      };
     }
   }
 }
@@ -279,17 +347,14 @@ export async function saveSectionListToFirestore<T>(
 
   const ref = doc(db, PUBLIC_PROFILE_COLLECTION, docId);
   try {
+    // Always fetch latest cloud document first so version increments safely and we never blindly overwrite on offline errors
     let existingVersion = cachedSectionVersions[docId] || 0;
-    try {
-      const existingSnap = await getDoc(ref);
-      if (existingSnap.exists()) {
-        const v = Number(existingSnap.data()?.version || 0);
-        if (Number.isFinite(v) && v >= 1) {
-          existingVersion = Math.max(existingVersion, v);
-        }
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const v = Number(existingSnap.data()?.version || 0);
+      if (Number.isFinite(v) && v >= 1) {
+        existingVersion = Math.max(existingVersion, v);
       }
-    } catch {
-      // Proceed with cached version if pre-read fails
     }
 
     const nextVersion = Math.max(1, existingVersion + 1);
@@ -333,6 +398,33 @@ export async function saveSectionListToFirestore<T>(
   }
 }
 
+function nonDestructiveMergeMap(
+  existingObj: Record<string, unknown>,
+  incomingObj: Record<string, unknown>
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...existingObj };
+  for (const [k, v] of Object.entries(incomingObj)) {
+    if (v === undefined) continue;
+    const prevVal = existingObj[k];
+    if (
+      v &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      prevVal &&
+      typeof prevVal === 'object' &&
+      !Array.isArray(prevVal)
+    ) {
+      merged[k] = {
+        ...(prevVal as Record<string, unknown>),
+        ...(v as Record<string, unknown>),
+      };
+    } else {
+      merged[k] = v;
+    }
+  }
+  return merged;
+}
+
 export async function saveContactSectionToFirestore(
   partialData: Partial<ContactSectionData>
 ): Promise<SectionSyncResult> {
@@ -362,31 +454,110 @@ export async function saveContactSectionToFirestore(
 
   const ref = doc(db, PUBLIC_PROFILE_COLLECTION, docId);
   try {
+    // Always fetch latest cloud document first; never blindly overwrite existing keys if pre-read fails
     let existingVersion = cachedSectionVersions[docId] || 0;
     let existingData: Record<string, unknown> = {};
-    try {
-      const existingSnap = await getDoc(ref);
-      if (existingSnap.exists()) {
-        const raw = existingSnap.data();
-        const v = Number(raw?.version || 0);
-        if (Number.isFinite(v) && v >= 1) {
-          existingVersion = Math.max(existingVersion, v);
-        }
-        if (raw?.data && typeof raw.data === 'object') {
-          existingData = raw.data as Record<string, unknown>;
-        }
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const raw = existingSnap.data();
+      const v = Number(raw?.version || 0);
+      if (Number.isFinite(v) && v >= 1) {
+        existingVersion = Math.max(existingVersion, v);
       }
-    } catch {
-      // Proceed cleanly
+      if (raw?.data && typeof raw.data === 'object') {
+        existingData = raw.data as Record<string, unknown>;
+      }
     }
 
     const nextVersion = Math.max(1, existingVersion + 1);
     const updatedAtIso = new Date().toISOString();
     const cleanedPartial = sanitizeForFirestoreSection(partialData, 1) as Record<string, unknown>;
-    const mergedData = {
-      ...existingData,
-      ...cleanedPartial,
+    const mergedData = nonDestructiveMergeMap(existingData, cleanedPartial);
+
+    const payload = {
+      ownerUid: user.uid,
+      updatedAt: serverTimestamp(),
+      updatedAtIso,
+      version: nextVersion,
+      data: mergedData,
     };
+
+    await setDoc(ref, payload);
+    cachedSectionVersions[docId] = nextVersion;
+
+    return {
+      synced: true,
+      docId,
+      path,
+      databaseId: FIRESTORE_DATABASE_ID,
+      updatedAtIso,
+      version: nextVersion,
+    };
+  } catch (error) {
+    const formatted = formatFirebaseErrorMessage(error);
+    try {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    } catch {
+      return {
+        synced: false,
+        reason: 'error',
+        docId,
+        path,
+        databaseId: FIRESTORE_DATABASE_ID,
+        errorCode: formatted.code,
+        errorMessage: formatted.message,
+      };
+    }
+  }
+}
+
+export async function saveSectionsDataToFirestore(
+  partialData: Record<string, any>
+): Promise<SectionSyncResult> {
+  const docId = SECTIONS_DATA_DOC_ID;
+  const path = `${PUBLIC_PROFILE_COLLECTION}/${docId}`;
+  const user = auth.currentUser;
+  if (!user) {
+    return {
+      synced: false,
+      reason: 'not_signed_in',
+      docId,
+      path,
+      databaseId: FIRESTORE_DATABASE_ID,
+    };
+  }
+  if (!isFirebaseAdminUser(user)) {
+    return {
+      synced: false,
+      reason: 'not_admin',
+      docId,
+      path,
+      databaseId: FIRESTORE_DATABASE_ID,
+      errorCode: 'auth/unauthorized-admin',
+      errorMessage: `Signed in as ${user.email || 'unknown'}. Sign in with verified Google account ${ADMIN_OWNER_EMAIL} to publish live.`,
+    };
+  }
+
+  const ref = doc(db, PUBLIC_PROFILE_COLLECTION, docId);
+  try {
+    let existingVersion = cachedSectionVersions[docId] || 0;
+    let existingData: Record<string, unknown> = {};
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      const raw = existingSnap.data();
+      const v = Number(raw?.version || 0);
+      if (Number.isFinite(v) && v >= 1) {
+        existingVersion = Math.max(existingVersion, v);
+      }
+      if (raw?.data && typeof raw.data === 'object') {
+        existingData = raw.data as Record<string, unknown>;
+      }
+    }
+
+    const nextVersion = Math.max(1, existingVersion + 1);
+    const updatedAtIso = new Date().toISOString();
+    const cleanedPartial = sanitizeForFirestoreSection(partialData, 1) as Record<string, unknown>;
+    const mergedData = nonDestructiveMergeMap(existingData, cleanedPartial);
 
     const payload = {
       ownerUid: user.uid,
@@ -428,6 +599,7 @@ export async function saveContactSectionToFirestore(
 export interface AllPortfolioSectionsFetch {
   lists: Partial<Record<PortfolioListSectionDocId, SectionListSnapshot<any>>>;
   contact: ContactSectionSnapshot;
+  sectionsData: SectionsDataSnapshot;
 }
 
 export async function fetchAllPortfolioSectionsFromFirestore(): Promise<AllPortfolioSectionsFetch> {
@@ -435,15 +607,16 @@ export async function fetchAllPortfolioSectionsFromFirestore(): Promise<AllPortf
     const snap = await fetchSectionListFromFirestore(id);
     return [id, snap] as const;
   });
-  const [listEntries, contact] = await Promise.all([
+  const [listEntries, contact, sectionsData] = await Promise.all([
     Promise.all(listPromises),
     fetchContactSectionFromFirestore(),
+    fetchSectionsDataFromFirestore(),
   ]);
   const lists: Partial<Record<PortfolioListSectionDocId, SectionListSnapshot<any>>> = {};
   for (const [id, snap] of listEntries) {
     lists[id] = snap;
   }
-  return { lists, contact };
+  return { lists, contact, sectionsData };
 }
 
 export interface AllSectionsRealtimeCallbacks {
@@ -550,6 +723,15 @@ export async function seedMissingSectionsToFirestore(seed: {
     const items = seed.lists[docId];
     if (!Array.isArray(items)) continue;
     const current = await fetchSectionListFromFirestore(docId);
+    if (current.errorCode) {
+      // NEVER treat a transient read error as a missing doc — abort seeding this doc so cloud data is never overwritten
+      failed.push({
+        docId,
+        code: current.errorCode,
+        message: current.errorMessage || `Could not verify existing ${docId} document in Firestore.`,
+      });
+      continue;
+    }
     if (current.exists) {
       skippedExisting.push(docId);
       continue;
@@ -568,7 +750,13 @@ export async function seedMissingSectionsToFirestore(seed: {
 
   if (seed.contact) {
     const currentContact = await fetchContactSectionFromFirestore();
-    if (currentContact.exists) {
+    if (currentContact.errorCode) {
+      failed.push({
+        docId: CONTACT_SECTION_DOC_ID,
+        code: currentContact.errorCode,
+        message: currentContact.errorMessage || 'Could not verify existing contact document in Firestore.',
+      });
+    } else if (currentContact.exists) {
       skippedExisting.push(CONTACT_SECTION_DOC_ID);
     } else {
       const res = await saveContactSectionToFirestore(seed.contact);

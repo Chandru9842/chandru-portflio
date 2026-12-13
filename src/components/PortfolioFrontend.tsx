@@ -3130,83 +3130,23 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       const cacheBuster = `t=${Date.now()}`;
 
-      // Fetch everything from a single cached endpoint
-      const response = await fetch(`/api/portfolio-combined?${cacheBuster}`);
-      if (!response.ok) {
-        throw new Error('Combined portfolio API response was not ok');
-      }
-      const data = await response.json();
+      // Fetch authoritative Firestore cloud docs in parallel with optional /api/portfolio-combined fallback
+      // so Firestore NEVER gets blocked or overwritten by a cold/failed serverless /api response.
+      const [apiResponse, cloudSections, cloudProfile] = await Promise.all([
+        fetch(`/api/portfolio-combined?${cacheBuster}`).catch(() => null),
+        fetchAllPortfolioSectionsFromFirestore().catch(() => null),
+        fetchProfileFromFirestore().catch(() => null),
+      ]);
 
-      // Preserve static index.html SEO title unless an explicit CMS seoTitle override is configured
-      if (data.profile?.seoTitle) {
-        document.title = data.profile.seoTitle;
-      }
+      const data: any =
+        apiResponse && apiResponse.ok
+          ? await apiResponse.json().catch(() => ({}))
+          : {};
 
-      // Dynamic Favicon (Strictly independent from Website Logo)
-      const faviconTarget = data.profile?.faviconUrl || "/favicon.svg";
-      if (faviconTarget) {
-        let linkFavicon = document.querySelector('link[rel~="icon"]') as HTMLLinkElement;
-        if (!linkFavicon) {
-          linkFavicon = document.createElement('link');
-          linkFavicon.rel = 'icon';
-          document.head.appendChild(linkFavicon);
-        }
-        linkFavicon.href = faviconTarget;
+      if (!apiResponse?.ok && !cloudSections && !cloudProfile) {
+        throw new Error('Both combined portfolio API and Firestore fetches were unavailable');
       }
 
-      // Dynamic Meta Description (preserve static index.html tag unless explicitly overridden)
-      if (data.profile?.seoDescription) {
-        let metaDesc = document.querySelector('meta[name="description"]');
-        if (!metaDesc) {
-          metaDesc = document.createElement('meta');
-          metaDesc.setAttribute('name', 'description');
-          document.head.appendChild(metaDesc);
-        }
-        metaDesc.setAttribute('content', data.profile.seoDescription);
-      }
-
-      // Dynamic Meta Keywords (preserve static index.html tag unless explicitly overridden)
-      if (data.profile?.seoKeywords) {
-        let metaKeywords = document.querySelector('meta[name="keywords"]');
-        if (!metaKeywords) {
-          metaKeywords = document.createElement('meta');
-          metaKeywords.setAttribute('name', 'keywords');
-          document.head.appendChild(metaKeywords);
-        }
-        metaKeywords.setAttribute('content', data.profile.seoKeywords);
-      }
-
-      // Dynamic Open Graph Tags (preserve static index.html tags unless explicitly overridden)
-      if (data.profile?.ogTitle) {
-        let ogTitle = document.querySelector('meta[property="og:title"]');
-        if (!ogTitle) {
-          ogTitle = document.createElement('meta');
-          ogTitle.setAttribute('property', 'og:title');
-          document.head.appendChild(ogTitle);
-        }
-        ogTitle.setAttribute('content', data.profile.ogTitle);
-      }
-
-      if (data.profile?.ogDescription) {
-        let ogDesc = document.querySelector('meta[property="og:description"]');
-        if (!ogDesc) {
-          ogDesc = document.createElement('meta');
-          ogDesc.setAttribute('property', 'og:description');
-          document.head.appendChild(ogDesc);
-        }
-        ogDesc.setAttribute('content', data.profile.ogDescription);
-      }
-
-      let ogImage = document.querySelector('meta[property="og:image"]');
-      if (!ogImage) {
-        ogImage = document.createElement('meta');
-        ogImage.setAttribute('property', 'og:image');
-        document.head.appendChild(ogImage);
-      }
-      ogImage.setAttribute('content', data.profile?.ogImage || "");
-
-      // Fetch authoritative Firestore section documents in parallel so db.json / /api defaults NEVER overwrite cloud data
-      const cloudSections = await fetchAllPortfolioSectionsFromFirestore().catch(() => null);
       const cloudLists = cloudSections?.lists;
       const cloudContact = cloudSections?.contact?.exists ? cloudSections.contact.data : null;
 
@@ -3220,8 +3160,8 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           cloudHydratedDocsRef.current.add(docId);
           return sortSectionItems(snap.items);
         }
-        if (cloudHydratedDocsRef.current.has(docId)) {
-          return null; // Already hydrated by live Firestore onSnapshot — do not overwrite with stale API data
+        if (cloudHydratedDocsRef.current.has(docId) || snap?.errorCode) {
+          return null; // Already hydrated by live Firestore onSnapshot or transient read error — never revert to bundled defaults
         }
         return [...(apiItems || [])].sort(byOrder);
       };
@@ -3321,14 +3261,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       // Merge server profile with authoritative Firestore cloud profile and any unsynced local Admin edits
       // (Firestore ALWAYS wins over bundled/cold serverless db.json even if db.json has a future timestamp)
       let finalProfile = data.profile ? { ...data.profile } : { ...initialProfile };
-      let hasCloudProfile = false;
-      try {
-        const cloudProfile = await fetchProfileFromFirestore();
-        if (cloudProfile) {
-          finalProfile = mergeProfileRevisions(finalProfile, cloudProfile, true);
-          hasCloudProfile = true;
-        }
-      } catch (e) {}
+      const hasCloudProfile = Boolean(cloudProfile);
+      if (cloudProfile) {
+        cloudHydratedDocsRef.current.add('profile');
+        finalProfile = mergeProfileRevisions(finalProfile, cloudProfile, true);
+      }
 
       try {
         const localOverrideRaw = localStorage.getItem('cms_profile_overrides');
@@ -3354,13 +3291,61 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         }
       } catch (e) {}
 
+      // Apply authoritative SEO & Open Graph tags from the cloud-merged finalProfile
+      if (finalProfile.seoDescription) {
+        let metaDesc = document.querySelector('meta[name="description"]');
+        if (!metaDesc) {
+          metaDesc = document.createElement('meta');
+          metaDesc.setAttribute('name', 'description');
+          document.head.appendChild(metaDesc);
+        }
+        metaDesc.setAttribute('content', finalProfile.seoDescription);
+      }
+      if (finalProfile.seoKeywords) {
+        let metaKeywords = document.querySelector('meta[name="keywords"]');
+        if (!metaKeywords) {
+          metaKeywords = document.createElement('meta');
+          metaKeywords.setAttribute('name', 'keywords');
+          document.head.appendChild(metaKeywords);
+        }
+        metaKeywords.setAttribute('content', finalProfile.seoKeywords);
+      }
+      if (finalProfile.ogTitle) {
+        let ogTitle = document.querySelector('meta[property="og:title"]');
+        if (!ogTitle) {
+          ogTitle = document.createElement('meta');
+          ogTitle.setAttribute('property', 'og:title');
+          document.head.appendChild(ogTitle);
+        }
+        ogTitle.setAttribute('content', finalProfile.ogTitle);
+      }
+      if (finalProfile.ogDescription) {
+        let ogDesc = document.querySelector('meta[property="og:description"]');
+        if (!ogDesc) {
+          ogDesc = document.createElement('meta');
+          ogDesc.setAttribute('property', 'og:description');
+          document.head.appendChild(ogDesc);
+        }
+        ogDesc.setAttribute('content', finalProfile.ogDescription);
+      }
+      if (finalProfile.ogImage) {
+        let ogImage = document.querySelector('meta[property="og:image"]');
+        if (!ogImage) {
+          ogImage = document.createElement('meta');
+          ogImage.setAttribute('property', 'og:image');
+          document.head.appendChild(ogImage);
+        }
+        ogImage.setAttribute('content', finalProfile.ogImage);
+      }
+
       setActiveResume(finalActiveResume);
       setProfile((prev: any) => {
-        // Never overwrite an already-received newer live Firestore snapshot with stale API data
+        // Never overwrite an already-received live Firestore snapshot with non-cloud API/db.json data
         const prevCloudVersion = Number(prev?.__cloudVersion || 0);
         const nextCloudVersion = Number(finalProfile?.__cloudVersion || 0);
+        const prevIsCloud = Boolean(prev?.__cloudSynced) || cloudHydratedDocsRef.current.has('profile');
         const resolved =
-          prev?.__cloudSynced && (!finalProfile?.__cloudSynced || prevCloudVersion > nextCloudVersion)
+          prevIsCloud && (!hasCloudProfile || prevCloudVersion > nextCloudVersion)
             ? mergeProfileRevisions(finalProfile, prev, true)
             : finalProfile;
 
@@ -3536,18 +3521,18 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           fetchAllDataWithRetry(attempt + 1);
         }, 1000);
       } else {
-        // Graceful fallback to initial CMS data so the UI remains 100% operational
-        if (!profile) setProfile(initialProfile);
-        if (projects.length === 0) setProjects(initialProjects);
-        if (skills.length === 0) setSkills(initialSkills);
-        if (certificates.length === 0) setCertificates(initialCertificates);
-        if (achievements.length === 0) setAchievements(initialAchievements);
-        if (experiences.length === 0) setExperiences(initialExperiences);
-        if (education.length === 0) setEducation(initialEducation);
-        if (!settings) setSettings(initialSettings);
-        if (socialLinks.length === 0) setSocialLinks(initialSocialLinks);
-        if (!footer) setFooter(initialFooter);
-        if (!theme) setTheme(initialThemeSettings);
+        // Graceful fallback to initial CMS data ONLY for sections not already hydrated from Firestore
+        if (!profile && !cloudHydratedDocsRef.current.has('profile')) setProfile(initialProfile);
+        if (projects.length === 0 && !cloudHydratedDocsRef.current.has('projects')) setProjects(initialProjects);
+        if (skills.length === 0 && !cloudHydratedDocsRef.current.has('skills')) setSkills(initialSkills);
+        if (certificates.length === 0 && !cloudHydratedDocsRef.current.has('certificates')) setCertificates(initialCertificates);
+        if (achievements.length === 0 && !cloudHydratedDocsRef.current.has('achievements')) setAchievements(initialAchievements);
+        if (experiences.length === 0 && !cloudHydratedDocsRef.current.has('experience')) setExperiences(initialExperiences);
+        if (education.length === 0 && !cloudHydratedDocsRef.current.has('education')) setEducation(initialEducation);
+        if (!settings && !cloudHydratedDocsRef.current.has('contact')) setSettings(initialSettings);
+        if (socialLinks.length === 0 && !cloudHydratedDocsRef.current.has('contact')) setSocialLinks(initialSocialLinks);
+        if (!footer && !cloudHydratedDocsRef.current.has('contact')) setFooter(initialFooter);
+        if (!theme && !cloudHydratedDocsRef.current.has('contact')) setTheme(initialThemeSettings);
         if (technologies.length === 0) setTechnologies(initialTechStack);
         setIsBackendOffline(false);
         setIsLoading(false);
@@ -3654,8 +3639,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
     // Real-time Firestore listener: live cross-laptop sync for Profile, About, Hero, Headings & Layouts
     const unsubscribeCloudProfile = subscribePublicProfile((cloudProfile) => {
+      cloudHydratedDocsRef.current.add('profile');
       setProfile((prev: any) => {
-        const merged = mergeProfileRevisions(prev || initialProfile, cloudProfile);
+        const merged = mergeProfileRevisions(prev || initialProfile, cloudProfile, true);
         if (merged.sectionLayouts) {
           merged.sectionLayouts = {
             ...merged.sectionLayouts,

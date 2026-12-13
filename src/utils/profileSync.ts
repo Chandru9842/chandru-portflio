@@ -1,6 +1,6 @@
 import { notifyCmsUpdate } from './notifyCmsSync';
 import {
-  fetchProfileFromFirestore,
+  fetchProfileFromFirestoreDetailed,
   saveProfileToFirestore,
 } from '../services/firestoreProfileSync';
 
@@ -158,9 +158,14 @@ export async function saveProfilePatch(
 
   // Read authoritative Firestore profile in parallel with optional /api/profile write.
   // CRITICAL: Serverless /api/profile instances can return stale bundled db.json defaults for
-  // untouched layouts, so cloudProfile MUST ALWAYS take precedence over savedProfile!
-  const [cloudProfile] = await Promise.all([
-    fetchProfileFromFirestore().catch(() => null),
+  // untouched layouts/fields, so cloudProfile MUST ALWAYS take precedence over savedProfile!
+  const [cloudFetch] = await Promise.all([
+    fetchProfileFromFirestoreDetailed().catch(() => ({
+      exists: false,
+      profile: null,
+      errorCode: 'firestore/read-failed',
+      errorMessage: 'Failed to pre-read Firestore profile.',
+    })),
     (async () => {
       try {
         const res = await fetch('/api/profile', {
@@ -182,12 +187,13 @@ export async function saveProfilePatch(
     })(),
   ]);
 
+  const cloudProfile = cloudFetch.exists ? cloudFetch.profile : null;
   const localOverrides = readLocalProfileOverrides();
 
-  // Merge strictly lowest -> highest priority:
+  // Merge strictly lowest -> highest priority for local UI/cache hydration:
   // 1. Serverless /api/profile response (lowest — may contain cold db.json defaults)
-  // 2. Local overrides (only when cloud doc doesn't exist yet or has unsynced edits)
-  // 3. Authoritative Firestore cloud document (preserves ALL previously saved layouts!)
+  // 2. Local overrides (only when cloud doc doesn't exist yet)
+  // 3. Authoritative Firestore cloud document (preserves ALL previously saved layouts & fields!)
   // 4. Incoming targeted patch (highest — exact field the user just modified)
   let authoritativeBase: Record<string, any> = savedProfile ? { ...savedProfile } : {};
   if (!cloudProfile && localOverrides && Object.keys(localOverrides).length > 0) {
@@ -205,6 +211,12 @@ export async function saveProfilePatch(
 
   const mergedResult = mergeProfileObjects(authoritativeBase, stampedPatch);
 
+  // CRITICAL: When writing to Firestore, if the doc already exists (or read had an error),
+  // write ONLY stampedPatch with preserveExisting: true so cold /api/profile defaults
+  // NEVER leak into Firestore and overwrite untouched fields!
+  const payloadForCloud =
+    !cloudFetch.exists && !cloudFetch.errorCode ? mergedResult : stampedPatch;
+
   let cloudSynced = false;
   let cloudVersion: number | undefined;
   let updatedAtIso: string | undefined;
@@ -213,7 +225,10 @@ export async function saveProfilePatch(
   let errorMessage: string | undefined;
 
   try {
-    const cloudResult = await saveProfileToFirestore(mergedResult);
+    const cloudResult = await saveProfileToFirestore(payloadForCloud, {
+      preserveExisting: true,
+      preserveLayouts: true,
+    });
     cloudSynced = cloudResult.synced;
     cloudVersion = cloudResult.version;
     updatedAtIso = cloudResult.updatedAtIso;
