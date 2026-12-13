@@ -557,7 +557,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
         (activeResume ? activeResume.isDownloadEnabled !== false : true) && (
           <a
             href={profile?.resumeUrl || '#'}
-            download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+            download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
             onClick={(e) =>
               onDownloadResume(e, 'resume_download_hero', 'Download Resume')
             }
@@ -1252,7 +1252,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                       {hasResume && profile?.downloadCtaVisible !== false ? (
                         <a
                           href={profile?.resumeUrl || '#'}
-                          download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                          download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                           onClick={(e) =>
                             onDownloadResume(e, 'resume_download_orbital', 'Get Resume')
                           }
@@ -1591,7 +1591,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     {hasResume && profile?.downloadCtaVisible !== false ? (
                       <a
                         href={profile?.resumeUrl || '#'}
-                        download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                        download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_obsidian', 'Download CV')
                         }
@@ -1822,7 +1822,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                   {hasResume && profile?.downloadCtaVisible !== false && (
                     <a
                       href={profile?.resumeUrl || '#'}
-                      download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                      download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                       onClick={(e) =>
                         onDownloadResume(e, 'resume_download_spotlight', 'Download CV')
                       }
@@ -1910,7 +1910,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                       {hasResume && profile?.downloadCtaVisible !== false && (
                         <a
                           href={profile?.resumeUrl || '#'}
-                          download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                          download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                           onClick={(e) =>
                             onDownloadResume(e, 'resume_download_midnight', 'Download CV')
                           }
@@ -2058,7 +2058,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     {hasResume && profile?.downloadCtaVisible !== false && (
                       <a
                         href={profile?.resumeUrl || '#'}
-                        download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                        download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_aurora', 'Download CV')
                         }
@@ -2219,7 +2219,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     {hasResume && profile?.downloadCtaVisible !== false && (
                       <a
                         href={profile?.resumeUrl || '#'}
-                        download={activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
+                        download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_orbit', 'Download CV')
                         }

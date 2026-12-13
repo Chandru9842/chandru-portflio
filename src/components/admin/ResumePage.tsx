@@ -3,18 +3,34 @@ import {
   FileText, UploadCloud, Eye, Download, Trash2, CheckCircle, 
   XCircle, History, RefreshCw, AlertCircle, Calendar, ChevronLeft, 
   ChevronRight, Plus, Edit, ShieldCheck, ToggleLeft, ToggleRight, 
-  Search, Filter, ExternalLink, X, ArrowUpRight, Check, HardDrive
+  Search, Filter, ExternalLink, X, ArrowUpRight, Check, HardDrive,
+  Cloud, Link2, AlertTriangle, Loader2
 } from 'lucide-react';
 import { ResumeItem } from '../../data/cmsMockData';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
+import { saveProfilePatch } from '../../utils/profileSync';
+import {
+  fetchProfileFromFirestore,
+  isResumeDataUrlTooLarge,
+  MAX_FIRESTORE_RESUME_PDF_BYTES,
+  subscribePublicProfile,
+  toDirectResumeViewUrl,
+} from '../../services/firestoreProfileSync';
 
 interface ResumePageProps {
   onTriggerToast: (message: string, type: 'success' | 'error') => void;
   onResumeUpdated?: () => void;
+  onCloudSynced?: (updatedAtIso: string, label: string) => void;
+  onCloudError?: (err: { code: string; message: string; section?: string }) => void;
 }
 
-export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePageProps) {
+export default function ResumePage({
+  onTriggerToast,
+  onResumeUpdated,
+  onCloudSynced,
+  onCloudError,
+}: ResumePageProps) {
   const [resumes, setResumes] = useState<ResumeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,6 +90,18 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
 
+  // Cloud-synced Resume URL & metadata (stored in portfolio_public/profile -> media)
+  const [cloudResumeUrl, setCloudResumeUrl] = useState('');
+  const [cloudResumeFileName, setCloudResumeFileName] = useState('Chandru_Mohan_Resume.pdf');
+  const [cloudResumeUpdatedAt, setCloudResumeUpdatedAt] = useState<string | null>(null);
+  const [savingCloudResume, setSavingCloudResume] = useState(false);
+  const [cloudResumeWarning, setCloudResumeWarning] = useState<string | null>(null);
+  const [cloudResumeStatus, setCloudResumeStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const hasEditedCloudUrlRef = useRef(false);
+
   const getAuthHeader = () => {
     const token = localStorage.getItem('alex_dev_jwt_token') || localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token') || '';
     return token ? { 'Authorization': `Bearer ${token}` } : {};
@@ -84,6 +112,98 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
       'Content-Type': 'application/json',
       ...getAuthHeader()
     };
+  };
+
+  // Sync active resume URL & metadata directly to Firestore portfolio_public/profile
+  const syncResumeToFirestore = async (
+    nextUrl: string,
+    nextFileName?: string,
+    rawFileSizeBytes?: number
+  ): Promise<{ synced: boolean; skippedLargePdf?: boolean }> => {
+    const trimmedUrl = (nextUrl || '').trim();
+    const cleanFileName = (nextFileName || cloudResumeFileName || 'Chandru_Mohan_Resume.pdf').trim();
+
+    if (
+      (typeof rawFileSizeBytes === 'number' && rawFileSizeBytes > MAX_FIRESTORE_RESUME_PDF_BYTES) ||
+      isResumeDataUrlTooLarge(trimmedUrl)
+    ) {
+      const kbSize = rawFileSizeBytes ? Math.round(rawFileSizeBytes / 1024) : '>500';
+      const warnMsg = `PDF size (${kbSize} KB) exceeds the 500 KB Firestore inline limit (1 MiB document cap). To sync your resume across Chrome, Edge, and all devices, upload your PDF to Google Drive (set "Anyone with the link") or GitHub/Vercel and paste the direct PDF link in the Cloud Resume URL bar above.`;
+      setCloudResumeWarning(warnMsg);
+      onTriggerToast(warnMsg, 'error');
+      return { synced: false, skippedLargePdf: true };
+    }
+
+    setCloudResumeWarning(null);
+    const nowIso = new Date().toISOString();
+    const res = await saveProfilePatch({
+      resumeUrl: trimmedUrl,
+      resumeFileName: cleanFileName,
+      resumeUpdatedAt: nowIso,
+    });
+
+    if (res.cloudSynced) {
+      setCloudResumeUrl(trimmedUrl);
+      setCloudResumeFileName(cleanFileName);
+      setCloudResumeUpdatedAt(res.updatedAtIso || nowIso);
+      setCloudResumeStatus({
+        type: 'success',
+        message: 'Synced live to Firestore across Chrome, Edge, and all devices.',
+      });
+      onCloudSynced?.(res.updatedAtIso || nowIso, 'Resume');
+      return { synced: true };
+    }
+
+    if (res.errorCode && res.errorMessage) {
+      setCloudResumeStatus({
+        type: 'error',
+        message: `[${res.errorCode}] ${res.errorMessage}`,
+      });
+      onCloudError?.({
+        code: res.errorCode,
+        message: res.errorMessage,
+        section: 'Resume',
+      });
+    } else {
+      setCloudResumeStatus({
+        type: 'error',
+        message: 'Saved locally — sign in with Google (chandrumohan550@gmail.com) in the Cloud Sync bar above to sync across browsers.',
+      });
+    }
+    return { synced: false };
+  };
+
+  const handleSaveCloudResumeUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (checkAndBlockDemoAction(onTriggerToast)) return;
+    const trimmed = cloudResumeUrl.trim();
+    if (!trimmed) {
+      onTriggerToast('Please enter a valid Resume PDF URL or Google Drive share link.', 'error');
+      return;
+    }
+    if (isResumeDataUrlTooLarge(trimmed)) {
+      const warnMsg =
+        'Raw base64 PDF exceeds 500 KB and cannot be stored in Firestore (1 MiB document limit). Please paste a direct PDF URL or Google Drive share link instead.';
+      setCloudResumeWarning(warnMsg);
+      onTriggerToast(warnMsg, 'error');
+      return;
+    }
+
+    setSavingCloudResume(true);
+    setCloudResumeStatus(null);
+    try {
+      const result = await syncResumeToFirestore(trimmed, cloudResumeFileName);
+      hasEditedCloudUrlRef.current = false;
+      if (result.synced) {
+        notifyCmsUpdate();
+        onResumeUpdated?.();
+        onTriggerToast('Resume URL synced live to Firestore! Download CV & View Resume buttons updated across all devices.', 'success');
+      } else if (!result.skippedLargePdf) {
+        onTriggerToast('Saved locally. Sign in with Google above to publish Resume URL live to Cloud.', 'error');
+      }
+    } finally {
+      setSavingCloudResume(false);
+    }
   };
 
   // Fetch resumes with cache buster and local document hydration
@@ -133,6 +253,29 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
 
   useEffect(() => {
     fetchResumes();
+
+    let active = true;
+    const applyCloudProfile = (p: Record<string, any> | null) => {
+      if (!active || !p || hasEditedCloudUrlRef.current) return;
+      if (typeof p.resumeUrl === 'string' && p.resumeUrl.trim()) {
+        setCloudResumeUrl(p.resumeUrl.trim());
+      }
+      if (typeof p.resumeFileName === 'string' && p.resumeFileName.trim()) {
+        setCloudResumeFileName(p.resumeFileName.trim());
+      }
+      if (typeof p.resumeUpdatedAt === 'string' && p.resumeUpdatedAt.trim()) {
+        setCloudResumeUpdatedAt(p.resumeUpdatedAt.trim());
+      } else if (typeof p.updatedAt === 'string' && p.updatedAt.trim()) {
+        setCloudResumeUpdatedAt(p.updatedAt.trim());
+      }
+    };
+
+    fetchProfileFromFirestore().then(applyCloudProfile).catch(() => {});
+    const unsub = subscribePublicProfile(applyCloudProfile);
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Format File Size
@@ -293,7 +436,17 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
           localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
         } catch (e) {}
 
-        onTriggerToast(`Uploaded version ${uploadVersion} successfully and published live.`, 'success');
+        let cloudSynced = false;
+        if (uploadIsActive) {
+          const syncRes = await syncResumeToFirestore(fileDataUrl, uploadFile.name, uploadFile.size);
+          cloudSynced = syncRes.synced;
+        }
+
+        if (cloudSynced) {
+          onTriggerToast(`Uploaded version ${uploadVersion} and synced live to Cloud across all devices!`, 'success');
+        } else if (!uploadIsActive || uploadFile.size <= MAX_FIRESTORE_RESUME_PDF_BYTES) {
+          onTriggerToast(`Uploaded version ${uploadVersion} successfully.`, 'success');
+        }
         setIsUploadOpen(false);
         resetUploadForm();
         await fetchResumes();
@@ -398,12 +551,27 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
           localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
         } catch (e) {}
 
-        onTriggerToast(
-          replaceMode === 'new_version'
-            ? `Published new revision v${replaceVersion} replacing previous draft.`
-            : `Successfully replaced document for v${replaceTargetResume.version}.`,
-          'success'
-        );
+        let cloudSynced = false;
+        if (replaceIsActive) {
+          const syncRes = await syncResumeToFirestore(fileDataUrl, replaceFile.name, replaceFile.size);
+          cloudSynced = syncRes.synced;
+        }
+
+        if (cloudSynced) {
+          onTriggerToast(
+            replaceMode === 'new_version'
+              ? `Published new revision v${replaceVersion} and synced live to Cloud!`
+              : `Replaced document for v${replaceTargetResume.version} and synced live to Cloud!`,
+            'success'
+          );
+        } else if (!replaceIsActive || replaceFile.size <= MAX_FIRESTORE_RESUME_PDF_BYTES) {
+          onTriggerToast(
+            replaceMode === 'new_version'
+              ? `Published new revision v${replaceVersion} replacing previous draft.`
+              : `Successfully replaced document for v${replaceTargetResume.version}.`,
+            'success'
+          );
+        }
         setIsReplaceOpen(false);
         setReplaceFile(null);
         setReplaceTargetResume(null);
@@ -485,6 +653,14 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
           }
           localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
         } catch (e) {}
+
+        if (editIsActive && (fileDataUrl || selectedResume.fileUrl)) {
+          await syncResumeToFirestore(
+            fileDataUrl || selectedResume.fileUrl,
+            detectedName || selectedResume.fileName,
+            detectedSize ?? selectedResume.fileSize
+          );
+        }
 
         onTriggerToast(
           editFile 
@@ -585,6 +761,10 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
         headers: getJsonHeaders()
       });
       if (res.ok) {
+        const target = resumes.find((r) => r.id === id);
+        if (target?.fileUrl) {
+          await syncResumeToFirestore(target.fileUrl, target.fileName, target.fileSize);
+        }
         onTriggerToast('Successfully activated resume version across all portfolio views.', 'success');
         await fetchResumes();
         notifyCmsUpdate();
@@ -686,6 +866,15 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
       });
       if (res.ok) {
         const updated = await res.json();
+        const target = resumes.find((r) => r.id === id);
+        const restoredUrl = updated?.fileUrl || target?.fileUrl;
+        if (restoredUrl) {
+          await syncResumeToFirestore(
+            restoredUrl,
+            updated?.fileName || target?.fileName,
+            updated?.fileSize ?? target?.fileSize
+          );
+        }
         onTriggerToast(`Restored version ${updated.version} as the active primary CV.`, 'success');
         await fetchResumes();
         notifyCmsUpdate();
@@ -763,6 +952,132 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
           </button>
         </div>
       </div>
+
+      {/* Cloud-Synced Live Resume URL & Metadata Card (Firestore portfolio_public/profile) */}
+      <form
+        onSubmit={handleSaveCloudResumeUrl}
+        className="bg-slate-900/50 border border-emerald-500/25 rounded-2xl p-5 space-y-4 backdrop-blur-md shadow-xl"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
+              <Cloud className="w-4.5 h-4.5 text-emerald-400" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                Live Cloud Resume URL (Cross-Browser Sync)
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  portfolio_public/profile
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Controls both &ldquo;Download CV&rdquo; and &ldquo;View Resume&rdquo; buttons live across Chrome, Edge, and all devices. Supports Google Drive share links, direct PDF URLs, or small PDFs (&le; 500 KB).
+              </p>
+            </div>
+          </div>
+          {cloudResumeUpdatedAt && (
+            <span className="text-[10px] font-mono text-emerald-400/90 shrink-0">
+              Last synced: {new Date(cloudResumeUpdatedAt).toLocaleString()}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-7 space-y-1">
+            <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <Link2 className="w-3 h-3 text-emerald-400" />
+              Resume PDF URL or Google Drive Link
+            </label>
+            <input
+              type="text"
+              value={cloudResumeUrl.startsWith('data:') ? `[Embedded Cloud PDF • ${Math.round((cloudResumeUrl.length * 0.75) / 1024)} KB]` : cloudResumeUrl}
+              onChange={(e) => {
+                hasEditedCloudUrlRef.current = true;
+                setCloudResumeWarning(null);
+                setCloudResumeUrl(e.target.value);
+              }}
+              onFocus={() => {
+                if (cloudResumeUrl.startsWith('data:')) {
+                  hasEditedCloudUrlRef.current = true;
+                  setCloudResumeUrl('');
+                }
+              }}
+              placeholder="https://drive.google.com/file/d/.../view or https://example.com/Chandru_Mohan_Resume.pdf"
+              className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="lg:col-span-3 space-y-1">
+            <label className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">
+              Download File Name
+            </label>
+            <input
+              type="text"
+              value={cloudResumeFileName}
+              onChange={(e) => {
+                hasEditedCloudUrlRef.current = true;
+                setCloudResumeFileName(e.target.value);
+              }}
+              placeholder="Chandru_Mohan_Resume.pdf"
+              className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="lg:col-span-2 flex items-end gap-2">
+            <button
+              type="submit"
+              disabled={savingCloudResume}
+              className="w-full flex items-center justify-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-lg shadow-emerald-500/15"
+            >
+              {savingCloudResume ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5" />
+              )}
+              <span>{savingCloudResume ? 'Syncing...' : 'Sync Live'}</span>
+            </button>
+          </div>
+        </div>
+
+        {cloudResumeUrl && !cloudResumeUrl.startsWith('data:') && /^https?:\/\//i.test(cloudResumeUrl.trim()) && (
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2">
+            <span className="truncate">Active Live URL: {cloudResumeUrl.trim()}</span>
+            <a
+              href={toDirectResumeViewUrl(cloudResumeUrl.trim())}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 shrink-0"
+            >
+              <span>Test Link</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
+
+        {cloudResumeWarning && (
+          <div className="flex items-start gap-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 px-3.5 py-2.5 text-xs text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>{cloudResumeWarning}</span>
+          </div>
+        )}
+
+        {cloudResumeStatus && (
+          <div
+            className={`flex items-start gap-2 rounded-xl px-3.5 py-2 text-xs font-mono border ${
+              cloudResumeStatus.type === 'success'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {cloudResumeStatus.type === 'success' ? (
+              <CheckCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            )}
+            <span>{cloudResumeStatus.message}</span>
+          </div>
+        )}
+      </form>
 
       {/* Overview Stat Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1336,23 +1651,33 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
                 <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-wider font-bold">NEW PDF / DOCX FILE</label>
                 
                 {replaceFile ? (
-                  <div className="border border-emerald-500/30 rounded-xl bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5 text-emerald-400" />
+                  <div className="space-y-2">
+                    <div className="border border-emerald-500/30 rounded-xl bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                          <FileText className="w-5 h-5 text-emerald-400" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-200 truncate">{replaceFile.name}</p>
+                          <p className="text-[9px] font-mono text-emerald-400">{formatBytes(replaceFile.size)} • New Document Ready</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-200 truncate">{replaceFile.name}</p>
-                        <p className="text-[9px] font-mono text-emerald-400">{formatBytes(replaceFile.size)} • New Document Ready</p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReplaceFile(null)}
+                        className="text-xs font-mono text-rose-400 hover:text-rose-300 border border-rose-500/20 bg-rose-500/5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Change
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setReplaceFile(null)}
-                      className="text-xs font-mono text-rose-400 hover:text-rose-300 border border-rose-500/20 bg-rose-500/5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Change
-                    </button>
+                    {replaceFile.size > MAX_FIRESTORE_RESUME_PDF_BYTES && (
+                      <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200">
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          This PDF ({formatBytes(replaceFile.size)}) is larger than 500 KB and cannot be embedded inline in Firestore (1 MiB doc limit). For cross-browser sync, host it on Google Drive or GitHub and paste the direct link in the Cloud Resume URL card.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div
@@ -1528,23 +1853,33 @@ export default function ResumePage({ onTriggerToast, onResumeUpdated }: ResumePa
                 <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-wider font-bold">PDF / DOCX ATTACHMENT</label>
                 
                 {uploadFile ? (
-                  <div className="border border-emerald-500/30 rounded-xl bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5 text-emerald-400" />
+                  <div className="space-y-2">
+                    <div className="border border-emerald-500/30 rounded-xl bg-emerald-500/5 p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                          <FileText className="w-5 h-5 text-emerald-400" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-200 truncate">{uploadFile.name}</p>
+                          <p className="text-[9px] font-mono text-emerald-400">{formatBytes(uploadFile.size)} • Ready to Publish</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-200 truncate">{uploadFile.name}</p>
-                        <p className="text-[9px] font-mono text-emerald-400">{formatBytes(uploadFile.size)} • Ready to Publish</p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setUploadFile(null)}
+                        className="text-xs font-mono text-rose-400 hover:text-rose-300 border border-rose-500/20 bg-rose-500/5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Remove
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setUploadFile(null)}
-                      className="text-xs font-mono text-rose-400 hover:text-rose-300 border border-rose-500/20 bg-rose-500/5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Remove
-                    </button>
+                    {uploadFile.size > MAX_FIRESTORE_RESUME_PDF_BYTES && (
+                      <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200">
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          This PDF ({formatBytes(uploadFile.size)}) exceeds the 500 KB Firestore inline limit (1 MiB doc cap). To sync live across Chrome, Edge, and all devices, upload it to Google Drive or GitHub and paste the direct PDF link in the Cloud Resume URL card above.
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div

@@ -18,6 +18,7 @@ import {
   consumeGoogleRedirectResult,
   fetchProfileFromFirestoreDetailed,
   isFirebaseAdminUser,
+  isResumeDataUrlTooLarge,
   mergeProfileRevisions,
   parseProfileTimestamp,
   saveProfileToFirestore,
@@ -84,6 +85,8 @@ interface ProfileData {
   phone: string;
   whatsapp?: string;
   resumeUrl?: string;
+  resumeFileName?: string;
+  resumeUpdatedAt?: string;
   resumeDownloadText?: string;
   onlineStatus?: 'Online' | 'Offline';
   location: string;
@@ -2641,13 +2644,44 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
 
                 {/* Resume Link URL */}
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-mono text-slate-400">CV/Resume Document URL</label>
+                  <label className="block text-[11px] font-mono text-slate-400">
+                    CV/Resume Document URL (Direct PDF or Google Drive Link)
+                  </label>
                   <input 
                     type="text" 
                     value={profile.resumeUrl || ""} 
-                    onChange={(e) => updateProfileStateWithHistory({ ...profile, resumeUrl: e.target.value })}
+                    onChange={(e) =>
+                      updateProfileStateWithHistory({
+                        ...profile,
+                        resumeUrl: e.target.value,
+                        resumeUpdatedAt: new Date().toISOString(),
+                      })
+                    }
                     className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
-                    placeholder="e.g. https://example.com/resume.pdf"
+                    placeholder="e.g. https://drive.google.com/file/d/.../view or https://example.com/resume.pdf"
+                  />
+                  {isResumeDataUrlTooLarge(profile.resumeUrl) && (
+                    <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+                      Warning: Raw base64 PDF exceeds 500 KB and cannot be synced to Firestore (1 MiB limit). Please use a direct PDF URL or Google Drive share link instead.
+                    </p>
+                  )}
+                </div>
+
+                {/* Resume File Name */}
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-mono text-slate-400">CV/Resume Download File Name</label>
+                  <input 
+                    type="text" 
+                    value={profile.resumeFileName || "Chandru_Mohan_Resume.pdf"} 
+                    onChange={(e) =>
+                      updateProfileStateWithHistory({
+                        ...profile,
+                        resumeFileName: e.target.value,
+                        resumeUpdatedAt: new Date().toISOString(),
+                      })
+                    }
+                    className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-100 transition focus:outline-none"
+                    placeholder="e.g. Chandru_Mohan_Resume.pdf"
                   />
                 </div>
 

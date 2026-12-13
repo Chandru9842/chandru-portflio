@@ -46,6 +46,7 @@ import { HeroOrbitalLinkItem } from '../../utils/heroOrbitalLinks';
 import { saveProfilePatch } from '../../utils/profileSync';
 import {
   fetchProfileFromFirestore,
+  isResumeDataUrlTooLarge,
   mergeProfileRevisions,
   parseProfileTimestamp,
 } from '../../services/firestoreProfileSync';
@@ -531,8 +532,14 @@ export default function HeroManagementPage({
       setCtaError('Button label is required.');
       return;
     }
+    const isResumeAction = ctaActionType === 'resume-download' || ctaActionType === 'resume-view';
+    if (isResumeAction && isResumeDataUrlTooLarge(ctaUrl)) {
+      setCtaError('Raw base64 PDF exceeds 500 KB (Firestore 1 MiB limit). Please paste a direct PDF URL or Google Drive share link instead.');
+      return;
+    }
+
     const resolvedUrl =
-      ctaActionType === 'resume-download' || ctaActionType === 'resume-view'
+      isResumeAction
         ? ctaUrl.trim() || profile.resumeUrl || '/api/resume/download'
         : ctaUrl.trim() || '#contact';
 
@@ -551,8 +558,12 @@ export default function HeroManagementPage({
       : [...profile.heroCtaButtons, nextBtn];
 
     setCtaModalOpen(false);
+    const resumeSyncFields: Partial<HeroProfileData> =
+      isResumeAction && ctaUrl.trim()
+        ? { resumeUrl: ctaUrl.trim(), ...( { resumeUpdatedAt: new Date().toISOString() } as any ) }
+        : {};
     await persistPatchImmediately(
-      { heroCtaButtons: nextList },
+      { heroCtaButtons: nextList, ...resumeSyncFields },
       editingCtaId ? `Updated CTA "${nextBtn.label}"` : `Added CTA "${nextBtn.label}"`
     );
   };
@@ -624,8 +635,14 @@ export default function HeroManagementPage({
       setBottomError('Link label is required.');
       return;
     }
+    const isResumeAction = bottomActionType === 'resume-download' || bottomActionType === 'resume-view';
+    if (isResumeAction && isResumeDataUrlTooLarge(bottomUrl)) {
+      setBottomError('Raw base64 PDF exceeds 500 KB (Firestore 1 MiB limit). Please paste a direct PDF URL or Google Drive share link instead.');
+      return;
+    }
+
     const resolvedUrl =
-      bottomActionType === 'resume-download' || bottomActionType === 'resume-view'
+      isResumeAction
         ? bottomUrl.trim() || profile.resumeUrl || '/api/resume/download'
         : bottomUrl.trim() || '#projects';
 
@@ -644,8 +661,12 @@ export default function HeroManagementPage({
       : [...profile.heroBottomLinks, nextLink];
 
     setBottomModalOpen(false);
+    const resumeSyncFields: Partial<HeroProfileData> =
+      isResumeAction && bottomUrl.trim()
+        ? { resumeUrl: bottomUrl.trim(), ...( { resumeUpdatedAt: new Date().toISOString() } as any ) }
+        : {};
     await persistPatchImmediately(
-      { heroBottomLinks: nextList },
+      { heroBottomLinks: nextList, ...resumeSyncFields },
       editingBottomId
         ? `Updated bottom link "${nextLink.label}"`
         : `Added bottom link "${nextLink.label}"`

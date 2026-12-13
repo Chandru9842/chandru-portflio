@@ -37,6 +37,8 @@ import {
   mergeProfileRevisions,
   parseProfileTimestamp,
   subscribePublicProfile,
+  toDirectResumeDownloadUrl,
+  toDirectResumeViewUrl,
 } from '../services/firestoreProfileSync';
 import {
   ContactSectionData,
@@ -2929,7 +2931,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     if (!url) return false;
     const cleanUrl = url.trim();
     if (cleanUrl === '' || cleanUrl === 'null' || cleanUrl === 'undefined') return false;
-    return cleanUrl.startsWith('/') || cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://');
+    return (
+      cleanUrl.startsWith('/') ||
+      cleanUrl.startsWith('http://') ||
+      cleanUrl.startsWith('https://') ||
+      cleanUrl.startsWith('data:application/pdf') ||
+      cleanUrl.startsWith('data:application/vnd.openxmlformats')
+    );
   };
 
   // Tracking functions
@@ -2995,23 +3003,52 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     }
   };
 
+  const openBase64ResumeBlob = (dataUrl: string, fallbackMime = 'application/pdf') => {
+    const commaIndex = dataUrl.indexOf(',');
+    const header = commaIndex > 0 ? dataUrl.substring(0, commaIndex) : '';
+    const mimeMatch = header.match(/^data:([^;]+);base64$/i);
+    const mimeType = mimeMatch?.[1] || fallbackMime;
+    const base64Data = commaIndex >= 0 ? dataUrl.substring(commaIndex + 1) : dataUrl;
+    const byteCharacters = atob(base64Data);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    return new Blob([byteArray], { type: mimeType });
+  };
+
   const handleViewResume = (e: React.MouseEvent<HTMLAnchorElement>, trackingKey: string, trackingLabel: string) => {
     e.preventDefault();
     trackClick(trackingKey, trackingLabel);
-    
-    // 1. If activeResume has a direct base64 data URL, convert to Blob URL for instant viewing
+
+    const syncedResumeUrl = typeof profile?.resumeUrl === 'string' ? profile.resumeUrl.trim() : '';
+
+    // 1. Prioritize live Firestore-synced profile.resumeUrl (data URL or direct/Google Drive URL)
+    if (syncedResumeUrl && syncedResumeUrl.startsWith('data:')) {
+      try {
+        const blob = openBase64ResumeBlob(syncedResumeUrl);
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        return;
+      } catch (err) {
+        console.warn("Synced base64 blob view fallback:", err);
+      }
+    }
+
+    if (
+      isValidResumeUrl(syncedResumeUrl) &&
+      !syncedResumeUrl.startsWith('/api/resume') &&
+      !syncedResumeUrl.startsWith('data:')
+    ) {
+      window.open(toDirectResumeViewUrl(syncedResumeUrl), '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // 2. Fallback to activeResume data URL or remote URL when profile.resumeUrl isn't set
     if (activeResume?.fileUrl && activeResume.fileUrl.startsWith('data:')) {
       try {
-        const commaIndex = activeResume.fileUrl.indexOf(',');
-        const base64Data = activeResume.fileUrl.substring(commaIndex + 1);
-        const byteCharacters = atob(base64Data);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const mimeType = activeResume.fileType || 'application/pdf';
-        const blob = new Blob([byteArray], { type: mimeType });
+        const blob = openBase64ResumeBlob(activeResume.fileUrl, activeResume.fileType || 'application/pdf');
         const blobUrl = URL.createObjectURL(blob);
         window.open(blobUrl, '_blank', 'noopener,noreferrer');
         return;
@@ -3020,14 +3057,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       }
     }
 
-    // 2. If valid direct remote HTTP URL
-    if (isValidResumeUrl(profile?.resumeUrl) && !profile?.resumeUrl?.startsWith('/api/resume') && !profile?.resumeUrl?.startsWith('data:')) {
-      window.open(profile.resumeUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    if (isValidResumeUrl(activeResume?.fileUrl) && !activeResume?.fileUrl?.startsWith('/api/resume') && !activeResume?.fileUrl?.startsWith('data:')) {
-      window.open(activeResume.fileUrl, '_blank', 'noopener,noreferrer');
+    if (
+      isValidResumeUrl(activeResume?.fileUrl) &&
+      !activeResume?.fileUrl?.startsWith('/api/resume') &&
+      !activeResume?.fileUrl?.startsWith('data:')
+    ) {
+      window.open(toDirectResumeViewUrl(activeResume.fileUrl), '_blank', 'noopener,noreferrer');
       return;
     }
 
@@ -3044,21 +3079,87 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     trackResumeDownload();
 
     const candidateName = (profile?.fullName || profile?.displayName || 'Chandru_Mohan').replace(/\s+/g, '_');
-    const fileName = activeResume?.fileName || `${candidateName}_Resume.pdf`;
+    const fileName =
+      (typeof profile?.resumeFileName === 'string' && profile.resumeFileName.trim()) ||
+      activeResume?.fileName ||
+      `${candidateName}_Resume.pdf`;
 
-    // 1. If activeResume has a direct base64 data URL, download blob directly
+    const syncedResumeUrl = typeof profile?.resumeUrl === 'string' ? profile.resumeUrl.trim() : '';
+
+    // 1. Prioritize live Firestore-synced profile.resumeUrl (base64 data URL <= 500 KB)
+    if (syncedResumeUrl && syncedResumeUrl.startsWith('data:')) {
+      try {
+        const blob = openBase64ResumeBlob(syncedResumeUrl);
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = fileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+
+        setFeedbackToast('✅ CV Resume downloaded successfully!');
+        setTimeout(() => setFeedbackToast(null), 3500);
+        return;
+      } catch (err) {
+        console.warn("Synced base64 direct download fallback:", err);
+      }
+    }
+
+    // 2. Prioritize live Firestore-synced direct PDF URL / Google Drive link
+    if (
+      isValidResumeUrl(syncedResumeUrl) &&
+      !syncedResumeUrl.startsWith('/api/resume') &&
+      !syncedResumeUrl.startsWith('data:')
+    ) {
+      const directDownloadUrl = toDirectResumeDownloadUrl(syncedResumeUrl);
+      const isGoogleDriveLink = /drive\.google\.com|docs\.google\.com/i.test(directDownloadUrl);
+
+      if (!isGoogleDriveLink) {
+        try {
+          const directRes = await fetch(directDownloadUrl);
+          if (directRes.ok) {
+            const blob = await directRes.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = fileName;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+
+            setFeedbackToast('✅ CV Resume downloaded successfully!');
+            setTimeout(() => setFeedbackToast(null), 3500);
+            return;
+          }
+        } catch {
+          // Cross-origin direct link — fall through to direct anchor download/open below
+        }
+      }
+
+      const directLink = document.createElement('a');
+      directLink.href = directDownloadUrl;
+      directLink.download = fileName;
+      directLink.target = '_blank';
+      directLink.rel = 'noopener noreferrer';
+      directLink.style.display = 'none';
+      document.body.appendChild(directLink);
+      directLink.click();
+      document.body.removeChild(directLink);
+
+      setFeedbackToast('✅ CV Resume download started!');
+      setTimeout(() => setFeedbackToast(null), 3500);
+      return;
+    }
+
+    // 3. Fallback to activeResume direct base64 data URL
     if (activeResume?.fileUrl && activeResume.fileUrl.startsWith('data:')) {
       try {
-        const commaIndex = activeResume.fileUrl.indexOf(',');
-        const base64Data = activeResume.fileUrl.substring(commaIndex + 1);
-        const byteCharacters = atob(base64Data);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-          byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const mimeType = activeResume.fileType || 'application/pdf';
-        const blob = new Blob([byteArray], { type: mimeType });
+        const blob = openBase64ResumeBlob(activeResume.fileUrl, activeResume.fileType || 'application/pdf');
         const blobUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = blobUrl;
@@ -3079,10 +3180,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
     const backendDownloadUrl = activeResume?.id
       ? `/api/resume/${activeResume.id}/download?fileName=${encodeURIComponent(fileName)}&t=${Date.now()}`
-      : `/api/resume/download?fileName=${encodeURIComponent(fileName)}&url=${encodeURIComponent(profile?.resumeUrl || '')}&t=${Date.now()}`;
+      : `/api/resume/download?fileName=${encodeURIComponent(fileName)}&url=${encodeURIComponent(syncedResumeUrl)}&t=${Date.now()}`;
 
     try {
-      // 2. Fetch via our same-origin backend download endpoint
       const res = await fetch(backendDownloadUrl);
       if (res.ok) {
         const blob = await res.blob();
@@ -3104,7 +3204,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       console.warn("Direct blob fetch fallback:", err);
     }
 
-    // 3. Direct browser navigation to download endpoint
+    // 4. Direct browser navigation to download endpoint
     const fallbackLink = document.createElement('a');
     fallbackLink.href = backendDownloadUrl;
     fallbackLink.download = fileName;

@@ -56,7 +56,6 @@ const IDENTITY_KEYS = [
   'experienceSummary',
   'skillsSummary',
   'quickStats',
-  'resumeUrl',
   'resumeId',
   'githubUrl',
   'linkedinUrl',
@@ -117,6 +116,9 @@ const MEDIA_KEYS = [
   'logoText',
   'faviconUrl',
   'ogImage',
+  'resumeUrl',
+  'resumeFileName',
+  'resumeUpdatedAt',
 ] as const;
 
 const SEO_KEYS = [
@@ -195,7 +197,59 @@ const STRING_MAX_LENGTHS: Record<string, number> = {
   careerObjective: 5000,
   seoTitle: 300,
   seoDescription: 600,
+  resumeUrl: 700000,
+  resumeFileName: 255,
+  resumeUpdatedAt: 64,
 };
+
+export const MAX_FIRESTORE_RESUME_PDF_BYTES = 500 * 1024; // 500 KB raw PDF ceiling
+export const MAX_FIRESTORE_RESUME_DATA_URL_CHARS = 700000; // ~500 KB base64 data URI ceiling
+
+export function isResumeDataUrlTooLarge(url: string | null | undefined): boolean {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('data:')) return false;
+  return trimmed.length > MAX_FIRESTORE_RESUME_DATA_URL_CHARS;
+}
+
+export function extractGoogleDriveFileId(url: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  const patterns = [
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/uc\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/i,
+    /docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]+)/i,
+  ];
+  for (const re of patterns) {
+    const match = trimmed.match(re);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+export function toDirectResumeDownloadUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  const driveId = extractGoogleDriveFileId(trimmed);
+  if (driveId) {
+    if (/docs\.google\.com\/document\/d\//i.test(trimmed)) {
+      return `https://docs.google.com/document/d/${driveId}/export?format=pdf`;
+    }
+    return `https://drive.google.com/uc?export=download&id=${driveId}`;
+  }
+  return trimmed;
+}
+
+export function toDirectResumeViewUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  const driveId = extractGoogleDriveFileId(trimmed);
+  if (driveId && /drive\.google\.com\/uc\?/i.test(trimmed)) {
+    return `https://drive.google.com/file/d/${driveId}/view`;
+  }
+  return trimmed;
+}
 
 let cachedCloudVersion = 0;
 
@@ -652,6 +706,18 @@ export async function saveProfileToFirestore(
       typeof flatProfile.updatedAt === 'string' && flatProfile.updatedAt.length >= 10
         ? flatProfile.updatedAt.slice(0, 64)
         : new Date().toISOString();
+
+    if (isResumeDataUrlTooLarge(resolvedFlat.resumeUrl)) {
+      return {
+        synced: false,
+        reason: 'error',
+        errorCode: 'firestore/resume-too-large',
+        errorMessage:
+          'Raw base64 PDF exceeds 500 KB and cannot be embedded inside Firestore (1 MiB document limit). Please host your PDF (e.g. Google Drive, GitHub, or Vercel /public) and paste a direct PDF URL instead.',
+        databaseId: FIRESTORE_DATABASE_ID,
+        path: PUBLIC_PROFILE_PATH,
+      };
+    }
 
     const mediaGroup = pickGroup(resolvedFlat, MEDIA_KEYS);
     if (

@@ -2635,6 +2635,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           <ResumePage 
             onTriggerToast={triggerToast}
             onResumeUpdated={fetchAllData}
+            onCloudSynced={(updatedAtIso, label) => {
+              setCloudError(null);
+              setLastCloudSyncIso(updatedAtIso);
+              setLastCloudSyncLabel(label);
+            }}
+            onCloudError={(err) => setCloudError(err)}
           />
         )}
 

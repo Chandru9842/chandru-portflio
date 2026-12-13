@@ -451,7 +451,10 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
 
   const hasValidResume = isValidResumeUrl ? isValidResumeUrl(profile?.resumeUrl) : true;
   const resumeHref = (profile?.resumeUrl && profile.resumeUrl.trim()) || '/api/resume/download';
-  const resumeFileName = activeResume?.fileName || 'Chandru_Mohan_Resume.pdf';
+  const resumeFileName =
+    (typeof profile?.resumeFileName === 'string' && profile.resumeFileName.trim()) ||
+    activeResume?.fileName ||
+    'Chandru_Mohan_Resume.pdf';
 
   const handleActionClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -492,7 +495,8 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
 
   const resolveActionHref = (item: HeroCtaButtonItem | HeroBottomLinkItem): string => {
     if (item.actionType === 'resume-download' || item.actionType === 'resume-view') {
-      return item.url && item.url !== '#' ? item.url : resumeHref;
+      // Always prefer the live Firestore-synced profile.resumeUrl over stale CTA defaults
+      return resumeHref && resumeHref !== '#' ? resumeHref : item.url || '/api/resume/download';
     }
     return item.url || '#';
   };

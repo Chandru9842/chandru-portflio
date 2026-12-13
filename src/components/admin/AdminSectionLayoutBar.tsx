@@ -67,11 +67,13 @@ export default function AdminSectionLayoutBar({
   const [savedFlag, setSavedFlag] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const userInteractedRef = React.useRef(false);
+  const savingRef = React.useRef(false);
 
   useEffect(() => {
     let active = true;
     const unsub = subscribePublicProfile((cloudProfile) => {
-      if (!active) return;
+      if (!active || savingRef.current) return;
       if (cloudProfile?.sectionLayouts) {
         setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
       }
@@ -80,14 +82,14 @@ export default function AdminSectionLayoutBar({
     (async () => {
       try {
         const cloudProfile = await fetchProfileFromFirestore().catch(() => null);
-        if (!active) return;
+        if (!active || userInteractedRef.current) return;
         if (cloudProfile?.sectionLayouts) {
           setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
           return;
         }
         const r = await fetch(`/api/profile?t=${Date.now()}`);
         const p = r.ok ? await r.json() : null;
-        if (!active || !p || typeof p !== 'object') return;
+        if (!active || userInteractedRef.current || !p || typeof p !== 'object') return;
         const localOverrides = readLocalProfileOverrides();
         const localTs = Math.max(
           parseTs(localOverrides?.sectionLayoutsUpdatedAt),
@@ -116,6 +118,8 @@ export default function AdminSectionLayoutBar({
 
   const publish = async (nextLayoutId: string) => {
     const matchedOption = options.find((o) => o.id === nextLayoutId);
+    userInteractedRef.current = true;
+    savingRef.current = true;
     setLayouts((prev) => ({
       ...prev,
       allowVisitorLayoutSwitch: false,
@@ -156,6 +160,7 @@ export default function AdminSectionLayoutBar({
       setErrorMsg(msg);
       onError?.(msg);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

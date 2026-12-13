@@ -225,9 +225,12 @@ export async function saveProfilePatch(
   let errorMessage: string | undefined;
 
   try {
+    // CRITICAL: Do NOT pass preserveLayouts: true here — saveProfilePatch IS the layout
+    // writer! preserveExisting: true already deep-merges nested layout maps (sectionLayouts,
+    // projectsShowcaseConfig, articlesShowcaseConfig, etc.) onto existing Firestore state
+    // so changing one section's layout never overwrites any other section's layout.
     const cloudResult = await saveProfileToFirestore(payloadForCloud, {
       preserveExisting: true,
-      preserveLayouts: true,
     });
     cloudSynced = cloudResult.synced;
     cloudVersion = cloudResult.version;

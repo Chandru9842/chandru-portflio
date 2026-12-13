@@ -136,8 +136,14 @@ service cloud.firestore {
         ))
         && data.hero is map
         && data.hero.size() <= 55
+        && isOptionalBoundedString(data.hero, 'resumeUrl', 700000)
+        && isOptionalBoundedString(data.hero, 'resumeFileName', 255)
+        && isOptionalBoundedString(data.hero, 'resumeUpdatedAt', 64)
         && data.media is map
         && data.media.size() <= 25
+        && isOptionalBoundedString(data.media, 'resumeUrl', 700000)
+        && isOptionalBoundedString(data.media, 'resumeFileName', 255)
+        && isOptionalBoundedString(data.media, 'resumeUpdatedAt', 64)
         && data.seo is map
         && data.seo.size() <= 70
         && isOptionalBoundedString(data.seo, 'seoTitle', 300)

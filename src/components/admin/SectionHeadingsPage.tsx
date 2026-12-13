@@ -394,6 +394,8 @@ export default function SectionHeadingsPage({
     hydrateFromProfile(merged);
   }, [profile]);
 
+  const userChangedLayoutRef = React.useRef(false);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -404,7 +406,7 @@ export default function SectionHeadingsPage({
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
         ]);
-        if (!active) return;
+        if (!active || userChangedLayoutRef.current) return;
         let merged: Record<string, any> = { ...(profile || {}), ...(serverProfile || {}) };
         if (cloudProfile) {
           merged = mergeProfileObjects(merged, cloudProfile);
@@ -465,6 +467,7 @@ export default function SectionHeadingsPage({
     nextLayoutId: string,
     label: string
   ) => {
+    userChangedLayoutRef.current = true;
     setSavingLayoutFor(sectionId);
     try {
       let patch: Record<string, any> = {};
