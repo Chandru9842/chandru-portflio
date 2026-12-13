@@ -39,6 +39,13 @@ import {
   subscribePublicProfile,
 } from '../services/firestoreProfileSync';
 import {
+  ContactSectionData,
+  PortfolioListSectionDocId,
+  fetchAllPortfolioSectionsFromFirestore,
+  sortSectionItems,
+  subscribeAllPortfolioSections,
+} from '../services/firestoreSectionsSync';
+import {
   FullPagePortfolioSkeleton,
   SectionSkeleton,
   SectionSkeletonVariant,
@@ -1841,6 +1848,134 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   
   const hasInitialAutoScrolledRef = React.useRef(false);
   const hasLoadedOnceRef = React.useRef(false);
+  const cloudHydratedDocsRef = React.useRef<Set<string>>(new Set());
+
+  const patchCombinedCache = (patch: Record<string, any>) => {
+    try {
+      const raw = localStorage.getItem('cms_portfolio_combined_cache');
+      const existing = raw ? JSON.parse(raw) : {};
+      const merged = { ...(existing && typeof existing === 'object' ? existing : {}), ...patch };
+      localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(merged));
+    } catch {}
+  };
+
+  const sortPublicArticles = (items: any[]) =>
+    [...items]
+      .filter((a: any) => a?.isPublished !== false)
+      .sort((a: any, b: any) => {
+        const orderA = a?.displayOrder ?? a?.order;
+        const orderB = b?.displayOrder ?? b?.order;
+        if (typeof orderA === 'number' && typeof orderB === 'number' && orderA !== orderB) {
+          return orderA - orderB;
+        }
+        return (
+          new Date(b?.publishedAt || b?.createdAt || 0).getTime() -
+          new Date(a?.publishedAt || a?.createdAt || 0).getTime()
+        );
+      });
+
+  const applyThemeRespectingQuery = (rawTheme: any) => {
+    if (!rawTheme) return;
+    const themeParam = new URLSearchParams(window.location.search).get('theme');
+    if (themeParam === 'light') {
+      setTheme({
+        ...rawTheme,
+        backgroundColor: '#0f172a',
+        textColor: '#f8fafc',
+        cardColor: '#1e293b',
+      });
+    } else {
+      setTheme(rawTheme);
+    }
+  };
+
+  const applyCloudListSection = (docId: PortfolioListSectionDocId, rawItems: any[]) => {
+    const sorted = sortSectionItems(Array.isArray(rawItems) ? rawItems : []);
+    switch (docId) {
+      case 'projects':
+        setProjects(sorted);
+        patchCombinedCache({ projects: sorted });
+        break;
+      case 'skills':
+        setSkills(sorted);
+        patchCombinedCache({ skills: sorted });
+        break;
+      case 'certificates':
+        setCertificates(sorted);
+        patchCombinedCache({ certificates: sorted });
+        break;
+      case 'achievements':
+        setAchievements(sorted);
+        patchCombinedCache({ achievements: sorted });
+        break;
+      case 'experience':
+        setExperiences(sorted);
+        patchCombinedCache({ experiences: sorted });
+        break;
+      case 'education':
+        setEducation(sorted);
+        patchCombinedCache({ education: sorted });
+        break;
+      case 'coding_profiles': {
+        const visible = sorted.filter((p: any) => p?.visible !== false);
+        setCodingProfiles(visible);
+        patchCombinedCache({ codingProfiles: sorted });
+        break;
+      }
+      case 'tools': {
+        const visible = sorted.filter((t: any) => t?.isVisible !== false);
+        setTools(visible);
+        patchCombinedCache({ tools: sorted });
+        break;
+      }
+      case 'testimonials': {
+        const visible = sorted.filter((t: any) => t?.isVisible !== false);
+        setTestimonials(visible);
+        patchCombinedCache({ testimonials: sorted });
+        break;
+      }
+      case 'articles': {
+        const visible = sortPublicArticles(sorted);
+        setArticles(visible);
+        patchCombinedCache({ articles: sorted });
+        break;
+      }
+    }
+  };
+
+  const applyCloudContactSection = (contactData: ContactSectionData) => {
+    const cachePatch: Record<string, any> = {};
+    if (contactData.settings) {
+      setSettings((prev) => ({ ...prev, ...(contactData.settings as any) }));
+      cachePatch.settings = contactData.settings;
+    }
+    if (contactData.footer) {
+      setFooter(contactData.footer);
+      cachePatch.footer = contactData.footer;
+    }
+    if (Array.isArray(contactData.socialLinks)) {
+      const sorted = sortSectionItems(contactData.socialLinks);
+      setSocialLinks(sorted.filter((s: any) => s?.isVisible !== false) as any);
+      cachePatch.socialLinks = sorted;
+    }
+    if (Array.isArray(contactData.footerSocialLinks)) {
+      const sorted = sortSectionItems(contactData.footerSocialLinks);
+      setFooterSocialLinks(sorted.filter((s: any) => s?.isVisible !== false) as any);
+      cachePatch.footerSocialLinks = sorted;
+    }
+    if (contactData.theme) {
+      applyThemeRespectingQuery(contactData.theme);
+      cachePatch.theme = contactData.theme;
+    }
+    if (Array.isArray(contactData.portfolioMetrics)) {
+      const sorted = sortSectionItems(contactData.portfolioMetrics);
+      setPortfolioMetrics(sorted.filter((m: any) => m?.visible !== false) as any);
+      cachePatch.portfolioMetrics = sorted;
+    }
+    if (Object.keys(cachePatch).length > 0) {
+      patchCombinedCache(cachePatch);
+    }
+  };
 
   const projectHoverTimeoutRef = React.useRef<any>(null);
   const articleHoverTimeoutRef = React.useRef<any>(null);
@@ -3070,48 +3205,64 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       }
       ogImage.setAttribute('content', data.profile?.ogImage || "");
 
-      setSettings(data.settings);
+      // Fetch authoritative Firestore section documents in parallel so db.json / /api defaults NEVER overwrite cloud data
+      const cloudSections = await fetchAllPortfolioSectionsFromFirestore().catch(() => null);
+      const cloudLists = cloudSections?.lists;
+      const cloudContact = cloudSections?.contact?.exists ? cloudSections.contact.data : null;
 
       // Sort all portfolio entities strictly by admin displayOrder
       const byOrder = (a: any, b: any) =>
         (a?.displayOrder ?? a?.order ?? 999) - (b?.displayOrder ?? b?.order ?? 999);
-      setProjects([...(data.projects || [])].sort(byOrder));
-      setSkills([...(data.skills || [])].sort(byOrder));
-      setCertificates([...(data.certificates || [])].sort(byOrder));
-      setAchievements([...(data.achievements || [])].sort(byOrder));
-      setExperiences([...(data.experiences || [])].sort(byOrder));
-      setEducation([...(data.education || [])].sort(byOrder));
+
+      const resolveList = (docId: PortfolioListSectionDocId, apiItems: any[]) => {
+        const snap = cloudLists?.[docId];
+        if (snap?.exists) {
+          cloudHydratedDocsRef.current.add(docId);
+          return sortSectionItems(snap.items);
+        }
+        if (cloudHydratedDocsRef.current.has(docId)) {
+          return null; // Already hydrated by live Firestore onSnapshot — do not overwrite with stale API data
+        }
+        return [...(apiItems || [])].sort(byOrder);
+      };
+
+      const nextProjects = resolveList('projects', data.projects || []);
+      if (nextProjects) setProjects(nextProjects);
+
+      const nextSkills = resolveList('skills', data.skills || []);
+      if (nextSkills) setSkills(nextSkills);
+
+      const nextCerts = resolveList('certificates', data.certificates || []);
+      if (nextCerts) setCertificates(nextCerts);
+
+      const nextAchievements = resolveList('achievements', data.achievements || []);
+      if (nextAchievements) setAchievements(nextAchievements);
+
+      const nextExperiences = resolveList('experience', data.experiences || []);
+      if (nextExperiences) setExperiences(nextExperiences);
+
+      const nextEducation = resolveList('education', data.education || []);
+      if (nextEducation) setEducation(nextEducation);
+
       setAnalytics(data.analytics);
-      setSocialLinks((data.socialLinks || []).filter((s: any) => s.isVisible !== false).sort(byOrder));
-      
-      const visibleFooterLinks = (data.footerSocialLinks || [])
-        .filter((s: any) => s.isVisible)
-        .sort(byOrder);
-      setFooterSocialLinks(visibleFooterLinks);
 
-      const rawProfiles = (data.codingProfiles && data.codingProfiles.length > 0) ? data.codingProfiles : initialCodingProfiles;
-      const visibleCodingProfiles = [...rawProfiles]
-        .filter((p: any) => p.visible !== false)
-        .sort(byOrder);
-      setCodingProfiles(visibleCodingProfiles);
-
-      const visibleTools = [...(data.tools || [])]
-        .filter((t: any) => t.isVisible !== false)
-        .sort(byOrder);
-      setTools(visibleTools);
-
-      if (data.portfolioMetrics && Array.isArray(data.portfolioMetrics)) {
-        const visibleMetrics = [...data.portfolioMetrics]
-          .filter((m: any) => m.visible !== false)
-          .sort(byOrder);
-        setPortfolioMetrics(visibleMetrics);
+      const rawProfiles =
+        data.codingProfiles && data.codingProfiles.length > 0
+          ? data.codingProfiles
+          : initialCodingProfiles;
+      const nextCodingProfiles = resolveList('coding_profiles', rawProfiles);
+      if (nextCodingProfiles) {
+        setCodingProfiles(nextCodingProfiles.filter((p: any) => p.visible !== false));
       }
 
-      if (data.testimonials && Array.isArray(data.testimonials)) {
-        const visibleTestimonials = [...data.testimonials]
-          .filter((t: any) => t.isVisible !== false)
-          .sort(byOrder);
-        setTestimonials(visibleTestimonials);
+      const nextTools = resolveList('tools', data.tools || []);
+      if (nextTools) {
+        setTools(nextTools.filter((t: any) => t.isVisible !== false));
+      }
+
+      const nextTestimonials = resolveList('testimonials', Array.isArray(data.testimonials) ? data.testimonials : []);
+      if (nextTestimonials) {
+        setTestimonials(nextTestimonials.filter((t: any) => t.isVisible !== false));
       }
 
       if (data.technologies && Array.isArray(data.technologies)) {
@@ -3121,18 +3272,39 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         setTechnologies(sortedTechnologies);
       }
 
-      if (data.articles && Array.isArray(data.articles)) {
-        const visibleArticles = [...data.articles]
-          .filter((a: any) => a.isPublished !== false)
-          .sort((a: any, b: any) => {
-            const orderA = a.displayOrder ?? a.order;
-            const orderB = b.displayOrder ?? b.order;
-            if (typeof orderA === 'number' && typeof orderB === 'number' && orderA !== orderB) {
-              return orderA - orderB;
-            }
-            return new Date(b.publishedAt || b.createdAt || 0).getTime() - new Date(a.publishedAt || a.createdAt || 0).getTime();
-          });
-        setArticles(visibleArticles);
+      const nextArticles = resolveList('articles', Array.isArray(data.articles) ? data.articles : []);
+      if (nextArticles) {
+        setArticles(sortPublicArticles(nextArticles));
+      }
+
+      // Authoritative Contact / Footer / Social Links / Settings / Theme / Metrics
+      if (cloudContact) {
+        cloudHydratedDocsRef.current.add('contact');
+        applyCloudContactSection({
+          settings: cloudContact.settings || data.settings,
+          footer: cloudContact.footer || data.footer,
+          socialLinks: Array.isArray(cloudContact.socialLinks) ? cloudContact.socialLinks : (data.socialLinks || []),
+          footerSocialLinks: Array.isArray(cloudContact.footerSocialLinks)
+            ? cloudContact.footerSocialLinks
+            : (data.footerSocialLinks || []),
+          theme: cloudContact.theme || data.theme,
+          portfolioMetrics: Array.isArray(cloudContact.portfolioMetrics)
+            ? cloudContact.portfolioMetrics
+            : (data.portfolioMetrics || []),
+        });
+      } else if (!cloudHydratedDocsRef.current.has('contact')) {
+        setSettings(data.settings);
+        setSocialLinks((data.socialLinks || []).filter((s: any) => s.isVisible !== false).sort(byOrder));
+        const visibleFooterLinks = (data.footerSocialLinks || [])
+          .filter((s: any) => s.isVisible !== false)
+          .sort(byOrder);
+        setFooterSocialLinks(visibleFooterLinks);
+        if (data.portfolioMetrics && Array.isArray(data.portfolioMetrics)) {
+          const visibleMetrics = [...data.portfolioMetrics]
+            .filter((m: any) => m.visible !== false)
+            .sort(byOrder);
+          setPortfolioMetrics(visibleMetrics);
+        }
       }
 
       let finalActiveResume = data.activeResume;
@@ -3203,10 +3375,26 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         return resolved;
       });
 
-      // Cache full dataset for instant 0ms zero-flash subsequent loads
+      // Cache full cloud-authoritative dataset for instant 0ms zero-flash subsequent loads
       try {
         const fullCachePayload = {
           ...data,
+          ...(nextProjects ? { projects: nextProjects } : {}),
+          ...(nextSkills ? { skills: nextSkills } : {}),
+          ...(nextCerts ? { certificates: nextCerts } : {}),
+          ...(nextAchievements ? { achievements: nextAchievements } : {}),
+          ...(nextExperiences ? { experiences: nextExperiences } : {}),
+          ...(nextEducation ? { education: nextEducation } : {}),
+          ...(nextCodingProfiles ? { codingProfiles: nextCodingProfiles } : {}),
+          ...(nextTools ? { tools: nextTools } : {}),
+          ...(nextTestimonials ? { testimonials: nextTestimonials } : {}),
+          ...(nextArticles ? { articles: nextArticles } : {}),
+          ...(cloudContact?.footer ? { footer: cloudContact.footer } : {}),
+          ...(Array.isArray(cloudContact?.footerSocialLinks) ? { footerSocialLinks: cloudContact.footerSocialLinks } : {}),
+          ...(Array.isArray(cloudContact?.socialLinks) ? { socialLinks: cloudContact.socialLinks } : {}),
+          ...(cloudContact?.settings ? { settings: cloudContact.settings } : {}),
+          ...(cloudContact?.theme ? { theme: cloudContact.theme } : {}),
+          ...(Array.isArray(cloudContact?.portfolioMetrics) ? { portfolioMetrics: cloudContact.portfolioMetrics } : {}),
           profile: finalProfile,
           activeResume: finalActiveResume
         };
@@ -3247,21 +3435,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       // Read URL Query Params for theme mode or section jump
       const searchParams = new URLSearchParams(window.location.search);
-      const themeParam = searchParams.get('theme');
       const sectionParam = searchParams.get('section');
 
-      if (themeParam === 'light') {
-        setTheme({
-          ...(data.theme || {}),
-          backgroundColor: '#0f172a',
-          textColor: '#f8fafc',
-          cardColor: '#1e293b'
-        });
-      } else {
-        setTheme(data.theme);
+      if (!cloudContact && !cloudHydratedDocsRef.current.has('contact')) {
+        applyThemeRespectingQuery(data.theme);
+        setFooter(data.footer);
       }
-
-      setFooter(data.footer);
       setTechnologies(data.technologies || []);
 
       // Complete main page loading immediately
@@ -3473,7 +3652,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     window.addEventListener('cms-data-updated', handleCustomCmsUpdate);
     window.addEventListener('message', handleMessageUpdate);
 
-    // Real-time Firestore listener: live cross-laptop sync for Profile, About, Hero & Layouts
+    // Real-time Firestore listener: live cross-laptop sync for Profile, About, Hero, Headings & Layouts
     const unsubscribeCloudProfile = subscribePublicProfile((cloudProfile) => {
       setProfile((prev: any) => {
         const merged = mergeProfileRevisions(prev || initialProfile, cloudProfile);
@@ -3485,20 +3664,25 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         }
         try {
           localStorage.setItem('cms_profile_overrides', JSON.stringify(merged));
-          const cachedCombined = localStorage.getItem('cms_portfolio_combined_cache');
-          if (cachedCombined) {
-            const parsed = JSON.parse(cachedCombined);
-            if (parsed && typeof parsed === 'object') {
-              parsed.profile = merged;
-              localStorage.setItem('cms_portfolio_combined_cache', JSON.stringify(parsed));
-            }
-          }
+          patchCombinedCache({ profile: merged });
         } catch (e) {}
         if (merged.seoTitle) {
           document.title = merged.seoTitle;
         }
         return merged;
       });
+    });
+
+    // Real-time Firestore listeners for ALL remaining portfolio_public/* sections
+    const unsubscribeCloudSections = subscribeAllPortfolioSections({
+      onListSection: (docId, items) => {
+        cloudHydratedDocsRef.current.add(docId);
+        applyCloudListSection(docId, items);
+      },
+      onContactSection: (contactData) => {
+        cloudHydratedDocsRef.current.add('contact');
+        applyCloudContactSection(contactData);
+      },
     });
 
     // Real-time polling when iframe live preview mode is active
@@ -3517,6 +3701,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       window.removeEventListener('cms-data-updated', handleCustomCmsUpdate);
       window.removeEventListener('message', handleMessageUpdate);
       unsubscribeCloudProfile();
+      unsubscribeCloudSections();
       if (pollInterval) clearInterval(pollInterval);
     };
   }, []);

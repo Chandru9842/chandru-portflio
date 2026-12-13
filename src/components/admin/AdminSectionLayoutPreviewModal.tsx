@@ -34,6 +34,10 @@ import {
   sanitizeProjectsShowcaseConfig,
 } from '../../utils/projectsAnimationConfig';
 import {
+  fetchProfileFromFirestore,
+  mergeProfileRevisions,
+} from '../../services/firestoreProfileSync';
+import {
   ARTICLES_SHOWCASE_STYLES,
   ArticleShowcaseStyle,
   sanitizeArticlesShowcaseConfig,
@@ -186,8 +190,14 @@ const AdminSectionLayoutPreviewModal: React.FC<AdminSectionLayoutPreviewModalPro
 
     const ts = Date.now();
     const loadSectionData = async () => {
-      const pData = await fetchJsonSafe<ProfileItem>(`/api/profile?t=${ts}`, initialProfile);
-      if (!cancelled && pData) setProfile(pData);
+      const [pData, cloudProfile] = await Promise.all([
+        fetchJsonSafe<ProfileItem>(`/api/profile?t=${ts}`, initialProfile),
+        fetchProfileFromFirestore().catch(() => null),
+      ]);
+      const resolvedProfile = cloudProfile
+        ? (mergeProfileRevisions(pData || initialProfile, cloudProfile, true) as ProfileItem)
+        : pData;
+      if (!cancelled && resolvedProfile) setProfile(resolvedProfile);
 
       switch (sectionKey) {
         case 'aboutHero': {

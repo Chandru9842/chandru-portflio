@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   Check,
   Copy,
@@ -8,7 +7,6 @@ import {
   List,
   Search,
   Star,
-  Terminal,
   Workflow,
   X,
 } from 'lucide-react';
@@ -41,8 +39,6 @@ interface DerivedToolDossier {
   yearsLabel: string;
   useCases: string[];
 }
-
-const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function deriveToolDossier(tool: ToolItem): DerivedToolDossier {
   const nameLower = (tool.name || '').toLowerCase();
@@ -286,8 +282,6 @@ export default function ToolsEcosystemWorkbench({
     }, 1800);
   };
 
-  const activeDossier = activeTool ? deriveToolDossier(activeTool) : null;
-
   return (
     <div className="space-y-8">
       {/* Studio /uses Masthead — Crisp Hairline Discipline */}
@@ -428,144 +422,54 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 1: Precision 1px Hairline Developer Desk (Clean 2-Col Mobile Grid, Zero External Links/Sounds) */}
+      {/* VIEW 1: Precision 1px Hairline Developer Desk (3-Col Mobile Grid, Logo + Name + Category + Experience Only) */}
       {activeViewMode === 'desk' && filteredTools.length > 0 && (
-        <div className="space-y-6">
-          {/* Desktop-only Focused Specification Bar */}
-          {activeTool && activeDossier && (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTool.id}
-                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-                className="hidden lg:grid rounded-2xl bg-[#090e1a] border border-white/[0.09] p-6 lg:grid-cols-12 gap-6 items-center"
+        <div className="grid grid-cols-3 lg:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden">
+          {filteredTools.map((tool) => {
+            const dossier = deriveToolDossier(tool);
+            const isSelected = activeTool?.id === tool.id;
+            return (
+              <div
+                key={tool.id}
+                onMouseEnter={() => setActiveToolId(tool.id)}
+                onClick={() => setActiveToolId(tool.id)}
+                className={`group text-left p-2.5 sm:p-4 lg:p-5 transition-colors duration-150 flex flex-col justify-between gap-2 sm:gap-3.5 min-w-0 ${
+                  isSelected
+                    ? 'bg-[#0f172a]'
+                    : 'bg-[#070b14] hover:bg-[#0c1322]'
+                }`}
               >
-                <div className="lg:col-span-7 flex items-start gap-4 min-w-0">
-                  <div className="w-12 h-12 rounded-xl bg-slate-950 border border-white/[0.1] flex items-center justify-center p-2.5 shrink-0">
-                    <ToolIconRenderer tool={activeTool} />
+                <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0 transition-transform duration-150 group-hover:scale-105">
+                    <ToolIconRenderer tool={tool} />
                   </div>
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
-                      <span className="text-emerald-400">
-                        {activeTool.category}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeTool.experienceLevel || 'Expert'}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">
-                        {activeDossier.yearsLabel}
-                      </span>
-                      {activeTool.isFeatured && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-300">Daily Driver</span>
-                        </>
-                      )}
-                    </div>
-
-                    <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                      {activeTool.name}
-                    </h3>
-
-                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-2xl">
-                      {activeTool.description ||
-                        activeDossier.useCases.join(' · ')}
-                    </p>
-                  </div>
+                  {tool.isFeatured && (
+                    <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                  )}
                 </div>
 
-                {/* Live Copyable CLI Snippet */}
-                <div className="lg:col-span-5 space-y-2.5">
-                  <div className="rounded-xl bg-slate-950 border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-emerald-300">
-                      <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <code className="truncate">{activeDossier.cliCommand}</code>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyCommand(activeTool.id, activeDossier.cliCommand)
-                      }
-                      aria-label={`Copy ${activeTool.name} command`}
-                      className="text-xs font-mono text-slate-400 hover:text-white inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
-                    >
-                      {copiedId === activeTool.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-emerald-400">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <div className="text-[11px] font-mono text-slate-400 truncate px-1">
-                    {activeDossier.workflowStage}
+                <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                  <h3
+                    className={`text-[11px] sm:text-sm font-semibold tracking-tight truncate transition-colors ${
+                      isSelected
+                        ? 'text-white'
+                        : 'text-slate-200 group-hover:text-white'
+                    }`}
+                  >
+                    {tool.name}
+                  </h3>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[11px] font-mono text-slate-400 min-w-0">
+                    <span className="truncate leading-tight">{tool.category}</span>
+                    <span className="hidden sm:inline" aria-hidden="true">·</span>
+                    <span className="tabular-nums shrink-0 leading-tight">
+                      {dossier.yearsLabel}
+                    </span>
                   </div>
                 </div>
-              </motion.div>
-            </AnimatePresence>
-          )}
-
-          {/* 1px Hairline Precision Bento Grid — 2 Columns on Mobile, Zero External Links or Sounds */}
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden">
-            {filteredTools.map((tool) => {
-              const dossier = deriveToolDossier(tool);
-              const isSelected = activeTool?.id === tool.id;
-              return (
-                <div
-                  key={tool.id}
-                  onMouseEnter={() => setActiveToolId(tool.id)}
-                  onClick={() => setActiveToolId(tool.id)}
-                  className={`group text-left p-3.5 sm:p-5 transition-colors duration-150 flex flex-col justify-between gap-3 sm:gap-4 ${
-                    isSelected
-                      ? 'bg-[#0f172a]'
-                      : 'bg-[#070b14] hover:bg-[#0c1322]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0 transition-transform duration-150 group-hover:scale-105">
-                      <ToolIconRenderer tool={tool} />
-                    </div>
-                    {tool.isFeatured && (
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
-                    )}
-                  </div>
-
-                  <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                    <h3
-                      className={`text-xs sm:text-sm font-semibold tracking-tight truncate transition-colors ${
-                        isSelected
-                          ? 'text-white'
-                          : 'text-slate-200 group-hover:text-white'
-                      }`}
-                    >
-                      {tool.name}
-                    </h3>
-
-                    <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
-                      <span className="truncate">{tool.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums shrink-0">
-                        {dossier.yearsLabel}
-                      </span>
-                    </div>
-
-                    {tool.description && (
-                      <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
-                        {tool.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -646,34 +550,35 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 3: Minimal Dock (Clean 2-Column Mobile Studio Cards Grid) */}
+      {/* VIEW 3: Minimal Dock (3-Column Mobile Studio Cards Grid, Logo + Name + Category + Experience Only) */}
       {activeViewMode === 'compact-dock' && filteredTools.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+        <div className="grid grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
           {filteredTools.map((tool) => {
             const dossier = deriveToolDossier(tool);
             return (
               <div
                 key={tool.id}
-                className="group text-left rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.18] p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 transition-colors"
+                className="group text-left rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.18] p-2.5 sm:p-4 lg:p-5 flex flex-col justify-between gap-2 sm:gap-3.5 min-w-0 transition-colors"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0">
+                <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                     <ToolIconRenderer tool={tool} />
                   </div>
                   {tool.isFeatured && (
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                    <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
                   )}
                 </div>
-                <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                  <h3 className="text-xs sm:text-base font-bold text-white truncate">
+                <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                  <h3 className="text-[11px] sm:text-sm font-bold text-white truncate">
                     {tool.name}
                   </h3>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
-                    {tool.category} · {dossier.yearsLabel}
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[9px] sm:text-[11px] font-mono text-slate-400 min-w-0">
+                    <span className="truncate leading-tight">{tool.category}</span>
+                    <span className="hidden sm:inline" aria-hidden="true">·</span>
+                    <span className="tabular-nums shrink-0 leading-tight">
+                      {dossier.yearsLabel}
+                    </span>
                   </div>
-                  <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-2 leading-relaxed pt-0.5">
-                    {tool.description || dossier.useCases.join(' · ')}
-                  </p>
                 </div>
               </div>
             );

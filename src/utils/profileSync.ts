@@ -1,5 +1,8 @@
 import { notifyCmsUpdate } from './notifyCmsSync';
-import { saveProfileToFirestore } from '../services/firestoreProfileSync';
+import {
+  fetchProfileFromFirestore,
+  saveProfileToFirestore,
+} from '../services/firestoreProfileSync';
 
 export function getAdminAuthToken(): string {
   try {
@@ -60,6 +63,19 @@ export function mergeProfileObjects(
   }
 
   if (
+    patch?.projectsCarouselConfig &&
+    typeof patch.projectsCarouselConfig === 'object'
+  ) {
+    next.projectsCarouselConfig = {
+      ...((base?.projectsCarouselConfig &&
+      typeof base.projectsCarouselConfig === 'object')
+        ? base.projectsCarouselConfig
+        : {}),
+      ...patch.projectsCarouselConfig,
+    };
+  }
+
+  if (
     patch?.articlesShowcaseConfig &&
     typeof patch.articlesShowcaseConfig === 'object'
   ) {
@@ -69,6 +85,19 @@ export function mergeProfileObjects(
         ? base.articlesShowcaseConfig
         : {}),
       ...patch.articlesShowcaseConfig,
+    };
+  }
+
+  if (
+    patch?.engineeringStackConfig &&
+    typeof patch.engineeringStackConfig === 'object'
+  ) {
+    next.engineeringStackConfig = {
+      ...((base?.engineeringStackConfig &&
+      typeof base.engineeringStackConfig === 'object')
+        ? base.engineeringStackConfig
+        : {}),
+      ...patch.engineeringStackConfig,
     };
   }
 
@@ -112,46 +141,101 @@ export function mergeLocalProfileCache(patch: Record<string, unknown>) {
 
 export async function saveProfilePatch(
   patch: Record<string, unknown>
-): Promise<{ ok: boolean; status?: number; profile?: Record<string, unknown>; cloudSynced?: boolean }> {
+): Promise<{
+  ok: boolean;
+  status?: number;
+  profile?: Record<string, unknown>;
+  cloudSynced?: boolean;
+  updatedAtIso?: string;
+  errorCode?: string;
+  errorMessage?: string;
+}> {
   const token = getAdminAuthToken();
-  const res = await fetch('/api/profile', {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(patch),
-  });
+  const nowIso = new Date().toISOString();
+  let apiOk = false;
+  let apiStatus: number | undefined;
+  let savedProfile: Record<string, any> | null = null;
 
-  if (!res.ok) {
-    return { ok: false, status: res.status };
+  // Read authoritative Firestore profile in parallel with optional /api/profile write.
+  // CRITICAL: Serverless /api/profile instances can return stale bundled db.json defaults for
+  // untouched layouts, so cloudProfile MUST ALWAYS take precedence over savedProfile!
+  const [cloudProfile] = await Promise.all([
+    fetchProfileFromFirestore().catch(() => null),
+    (async () => {
+      try {
+        const res = await fetch('/api/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(patch),
+        });
+        apiStatus = res.status;
+        if (res.ok) {
+          apiOk = true;
+          savedProfile = await res.json().catch(() => null);
+        }
+      } catch {
+        // Proceed directly to Firestore cloud publish when /api is unreachable
+      }
+    })(),
+  ]);
+
+  const localOverrides = readLocalProfileOverrides();
+
+  // Merge strictly lowest -> highest priority:
+  // 1. Serverless /api/profile response (lowest — may contain cold db.json defaults)
+  // 2. Local overrides (only when cloud doc doesn't exist yet or has unsynced edits)
+  // 3. Authoritative Firestore cloud document (preserves ALL previously saved layouts!)
+  // 4. Incoming targeted patch (highest — exact field the user just modified)
+  let authoritativeBase: Record<string, any> = savedProfile ? { ...savedProfile } : {};
+  if (!cloudProfile && localOverrides && Object.keys(localOverrides).length > 0) {
+    authoritativeBase = mergeProfileObjects(authoritativeBase, localOverrides);
+  }
+  if (cloudProfile) {
+    authoritativeBase = mergeProfileObjects(authoritativeBase, cloudProfile);
   }
 
-  const savedProfile = await res.json().catch(() => null);
-  const nowIso = new Date().toISOString();
-  const mergedResult = mergeProfileObjects(savedProfile || {}, {
+  const stampedPatch: Record<string, any> = {
     ...patch,
-    updatedAt: savedProfile?.updatedAt || nowIso,
-    ...(patch?.sectionLayouts
-      ? {
-          sectionLayoutsUpdatedAt:
-            savedProfile?.sectionLayoutsUpdatedAt || nowIso,
-        }
-      : {}),
-  });
+    updatedAt: nowIso,
+    ...(patch?.sectionLayouts ? { sectionLayoutsUpdatedAt: nowIso } : {}),
+  };
+
+  const mergedResult = mergeProfileObjects(authoritativeBase, stampedPatch);
 
   let cloudSynced = false;
   let cloudVersion: number | undefined;
+  let updatedAtIso: string | undefined;
+  let cloudMergedProfile: Record<string, any> | undefined;
+  let errorCode: string | undefined;
+  let errorMessage: string | undefined;
+
   try {
     const cloudResult = await saveProfileToFirestore(mergedResult);
     cloudSynced = cloudResult.synced;
     cloudVersion = cloudResult.version;
+    updatedAtIso = cloudResult.updatedAtIso;
+    cloudMergedProfile = cloudResult.mergedProfile;
+    errorCode = cloudResult.errorCode;
+    errorMessage = cloudResult.errorMessage;
   } catch {
-    // Cloud sync is best-effort when Google Admin session isn't connected
+    // Cloud sync error already formatted/logged
+  }
+
+  if (!apiOk && !cloudSynced) {
+    return {
+      ok: false,
+      status: apiStatus,
+      cloudSynced: false,
+      errorCode,
+      errorMessage,
+    };
   }
 
   const finalMerged = {
-    ...mergedResult,
+    ...(cloudMergedProfile || mergedResult),
     __cloudSynced: cloudSynced,
     __unsyncedLocalEdit: !cloudSynced,
     ...(cloudVersion ? { __cloudVersion: cloudVersion } : {}),
@@ -160,5 +244,13 @@ export async function saveProfilePatch(
   mergeLocalProfileCache(finalMerged);
   notifyCmsUpdate();
 
-  return { ok: true, status: res.status, profile: finalMerged, cloudSynced };
+  return {
+    ok: true,
+    status: apiStatus,
+    profile: finalMerged,
+    cloudSynced,
+    updatedAtIso: updatedAtIso || nowIso,
+    errorCode,
+    errorMessage,
+  };
 }

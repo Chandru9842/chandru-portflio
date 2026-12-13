@@ -762,7 +762,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         });
         if (res.ok) {
           const apiSavedData = await res.json();
-          savedData = { ...outgoingProfile, ...apiSavedData, updatedAt: apiSavedData?.updatedAt || nowIso };
+          savedData = { ...apiSavedData, ...outgoingProfile, updatedAt: nowIso };
           apiSucceeded = true;
         }
       } catch {
@@ -770,14 +770,16 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       }
 
       // Always push to Firebase Firestore for permanent cross-laptop live sync
-      const cloudResult = await saveProfileToFirestore(savedData);
+      // preserveLayouts: true guarantees Profile edits never overwrite section layouts published in other tabs
+      const cloudResult = await saveProfileToFirestore(savedData, { preserveLayouts: true });
       if (apiSucceeded || cloudResult.synced) {
         const finalSaved = {
           ...savedData,
+          ...(cloudResult.mergedProfile || {}),
           __cloudSynced: cloudResult.synced,
           __unsyncedLocalEdit: !cloudResult.synced,
           ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
-        };
+        } as unknown as ProfileData;
         setProfile(finalSaved);
         setOriginalProfile(JSON.parse(JSON.stringify(finalSaved)));
         try {

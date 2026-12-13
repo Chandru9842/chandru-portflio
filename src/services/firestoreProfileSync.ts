@@ -76,6 +76,7 @@ const ABOUT_KEYS = [
 ] as const;
 
 const HERO_KEYS = [
+  'heroBadge',
   'heroEyebrow',
   'heroEyebrowVisible',
   'heroGreeting',
@@ -124,8 +125,10 @@ const SEO_KEYS = [
   'seoKeywords',
   'ogTitle',
   'ogDescription',
+  'contactSubheading',
   'contactHeading',
   'contactDescription',
+  'contactFormTitle',
   'footerText',
   'codingProfilesBadge',
   'codingProfilesHeading',
@@ -136,6 +139,24 @@ const SEO_KEYS = [
   'projectsBadge',
   'projectsHeading',
   'projectsSubtitle',
+  'skillsBadge',
+  'skillsHeading',
+  'skillsSubtitle',
+  'toolsBadge',
+  'toolsHeading',
+  'toolsSubtitle',
+  'experienceBadge',
+  'experienceHeading',
+  'experienceSubtitle',
+  'certificatesBadge',
+  'certificatesHeading',
+  'certificatesSubtitle',
+  'achievementsBadge',
+  'achievementsHeading',
+  'achievementsSubtitle',
+  'testimonialsBadge',
+  'testimonialsHeading',
+  'testimonialsSubtitle',
 ] as const;
 
 const LAYOUT_KEYS = [
@@ -512,14 +533,24 @@ export interface FirestoreSaveResult {
   reason?: 'not_signed_in' | 'not_admin' | 'error';
   updatedAtIso?: string;
   version?: number;
+  mergedProfile?: Record<string, any>;
   errorCode?: string;
   errorMessage?: string;
   databaseId: string;
   path: string;
 }
 
+const NESTED_LAYOUT_OBJECT_KEYS = [
+  'sectionLayouts',
+  'projectsShowcaseConfig',
+  'projectsCarouselConfig',
+  'articlesShowcaseConfig',
+  'engineeringStackConfig',
+] as const;
+
 export async function saveProfileToFirestore(
-  flatProfile: Record<string, any>
+  flatProfile: Record<string, any>,
+  options?: { preserveExisting?: boolean; preserveLayouts?: boolean }
 ): Promise<FirestoreSaveResult> {
   const user = auth.currentUser;
   if (!user) {
@@ -542,28 +573,67 @@ export async function saveProfileToFirestore(
   }
 
   const ref = doc(db, PUBLIC_PROFILE_COLLECTION, PUBLIC_PROFILE_DOC_ID);
+  const preserveExisting = options?.preserveExisting !== false;
+  const preserveLayouts = Boolean(options?.preserveLayouts);
+
   try {
-    // Always read current cloud version before writing so alternating between two laptops never trips version checks
+    // Always read current cloud document before writing so version increments cleanly
+    // AND existing sibling fields/layouts are never wiped out by partial saves or stale serverless db.json defaults
     let existingVersion = cachedCloudVersion;
+    let existingCloudFlat: Record<string, any> | null = null;
     try {
       const existingSnap = await getDoc(ref);
       if (existingSnap.exists()) {
-        const v = Number(existingSnap.data()?.version || 0);
+        const rawExisting = existingSnap.data();
+        const v = Number(rawExisting?.version || 0);
         if (Number.isFinite(v) && v >= 1) {
           existingVersion = Math.max(existingVersion, v);
         }
+        existingCloudFlat = deserializeFirestoreProfile(rawExisting);
       }
     } catch {
       // Proceed with cachedCloudVersion if pre-read fails (e.g. brand-new doc)
     }
     const nextVersion = Math.max(1, existingVersion + 1);
 
+    // Merge incoming profile fields safely onto existing Firestore cloud state
+    let resolvedFlat: Record<string, any> = { ...flatProfile };
+    if (preserveExisting && existingCloudFlat) {
+      resolvedFlat = { ...existingCloudFlat };
+      for (const [key, value] of Object.entries(flatProfile)) {
+        if (value === undefined) continue;
+        if (
+          preserveLayouts &&
+          (LAYOUT_KEYS as readonly string[]).includes(key) &&
+          existingCloudFlat[key] !== undefined
+        ) {
+          // When saving from ProfilePage (identity/bio/photos), keep the authoritative cloud layout settings untouched
+          continue;
+        }
+        if (
+          (NESTED_LAYOUT_OBJECT_KEYS as readonly string[]).includes(key) &&
+          value &&
+          typeof value === 'object' &&
+          !Array.isArray(value)
+        ) {
+          resolvedFlat[key] = {
+            ...(existingCloudFlat[key] && typeof existingCloudFlat[key] === 'object'
+              ? existingCloudFlat[key]
+              : {}),
+            ...value,
+          };
+        } else {
+          resolvedFlat[key] = value;
+        }
+      }
+    }
+
     const updatedAtIso =
       typeof flatProfile.updatedAt === 'string' && flatProfile.updatedAt.length >= 10
         ? flatProfile.updatedAt.slice(0, 64)
         : new Date().toISOString();
 
-    const mediaGroup = pickGroup(flatProfile, MEDIA_KEYS);
+    const mediaGroup = pickGroup(resolvedFlat, MEDIA_KEYS);
     if (
       typeof mediaGroup.websiteLogo === 'string' &&
       mediaGroup.websiteLogo.startsWith('data:') &&
@@ -577,21 +647,30 @@ export async function saveProfileToFirestore(
       updatedAt: serverTimestamp(),
       updatedAtIso,
       version: nextVersion,
-      identity: pickGroup(flatProfile, IDENTITY_KEYS),
-      about: pickGroup(flatProfile, ABOUT_KEYS),
-      hero: pickGroup(flatProfile, HERO_KEYS),
+      identity: pickGroup(resolvedFlat, IDENTITY_KEYS),
+      about: pickGroup(resolvedFlat, ABOUT_KEYS),
+      hero: pickGroup(resolvedFlat, HERO_KEYS),
       media: mediaGroup,
-      seo: pickGroup(flatProfile, SEO_KEYS),
-      layout: pickGroup(flatProfile, LAYOUT_KEYS),
+      seo: pickGroup(resolvedFlat, SEO_KEYS),
+      layout: pickGroup(resolvedFlat, LAYOUT_KEYS),
     };
 
     await setDoc(ref, payload);
     cachedCloudVersion = nextVersion;
 
+    const mergedProfile = {
+      ...resolvedFlat,
+      updatedAt: updatedAtIso,
+      __cloudVersion: nextVersion,
+      __cloudSynced: true,
+      __unsyncedLocalEdit: false,
+    };
+
     return {
       synced: true,
       updatedAtIso,
       version: nextVersion,
+      mergedProfile,
       databaseId: FIRESTORE_DATABASE_ID,
       path: PUBLIC_PROFILE_PATH,
     };

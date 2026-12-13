@@ -11,6 +11,10 @@ import ImageUploader from '../ImageUploader';
 import MediaLibraryModal from './MediaLibraryModal';
 import { readLocalProfileOverrides, saveProfilePatch } from '../../utils/profileSync';
 import {
+  fetchProfileFromFirestore,
+  mergeProfileRevisions,
+} from '../../services/firestoreProfileSync';
+import {
   CircularCarouselConfig,
   DEFAULT_CAROUSEL_CONFIG,
   sanitizeCarouselConfig,
@@ -86,9 +90,14 @@ export default function ProjectsPage({
       const t = Date.parse(v);
       return Number.isFinite(t) ? t : 0;
     };
-    fetch(`/api/profile?t=${Date.now()}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+    Promise.all([
+      fetch(`/api/profile?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetchProfileFromFirestore().catch(() => null),
+    ])
+      .then(([apiData, cloudProfile]) => {
+        const data = cloudProfile
+          ? mergeProfileRevisions(apiData || {}, cloudProfile, true)
+          : apiData;
         if (data) {
           if (data.projectsBadge !== undefined) setProjectsBadge(data.projectsBadge);
           if (data.projectsHeading !== undefined) setProjectsHeading(data.projectsHeading);
@@ -96,7 +105,7 @@ export default function ProjectsPage({
           const localOverrides = readLocalProfileOverrides();
           const localTs = parseTs(localOverrides?.updatedAt);
           const serverTs = parseTs(data.updatedAt);
-          if (localOverrides?.projectsShowcaseConfig && localTs > serverTs) {
+          if (!cloudProfile && localOverrides?.projectsShowcaseConfig && localTs > serverTs) {
             setShowcaseConfig(sanitizeProjectsShowcaseConfig(localOverrides.projectsShowcaseConfig));
           } else if (data.projectsShowcaseConfig) {
             setShowcaseConfig(sanitizeProjectsShowcaseConfig(data.projectsShowcaseConfig));

@@ -12,11 +12,24 @@ import {
 // Subpages
 import DashboardPage from './admin/DashboardPage';
 import ProfilePage from './admin/ProfilePage';
+import AdminCloudSyncBar, { CloudSyncAlert } from './admin/AdminCloudSyncBar';
 import {
   fetchProfileFromFirestore,
   mergeProfileRevisions,
   parseProfileTimestamp,
+  saveProfileToFirestore,
+  subscribePublicProfile,
 } from '../services/firestoreProfileSync';
+import {
+  ContactSectionData,
+  fetchAllPortfolioSectionsFromFirestore,
+  PortfolioListSectionDocId,
+  saveContactSectionToFirestore,
+  saveSectionListToFirestore,
+  seedMissingSectionsToFirestore,
+  sortSectionItems,
+  subscribeAllPortfolioSections,
+} from '../services/firestoreSectionsSync';
 import SectionHeadingsPage from './admin/SectionHeadingsPage';
 import AdminSectionLayoutBar from './admin/AdminSectionLayoutBar';
 import ProjectsPage from './admin/ProjectsPage';
@@ -116,6 +129,14 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showTourBanner, setShowTourBanner] = useState(true);
 
+  // Shared Firestore Cloud Sync state across all Admin tabs
+  const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
+  const [lastCloudSyncLabel, setLastCloudSyncLabel] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<CloudSyncAlert | null>(null);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [isSeedingAll, setIsSeedingAll] = useState(false);
+  const hydratedCloudDocsRef = React.useRef<Set<string>>(new Set());
+
   // Detect Recruiter / Guest Demo Mode session
   const isDemoSession = React.useMemo(() => {
     try {
@@ -196,18 +217,24 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         fetch(`/api/articles?${cacheBuster}`, { headers: authHeader })
       ]);
 
-      const projectsData = await projectsRes.json();
-      const skillsData = await skillsRes.json();
-      const certsData = await certsRes.json();
-      const achievementsData = await achievementsRes.json();
-      const expData = await expRes.json();
-      const eduData = await eduRes.json();
-      const msgData = await msgRes.json();
-      const analyticsData = await analyticsRes.json();
-      const settingsData = await settingsRes.json();
-      const footerData = await footerRes.json();
-      const socialsData = await socialsRes.json();
-      const themeData = await themeRes.json();
+      const projectsData = projectsRes.ok ? await projectsRes.json() : [];
+      const skillsData = skillsRes.ok ? await skillsRes.json() : [];
+      const certsData = certsRes.ok ? await certsRes.json() : [];
+      const achievementsData = achievementsRes.ok ? await achievementsRes.json() : [];
+      const expData = expRes.ok ? await expRes.json() : [];
+      const eduData = eduRes.ok ? await eduRes.json() : [];
+      const msgData = msgRes.ok ? await msgRes.json() : [];
+      const analyticsData = analyticsRes.ok ? await analyticsRes.json() : null;
+      const settingsData = settingsRes.ok ? await settingsRes.json() : null;
+      const footerData = footerRes.ok ? await footerRes.json() : null;
+      const socialsData = socialsRes.ok ? await socialsRes.json() : [];
+      const themeData = themeRes.ok ? await themeRes.json() : null;
+      const cpData = codingProfilesRes.ok ? await codingProfilesRes.json() : [];
+      const toolsData = toolsRes.ok ? await toolsRes.json() : [];
+      const metricsData = metricsRes.ok ? await metricsRes.json() : [];
+      const testData = testimonialsRes.ok ? await testimonialsRes.json() : [];
+      const artData = articlesRes.ok ? await articlesRes.json() : [];
+      const fsData = footerSocialsRes.ok ? await footerSocialsRes.json() : [];
 
       const sortByOrder = <T extends Record<string, any>>(arr: unknown): T[] =>
         Array.isArray(arr)
@@ -217,38 +244,42 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             )
           : [];
 
-      setProjects(sortByOrder<ProjectItem>(projectsData));
-      setSkills(sortByOrder<SkillItem>(skillsData));
-      setCertificates(sortByOrder<CertificateItem>(certsData));
-      setAchievements(sortByOrder<AchievementItem>(achievementsData));
-      setExperiences(sortByOrder<ExperienceItem>(expData));
-      setEducation(sortByOrder<EducationItem>(eduData));
+      // Authoritative Firestore cloud fetch — cloud documents ALWAYS win over bundled db.json / /api defaults
+      const cloudSections = await fetchAllPortfolioSectionsFromFirestore().catch(() => null);
+      const pickList = <T extends Record<string, any>>(docId: PortfolioListSectionDocId, apiFallback: unknown): T[] => {
+        const snap = cloudSections?.lists?.[docId];
+        if (snap?.exists) {
+          hydratedCloudDocsRef.current.add(docId);
+          return sortByOrder<T>(snap.items);
+        }
+        return sortByOrder<T>(apiFallback);
+      };
+
+      setProjects(pickList<ProjectItem>('projects', projectsData));
+      setSkills(pickList<SkillItem>('skills', skillsData));
+      setCertificates(pickList<CertificateItem>('certificates', certsData));
+      setAchievements(pickList<AchievementItem>('achievements', achievementsData));
+      setExperiences(pickList<ExperienceItem>('experience', expData));
+      setEducation(pickList<EducationItem>('education', eduData));
+      setCodingProfiles(pickList<CodingProfileItem>('coding_profiles', cpData));
+      setTools(pickList<ToolItem>('tools', toolsData));
+      setTestimonials(pickList<TestimonialItem>('testimonials', testData));
+      setArticles(pickList<ArticleItem>('articles', artData));
+
       setMessages(Array.isArray(msgData) ? msgData : []);
       setAnalytics(analyticsData);
-      setSettings(settingsData);
-      setFooter(footerData);
-      setSocialLinks(sortByOrder<SocialLinkItem>(socialsData));
-      setThemeSettings(themeData);
-      if (codingProfilesRes.ok) {
-        const cpData = await codingProfilesRes.json();
-        setCodingProfiles(sortByOrder<CodingProfileItem>(cpData));
+
+      const cloudContact = cloudSections?.contact?.exists ? cloudSections.contact.data : null;
+      if (cloudSections?.contact?.exists) {
+        hydratedCloudDocsRef.current.add('contact');
       }
-      if (toolsRes.ok) {
-        const toolsData = await toolsRes.json();
-        setTools(sortByOrder<ToolItem>(toolsData));
-      }
-      if (metricsRes.ok) {
-        const metricsData = await metricsRes.json();
-        setPortfolioMetrics(sortByOrder<PortfolioMetricItem>(metricsData));
-      }
-      if (testimonialsRes.ok) {
-        const testData = await testimonialsRes.json();
-        setTestimonials(sortByOrder<TestimonialItem>(testData));
-      }
-      if (articlesRes.ok) {
-        const artData = await articlesRes.json();
-        setArticles(sortByOrder<ArticleItem>(artData));
-      }
+      setSettings((cloudContact?.settings as SettingsConfig) || settingsData);
+      setFooter(cloudContact?.footer || footerData);
+      setSocialLinks(sortByOrder<SocialLinkItem>(cloudContact?.socialLinks ?? socialsData));
+      setThemeSettings((cloudContact?.theme as ThemeSettings) || themeData);
+      setPortfolioMetrics(sortByOrder<PortfolioMetricItem>(cloudContact?.portfolioMetrics ?? metricsData));
+      setFooterSocialLinks(sortByOrder<FooterSocialLinkItem>(cloudContact?.footerSocialLinks ?? fsData));
+
       if (profileRes.ok) {
         let mergedProfile = await profileRes.json();
         try {
@@ -270,13 +301,143 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         } catch {}
         setProfile(mergedProfile);
       }
-      if (footerSocialsRes.ok) {
-        const fsData = await footerSocialsRes.json();
-        setFooterSocialLinks(sortByOrder<FooterSocialLinkItem>(fsData));
-      }
     } catch (error) {
       console.error('Error fetching CMS tables:', error);
       triggerToast('Failed to connect to full-stack API pool.', 'error');
+    }
+  };
+
+  // Unified Cloud Sync helper for list sections (projects, articles, coding_profiles, skills, tools, experience, education, certificates, achievements, testimonials)
+  const publishListSection = async <T extends Record<string, any>>(
+    docId: PortfolioListSectionDocId,
+    nextItems: T[],
+    sectionLabel: string,
+    successMessage: string
+  ) => {
+    setIsSyncingCloud(true);
+    try {
+      const normalized = nextItems.map((item, idx) => ({
+        ...item,
+        displayOrder: item.displayOrder ?? item.order ?? idx + 1,
+      }));
+      const cloudRes = await saveSectionListToFirestore(docId, normalized);
+      notifyCmsUpdated();
+      if (cloudRes.synced) {
+        hydratedCloudDocsRef.current.add(docId);
+        setCloudError(null);
+        setLastCloudSyncIso(cloudRes.updatedAtIso || new Date().toISOString());
+        setLastCloudSyncLabel(sectionLabel);
+        triggerToast(`${successMessage} (Synced to Cloud)`, 'success');
+      } else if (cloudRes.reason === 'not_signed_in') {
+        triggerToast(
+          `${successMessage} Saved locally — click "Sign in with Google" in the Cloud Sync bar above to sync across laptops!`,
+          'success'
+        );
+      } else {
+        const errCode = cloudRes.errorCode || 'unknown';
+        const errMsg = cloudRes.errorMessage || `Failed to sync ${sectionLabel} to Firestore.`;
+        setCloudError({ code: errCode, message: errMsg, section: sectionLabel });
+        triggerToast(`[${errCode}] ${errMsg}`, 'error');
+      }
+      return cloudRes;
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
+
+  // Unified Cloud Sync helper for contact/footer/socialLinks/settings/theme/metrics
+  const publishContactSection = async (
+    partialData: Partial<ContactSectionData>,
+    sectionLabel: string,
+    successMessage: string
+  ) => {
+    setIsSyncingCloud(true);
+    try {
+      const cloudRes = await saveContactSectionToFirestore(partialData);
+      notifyCmsUpdated();
+      if (cloudRes.synced) {
+        hydratedCloudDocsRef.current.add('contact');
+        setCloudError(null);
+        setLastCloudSyncIso(cloudRes.updatedAtIso || new Date().toISOString());
+        setLastCloudSyncLabel(sectionLabel);
+        triggerToast(`${successMessage} (Synced to Cloud)`, 'success');
+      } else if (cloudRes.reason === 'not_signed_in') {
+        triggerToast(
+          `${successMessage} Saved locally — click "Sign in with Google" above to sync across laptops!`,
+          'success'
+        );
+      } else {
+        const errCode = cloudRes.errorCode || 'unknown';
+        const errMsg = cloudRes.errorMessage || `Failed to sync ${sectionLabel} to Firestore.`;
+        setCloudError({ code: errCode, message: errMsg, section: sectionLabel });
+        triggerToast(`[${errCode}] ${errMsg}`, 'error');
+      }
+      return cloudRes;
+    } finally {
+      setIsSyncingCloud(false);
+    }
+  };
+
+  // Explicit admin action: seed ONLY missing portfolio_public/* documents from current Admin state
+  const handleSeedMissingSections = async () => {
+    if (checkDemoRestriction('Sync Missing Sections')) return;
+    setIsSeedingAll(true);
+    setCloudError(null);
+    try {
+      if (profile) {
+        const existingProfile = await fetchProfileFromFirestore();
+        if (!existingProfile) {
+          await saveProfileToFirestore(profile);
+        }
+      }
+      const result = await seedMissingSectionsToFirestore({
+        lists: {
+          projects,
+          articles,
+          coding_profiles: codingProfiles,
+          skills,
+          tools,
+          experience: experiences,
+          education,
+          certificates,
+          achievements,
+          testimonials,
+        },
+        contact: {
+          footer,
+          footerSocialLinks,
+          socialLinks,
+          settings: settings || initialSettings,
+          theme: themeSettings || initialThemeSettings,
+          portfolioMetrics,
+        },
+      });
+      if (result.failed.length > 0) {
+        const first = result.failed[0];
+        setCloudError({ code: first.code, message: first.message, section: first.docId });
+        triggerToast(`Cloud sync error on ${first.docId}: [${first.code}] ${first.message}`, 'error');
+      } else {
+        setLastCloudSyncIso(result.updatedAtIso);
+        setLastCloudSyncLabel(
+          result.seededDocs.length > 0
+            ? `${result.seededDocs.length} sections initialized`
+            : 'All sections up to date'
+        );
+        triggerToast(
+          result.seededDocs.length > 0
+            ? `Published ${result.seededDocs.length} missing section(s) to Firestore Cloud!`
+            : 'All portfolio sections are already synced in Firestore Cloud!',
+          'success'
+        );
+      }
+    } catch (e: any) {
+      setCloudError({
+        code: 'unknown',
+        message: e?.message || 'Unexpected error initializing sections in Firestore.',
+        section: 'Cloud Sync',
+      });
+    } finally {
+      setIsSeedingAll(false);
     }
   };
 
@@ -284,8 +445,54 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     fetchAllData();
     fetchNotifications();
 
+    // Real-time Firestore listeners so Admin stays live across multiple browsers/laptops
+    const unsubProfile = subscribePublicProfile(
+      (cloudProfile) => {
+        setProfile((prev: any) => mergeProfileRevisions(prev || {}, cloudProfile, true));
+      },
+      (err) => {
+        setCloudError({ code: err.code, message: err.message, section: 'Profile' });
+      }
+    );
+
+    const unsubSections = subscribeAllPortfolioSections({
+      onListSection: (docId, items, meta) => {
+        hydratedCloudDocsRef.current.add(docId);
+        const sorted = sortSectionItems(items);
+        switch (docId) {
+          case 'projects': setProjects(sorted as ProjectItem[]); break;
+          case 'articles': setArticles(sorted as ArticleItem[]); break;
+          case 'coding_profiles': setCodingProfiles(sorted as CodingProfileItem[]); break;
+          case 'skills': setSkills(sorted as SkillItem[]); break;
+          case 'tools': setTools(sorted as ToolItem[]); break;
+          case 'experience': setExperiences(sorted as ExperienceItem[]); break;
+          case 'education': setEducation(sorted as EducationItem[]); break;
+          case 'certificates': setCertificates(sorted as CertificateItem[]); break;
+          case 'achievements': setAchievements(sorted as AchievementItem[]); break;
+          case 'testimonials': setTestimonials(sorted as TestimonialItem[]); break;
+        }
+        if (meta.updatedAtIso) {
+          setLastCloudSyncIso((prev) => (!prev || meta.updatedAtIso > prev ? meta.updatedAtIso : prev));
+        }
+      },
+      onContactSection: (data, meta) => {
+        hydratedCloudDocsRef.current.add('contact');
+        if (data.footer) setFooter(data.footer);
+        if (Array.isArray(data.footerSocialLinks)) setFooterSocialLinks(sortSectionItems(data.footerSocialLinks) as FooterSocialLinkItem[]);
+        if (Array.isArray(data.socialLinks)) setSocialLinks(sortSectionItems(data.socialLinks) as SocialLinkItem[]);
+        if (data.settings) setSettings(data.settings as SettingsConfig);
+        if (data.theme) setThemeSettings(data.theme as ThemeSettings);
+        if (Array.isArray(data.portfolioMetrics)) setPortfolioMetrics(sortSectionItems(data.portfolioMetrics) as PortfolioMetricItem[]);
+        if (meta.updatedAtIso) {
+          setLastCloudSyncIso((prev) => (!prev || meta.updatedAtIso > prev ? meta.updatedAtIso : prev));
+        }
+      },
+      onError: (docId, err) => {
+        setCloudError({ code: err.code, message: err.message, section: docId });
+      },
+    });
+
     const handleDataUpdate = () => {
-      fetchAllData();
       fetchNotifications();
     };
 
@@ -313,6 +520,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     }
 
     return () => {
+      unsubProfile();
+      unsubSections();
       window.removeEventListener('cms-data-updated', handleDataUpdate);
       window.removeEventListener('storage', handleDataUpdate);
       window.removeEventListener('message', handleMessage);
@@ -358,9 +567,16 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     }
   };
 
+  // Helper to generate unique numeric IDs safely when creating items offline or on serverless
+  const nextItemId = (list: { id?: number }[]) => {
+    const maxId = list.reduce((acc, item) => Math.max(acc, Number(item?.id || 0)), 0);
+    return Math.max(maxId + 1, Date.now());
+  };
+
   // Project CRUD
   const handleAddProject = async (proj: Omit<ProjectItem, 'id'>) => {
     if (checkDemoRestriction('Add Project')) return;
+    let created: ProjectItem = { ...proj, id: nextItemId(projects), displayOrder: projects.length + 1 } as ProjectItem;
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -368,84 +584,65 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(proj)
       });
       if (res.ok) {
-        const created = await res.json();
-        setProjects(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Successfully committed project "${proj.title}" to database.`, 'success');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error inserting project into database.', 'error');
-    }
+    } catch {}
+    const nextList = [...projects, created];
+    setProjects(nextList);
+    await publishListSection('projects', nextList, 'Projects', `Added project "${proj.title}"`);
   };
 
   const handleUpdateProject = async (proj: ProjectItem) => {
     if (checkDemoRestriction('Update Project')) return;
     try {
-      const res = await fetch(`/api/projects/${proj.id}`, {
+      await fetch(`/api/projects/${proj.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(proj)
       });
-      if (res.ok) {
-        setProjects(prev => prev.map(p => p.id === proj.id ? proj : p));
-        notifyCmsUpdated();
-        triggerToast(`Updated project "${proj.title}" record in DB successfully.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error updating project.', 'error');
-    }
+    } catch {}
+    const nextList = projects.map(p => p.id === proj.id ? proj : p);
+    setProjects(nextList);
+    await publishListSection('projects', nextList, 'Projects', `Updated project "${proj.title}"`);
   };
 
   const handleDeleteProject = async (id: number) => {
     const target = projects.find(p => p.id === id);
     if (checkDemoRestriction('Delete Project')) return;
     try {
-      const res = await fetch(`/api/projects/${id}`, { 
+      await fetch(`/api/projects/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setProjects(prev => prev.filter(p => p.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Purged project record: "${target?.title}" from database.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error deleting project.', 'error');
-    }
+    } catch {}
+    const nextList = projects.filter(p => p.id !== id);
+    setProjects(nextList);
+    await publishListSection('projects', nextList, 'Projects', `Deleted project "${target?.title || id}"`);
   };
 
   const handleReorderProjects = async (reordered: ProjectItem[]) => {
     if (checkDemoRestriction('Reorder Projects')) return;
-    setProjects(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setProjects(normalized);
     try {
-      const res = await fetch('/api/projects/order', {
+      await fetch('/api/projects/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item, index) => ({
             id: item.id,
             displayOrder: index + 1
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed project priority hierarchy to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/projects');
-        setProjects(await freshRes.json());
-        triggerToast('Failed to save project display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/projects');
-      setProjects(await freshRes.json());
-      triggerToast('Network error saving project order.', 'error');
-    }
+    } catch {}
+    await publishListSection('projects', normalized, 'Projects', 'Saved project display order');
   };
 
   // Skills CRUD
   const handleAddSkill = async (skill: Omit<SkillItem, 'id'>) => {
     if (checkDemoRestriction('Add Skill')) return;
+    let created: SkillItem = { ...skill, id: nextItemId(skills), displayOrder: skills.length + 1 } as SkillItem;
     try {
       const res = await fetch('/api/skills', {
         method: 'POST',
@@ -453,80 +650,63 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(skill)
       });
       if (res.ok) {
-        const created = await res.json();
-        setSkills(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Registered skill competency "${skill.name}".`, 'success');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error adding skill.', 'error');
-    }
+    } catch {}
+    const nextList = [...skills, created];
+    setSkills(nextList);
+    await publishListSection('skills', nextList, 'Skills', `Added skill "${skill.name}"`);
   };
 
   const handleUpdateSkill = async (skill: SkillItem) => {
     if (checkDemoRestriction('Update Skill')) return;
     try {
-      const res = await fetch(`/api/skills/${skill.id}`, {
+      await fetch(`/api/skills/${skill.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(skill)
       });
-      if (res.ok) {
-        setSkills(prev => prev.map(s => s.id === skill.id ? skill : s));
-        notifyCmsUpdated();
-        triggerToast(`Updated competency metrics for "${skill.name}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error updating skill.', 'error');
-    }
+    } catch {}
+    const nextList = skills.map(s => s.id === skill.id ? skill : s);
+    setSkills(nextList);
+    await publishListSection('skills', nextList, 'Skills', `Updated skill "${skill.name}"`);
   };
 
   const handleDeleteSkill = async (id: number) => {
     const target = skills.find(s => s.id === id);
     if (checkDemoRestriction('Delete Skill')) return;
     try {
-      const res = await fetch(`/api/skills/${id}`, { 
+      await fetch(`/api/skills/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setSkills(prev => prev.filter(s => s.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Removed skill "${target?.name}" from curriculum log.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error deleting skill.', 'error');
-    }
+    } catch {}
+    const nextList = skills.filter(s => s.id !== id);
+    setSkills(nextList);
+    await publishListSection('skills', nextList, 'Skills', `Removed skill "${target?.name || id}"`);
   };
 
   const handleReorderSkills = async (reordered: SkillItem[]) => {
     if (checkDemoRestriction('Reorder Skills')) return;
-    setSkills(reordered);
+    const normalized = reordered.map((s, idx) => ({ ...s, displayOrder: idx + 1 }));
+    setSkills(normalized);
     try {
-      const res = await fetch('/api/skills/order', {
+      await fetch('/api/skills/order', {
         method: 'POST',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          orderedIds: reordered.map(s => s.id),
-          orders: reordered.map((s, idx) => ({ id: s.id, displayOrder: idx + 1 }))
+          orderedIds: normalized.map(s => s.id),
+          orders: normalized.map((s, idx) => ({ id: s.id, displayOrder: idx + 1 }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Skills display order saved to database.', 'success');
-      } else {
-        await fetchAllData();
-        triggerToast('Failed to save skills order.', 'error');
-      }
-    } catch (e) {
-      await fetchAllData();
-      triggerToast('Network error saving skills order.', 'error');
-    }
+    } catch {}
+    await publishListSection('skills', normalized, 'Skills', 'Saved skills display order');
   };
 
   // Certificates CRUD
   const handleAddCertificate = async (cert: Omit<CertificateItem, 'id'>) => {
     if (checkDemoRestriction('Add Certificate')) return;
+    let created: CertificateItem = { ...cert, id: nextItemId(certificates), displayOrder: certificates.length + 1 } as CertificateItem;
     try {
       const res = await fetch('/api/certificates', {
         method: 'POST',
@@ -534,84 +714,66 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(cert)
       });
       if (res.ok) {
-        const created = await res.json();
-        setCertificates(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Logged certification: "${cert.name}".`, 'success');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error logging certificate.', 'error');
-    }
+    } catch {}
+    const nextList = [...certificates, created];
+    setCertificates(nextList);
+    await publishListSection('certificates', nextList, 'Certificates', `Added certification "${cert.name}"`);
   };
 
   const handleUpdateCertificate = async (cert: CertificateItem) => {
     if (checkDemoRestriction('Update Certificate')) return;
     try {
-      const res = await fetch(`/api/certificates/${cert.id}`, {
+      await fetch(`/api/certificates/${cert.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(cert)
       });
-      if (res.ok) {
-        setCertificates(prev => prev.map(c => c.id === cert.id ? cert : c));
-        notifyCmsUpdated();
-        triggerToast(`Updated certificate attributes for "${cert.name}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error updating certificate.', 'error');
-    }
+    } catch {}
+    const nextList = certificates.map(c => c.id === cert.id ? cert : c);
+    setCertificates(nextList);
+    await publishListSection('certificates', nextList, 'Certificates', `Updated certificate "${cert.name}"`);
   };
 
   const handleDeleteCertificate = async (id: number) => {
     const target = certificates.find(c => c.id === id);
     if (checkDemoRestriction('Delete Certificate')) return;
     try {
-      const res = await fetch(`/api/certificates/${id}`, { 
+      await fetch(`/api/certificates/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setCertificates(prev => prev.filter(c => c.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Purged credentials record: "${target?.name}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error deleting certificate.', 'error');
-    }
+    } catch {}
+    const nextList = certificates.filter(c => c.id !== id);
+    setCertificates(nextList);
+    await publishListSection('certificates', nextList, 'Certificates', `Removed certificate "${target?.name || id}"`);
   };
 
   const handleReorderCertificates = async (reordered: CertificateItem[]) => {
     if (checkDemoRestriction('Reorder Certificates')) return;
-    setCertificates(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setCertificates(normalized);
     try {
-      const res = await fetch('/api/certificates/order', {
+      await fetch('/api/certificates/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item, index) => ({
             id: item.id,
             displayOrder: index + 1
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed certificates priority order to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/certificates');
-        setCertificates(await freshRes.json());
-        triggerToast('Failed to save certificate display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/certificates');
-      setCertificates(await freshRes.json());
-      triggerToast('Network error saving certificate order.', 'error');
-    }
+    } catch {}
+    await publishListSection('certificates', normalized, 'Certificates', 'Saved certificates display order');
   };
 
   // Tools & Technologies CRUD
   const handleAddTool = async (tool: Omit<ToolItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Tool')) return;
+    const nowIso = new Date().toISOString();
+    let created: ToolItem = { ...tool, id: nextItemId(tools), displayOrder: tools.length + 1, createdAt: nowIso, updatedAt: nowIso } as ToolItem;
     try {
       const res = await fetch('/api/tools', {
         method: 'POST',
@@ -619,116 +781,88 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(tool)
       });
       if (res.ok) {
-        const created = await res.json();
-        setTools(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Added tool "${tool.name}" to database.`, 'success');
-      } else {
-        triggerToast('Failed to save tool.', 'error');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error saving tool.', 'error');
-    }
+    } catch {}
+    const nextList = [...tools, created];
+    setTools(nextList);
+    await publishListSection('tools', nextList, 'Tools & Technologies', `Added tool "${tool.name}"`);
   };
 
   const handleUpdateTool = async (tool: ToolItem) => {
     if (checkDemoRestriction('Update Tool')) return;
     try {
-      const res = await fetch(`/api/tools/${tool.id}`, {
+      await fetch(`/api/tools/${tool.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(tool)
       });
-      if (res.ok) {
-        setTools(prev => prev.map(t => t.id === tool.id ? tool : t));
-        notifyCmsUpdated();
-        triggerToast(`Updated tool "${tool.name}" successfully.`, 'success');
-      } else {
-        triggerToast('Failed to update tool.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error updating tool.', 'error');
-    }
+    } catch {}
+    const nextList = tools.map(t => t.id === tool.id ? tool : t);
+    setTools(nextList);
+    await publishListSection('tools', nextList, 'Tools & Technologies', `Updated tool "${tool.name}"`);
   };
 
   const handleDeleteTool = async (id: number) => {
     const target = tools.find(t => t.id === id);
     if (checkDemoRestriction('Delete Tool')) return;
     try {
-      const res = await fetch(`/api/tools/${id}`, {
+      await fetch(`/api/tools/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setTools(prev => prev.filter(t => t.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Deleted tool "${target?.name || id}".`, 'success');
-      } else {
-        triggerToast('Failed to delete tool.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting tool.', 'error');
-    }
+    } catch {}
+    const nextList = tools.filter(t => t.id !== id);
+    setTools(nextList);
+    await publishListSection('tools', nextList, 'Tools & Technologies', `Deleted tool "${target?.name || id}"`);
   };
 
   const handleToggleToolVisibility = async (id: number, isVisible: boolean) => {
     if (checkDemoRestriction('Toggle Tool Visibility')) return;
     try {
-      const res = await fetch(`/api/tools/${id}/visibility`, {
+      await fetch(`/api/tools/${id}/visibility`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ isVisible })
       });
-      if (res.ok) {
-        setTools(prev => prev.map(t => t.id === id ? { ...t, isVisible } : t));
-        notifyCmsUpdated();
-        triggerToast(`Tool visibility toggled.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = tools.map(t => t.id === id ? { ...t, isVisible } : t);
+    setTools(nextList);
+    await publishListSection('tools', nextList, 'Tools & Technologies', 'Updated tool visibility');
   };
 
   const handleToggleToolFeatured = async (id: number, isFeatured: boolean) => {
     if (checkDemoRestriction('Toggle Tool Featured')) return;
     try {
-      const res = await fetch(`/api/tools/${id}/featured`, {
+      await fetch(`/api/tools/${id}/featured`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ isFeatured })
       });
-      if (res.ok) {
-        setTools(prev => prev.map(t => t.id === id ? { ...t, isFeatured } : t));
-        notifyCmsUpdated();
-        triggerToast(`Tool featured status toggled.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error toggling featured status.', 'error');
-    }
+    } catch {}
+    const nextList = tools.map(t => t.id === id ? { ...t, isFeatured } : t);
+    setTools(nextList);
+    await publishListSection('tools', nextList, 'Tools & Technologies', 'Updated tool featured status');
   };
 
   const handleReorderTools = async (reordered: ToolItem[]) => {
     if (checkDemoRestriction('Reorder Tools')) return;
-    setTools(reordered);
+    const normalized = reordered.map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    setTools(normalized);
     try {
       await fetch('/api/tools/order', {
         method: 'POST',
         headers: getJsonHeaders(),
-        body: JSON.stringify({ orderedIds: reordered.map(t => t.id) })
+        body: JSON.stringify({ orderedIds: normalized.map(t => t.id) })
       });
-      notifyCmsUpdated();
-      triggerToast('Tools display order saved.', 'success');
-    } catch (e) {
-      triggerToast('Error saving tool order.', 'error');
-    }
+    } catch {}
+    await publishListSection('tools', normalized, 'Tools & Technologies', 'Saved tools display order');
   };
 
   const handleAddAchievement = async (achievement: Omit<AchievementItem, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (checkDemoRestriction('Add Achievement')) {
-      const mockAch: AchievementItem = { ...achievement, id: Date.now() } as any;
-      setAchievements(prev => [...prev, mockAch]);
-      return;
-    }
+    if (checkDemoRestriction('Add Achievement')) return;
+    const nowIso = new Date().toISOString();
+    let created: AchievementItem = { ...achievement, id: nextItemId(achievements), displayOrder: achievements.length + 1, createdAt: nowIso, updatedAt: nowIso } as AchievementItem;
     try {
       const res = await fetch('/api/achievements', {
         method: 'POST',
@@ -736,130 +870,93 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(achievement)
       });
       if (res.ok) {
-        const created = await res.json();
-        setAchievements(prev => [...prev, created].sort((a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999)));
-        notifyCmsUpdated();
-        triggerToast(`Committed achievement "${achievement.title}" to portfolio index.`, 'success');
-      } else {
-        triggerToast('Failed to insert achievement record.', 'error');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error inserting achievement.', 'error');
-    }
+    } catch {}
+    const nextList = [...achievements, created].sort((a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999));
+    setAchievements(nextList);
+    await publishListSection('achievements', nextList, 'Achievements', `Added achievement "${achievement.title}"`);
   };
 
   const handleUpdateAchievement = async (achievement: AchievementItem) => {
     if (checkDemoRestriction('Update Achievement')) return;
     try {
-      const res = await fetch(`/api/achievements/${achievement.id}`, {
+      await fetch(`/api/achievements/${achievement.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(achievement)
       });
-      if (res.ok) {
-        setAchievements(prev => prev.map(a => a.id === achievement.id ? achievement : a));
-        notifyCmsUpdated();
-        triggerToast(`Updated achievement "${achievement.title}" successfully.`, 'success');
-      } else {
-        triggerToast('Failed to update achievement.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error updating achievement.', 'error');
-    }
+    } catch {}
+    const nextList = achievements.map(a => a.id === achievement.id ? achievement : a);
+    setAchievements(nextList);
+    await publishListSection('achievements', nextList, 'Achievements', `Updated achievement "${achievement.title}"`);
   };
 
   const handleDeleteAchievement = async (id: number) => {
     const target = achievements.find(a => a.id === id);
     if (checkDemoRestriction('Delete Achievement')) return;
     try {
-      const res = await fetch(`/api/achievements/${id}`, { 
+      await fetch(`/api/achievements/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setAchievements(prev => prev.filter(a => a.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Purged achievement record "${target?.title}" from repository.`, 'success');
-      } else {
-        triggerToast('Failed to delete achievement.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting achievement.', 'error');
-    }
+    } catch {}
+    const nextList = achievements.filter(a => a.id !== id);
+    setAchievements(nextList);
+    await publishListSection('achievements', nextList, 'Achievements', `Deleted achievement "${target?.title || id}"`);
   };
 
   const handleToggleAchievementVisibility = async (id: number, visibility: boolean) => {
     if (checkDemoRestriction('Toggle Achievement Visibility')) return;
     try {
-      const res = await fetch(`/api/achievements/${id}/visibility`, {
+      await fetch(`/api/achievements/${id}/visibility`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ visibility })
       });
-      if (res.ok) {
-        setAchievements(prev => prev.map(a => a.id === id ? { ...a, visibility } : a));
-        notifyCmsUpdated();
-        triggerToast(`Visibility toggled: ${visibility ? 'Published' : 'Draft'}`, 'success');
-      } else {
-        triggerToast('Failed to toggle visibility.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = achievements.map(a => a.id === id ? { ...a, visibility } : a);
+    setAchievements(nextList);
+    await publishListSection('achievements', nextList, 'Achievements', `Achievement ${visibility ? 'published' : 'moved to draft'}`);
   };
 
   const handleToggleAchievementFeatured = async (id: number, featured: boolean) => {
     if (checkDemoRestriction('Toggle Achievement Featured')) return;
     try {
-      const res = await fetch(`/api/achievements/${id}/featured`, {
+      await fetch(`/api/achievements/${id}/featured`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ featured })
       });
-      if (res.ok) {
-        setAchievements(prev => prev.map(a => a.id === id ? { ...a, featured } : a));
-        notifyCmsUpdated();
-        triggerToast(`Highlight toggled: ${featured ? 'Featured' : 'Standard'}`, 'success');
-      } else {
-        triggerToast('Failed to toggle featured status.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error toggling featured status.', 'error');
-    }
+    } catch {}
+    const nextList = achievements.map(a => a.id === id ? { ...a, featured } : a);
+    setAchievements(nextList);
+    await publishListSection('achievements', nextList, 'Achievements', `Achievement ${featured ? 'featured' : 'set to standard'}`);
   };
 
   const handleReorderAchievements = async (reordered: AchievementItem[]) => {
     if (checkDemoRestriction('Reorder Achievements')) return;
-    setAchievements(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setAchievements(normalized);
     try {
-      const res = await fetch('/api/achievements/order', {
+      await fetch('/api/achievements/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item, index) => ({
             id: item.id,
             displayOrder: index + 1
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed new display hierarchy order to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/achievements');
-        setAchievements(await freshRes.json());
-        triggerToast('Failed to save achievement display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/achievements');
-      setAchievements(await freshRes.json());
-      triggerToast('Error updating display order.', 'error');
-    }
+    } catch {}
+    await publishListSection('achievements', normalized, 'Achievements', 'Saved achievements display order');
   };
 
   // Experience CRUD
   const handleAddExperience = async (exp: Omit<ExperienceItem, 'id'>) => {
     if (checkDemoRestriction('Add Experience')) return;
+    let created: ExperienceItem = { ...exp, id: nextItemId(experiences), displayOrder: experiences.length + 1 } as ExperienceItem;
     try {
       const res = await fetch('/api/experiences', {
         method: 'POST',
@@ -867,84 +964,65 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(exp)
       });
       if (res.ok) {
-        const created = await res.json();
-        setExperiences(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Saved work experience at "${exp.company}".`, 'success');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error logging experience.', 'error');
-    }
+    } catch {}
+    const nextList = [...experiences, created];
+    setExperiences(nextList);
+    await publishListSection('experience', nextList, 'Experience', `Saved work experience at "${exp.company}"`);
   };
 
   const handleUpdateExperience = async (exp: ExperienceItem) => {
     if (checkDemoRestriction('Update Experience')) return;
     try {
-      const res = await fetch(`/api/experiences/${exp.id}`, {
+      await fetch(`/api/experiences/${exp.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(exp)
       });
-      if (res.ok) {
-        setExperiences(prev => prev.map(e => e.id === exp.id ? exp : e));
-        notifyCmsUpdated();
-        triggerToast(`Updated professional milestone details at "${exp.company}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error updating experience.', 'error');
-    }
+    } catch {}
+    const nextList = experiences.map(e => e.id === exp.id ? exp : e);
+    setExperiences(nextList);
+    await publishListSection('experience', nextList, 'Experience', `Updated experience at "${exp.company}"`);
   };
 
   const handleDeleteExperience = async (id: number) => {
     const target = experiences.find(e => e.id === id);
     if (checkDemoRestriction('Delete Experience')) return;
     try {
-      const res = await fetch(`/api/experiences/${id}`, { 
+      await fetch(`/api/experiences/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setExperiences(prev => prev.filter(e => e.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Deleted experience record for "${target?.company}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error deleting experience.', 'error');
-    }
+    } catch {}
+    const nextList = experiences.filter(e => e.id !== id);
+    setExperiences(nextList);
+    await publishListSection('experience', nextList, 'Experience', `Deleted experience at "${target?.company || id}"`);
   };
 
   const handleReorderExperiences = async (reordered: ExperienceItem[]) => {
     if (checkDemoRestriction('Reorder Experience')) return;
-    setExperiences(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setExperiences(normalized);
     try {
-      const res = await fetch('/api/experiences/order', {
+      await fetch('/api/experiences/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item, index) => ({
             id: item.id,
             displayOrder: index + 1
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed experience priority order to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/experiences');
-        setExperiences(await freshRes.json());
-        triggerToast('Failed to save experience display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/experiences');
-      setExperiences(await freshRes.json());
-      triggerToast('Network error saving experience order.', 'error');
-    }
+    } catch {}
+    await publishListSection('experience', normalized, 'Experience', 'Saved experience display order');
   };
 
   // Education CRUD
   const handleAddEducation = async (edu: Omit<EducationItem, 'id'>) => {
     if (checkDemoRestriction('Add Education')) return;
+    let created: EducationItem = { ...edu, id: nextItemId(education), displayOrder: education.length + 1 } as EducationItem;
     try {
       const res = await fetch('/api/education', {
         method: 'POST',
@@ -952,79 +1030,59 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(edu)
       });
       if (res.ok) {
-        const created = await res.json();
-        setEducation(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Logged academic degrees at "${edu.institution}".`, 'success');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error adding education academic record.', 'error');
-    }
+    } catch {}
+    const nextList = [...education, created];
+    setEducation(nextList);
+    await publishListSection('education', nextList, 'Education', `Added education at "${edu.institution}"`);
   };
 
   const handleUpdateEducation = async (edu: EducationItem) => {
     if (checkDemoRestriction('Update Education')) return;
     try {
-      const res = await fetch(`/api/education/${edu.id}`, {
+      await fetch(`/api/education/${edu.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(edu)
       });
-      if (res.ok) {
-        setEducation(prev => prev.map(e => e.id === edu.id ? edu : e));
-        notifyCmsUpdated();
-        triggerToast(`Updated academic credentials record for "${edu.institution}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error updating education.', 'error');
-    }
+    } catch {}
+    const nextList = education.map(e => e.id === edu.id ? edu : e);
+    setEducation(nextList);
+    await publishListSection('education', nextList, 'Education', `Updated education at "${edu.institution}"`);
   };
 
   const handleDeleteEducation = async (id: number) => {
     const target = education.find(e => e.id === id);
     if (checkDemoRestriction('Delete Education')) return;
     try {
-      const res = await fetch(`/api/education/${id}`, { 
+      await fetch(`/api/education/${id}`, { 
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setEducation(prev => prev.filter(e => e.id !== id));
-        notifyCmsUpdated();
-        triggerToast(`Purged academic records for "${target?.institution}".`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error deleting education.', 'error');
-    }
+    } catch {}
+    const nextList = education.filter(e => e.id !== id);
+    setEducation(nextList);
+    await publishListSection('education', nextList, 'Education', `Deleted education at "${target?.institution || id}"`);
   };
 
   const handleReorderEducation = async (reordered: EducationItem[]) => {
     if (checkDemoRestriction('Reorder Education')) return;
-    setEducation(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setEducation(normalized);
     try {
-      const res = await fetch('/api/education/order', {
+      await fetch('/api/education/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item, index) => ({
             id: item.id,
             displayOrder: index + 1
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed academic education priority order to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/education');
-        setEducation(await freshRes.json());
-        triggerToast('Failed to save education display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/education');
-      setEducation(await freshRes.json());
-      triggerToast('Network error saving education order.', 'error');
-    }
+    } catch {}
+    await publishListSection('education', normalized, 'Education', 'Saved education display order');
   };
 
   // Messages CRUD
@@ -1079,6 +1137,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Social Links CRUD Handlers
   const handleAddSocialLink = async (social: Omit<SocialLinkItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Social Link')) return;
+    let created: SocialLinkItem = {
+      ...social,
+      id: nextItemId(socialLinks),
+      displayOrder: (social as any).displayOrder ?? socialLinks.length + 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as SocialLinkItem;
     try {
       const res = await fetch('/api/social-links', {
         method: 'POST',
@@ -1086,21 +1151,17 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(social)
       });
       if (res.ok) {
-        const created = await res.json();
-        setSocialLinks(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Added social link for platform "${social.platform}".`, 'success');
-      } else {
-        const errData = await res.json();
-        triggerToast(errData.error || 'Failed to add social link.', 'error');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error inserting social link.', 'error');
-    }
+    } catch {}
+    const nextList = [...socialLinks, created];
+    setSocialLinks(nextList);
+    await publishContactSection({ socialLinks: nextList }, 'Social Links', `Added social link for "${social.platform}"`);
   };
 
   const handleUpdateSocialLink = async (social: SocialLinkItem) => {
     if (checkDemoRestriction('Update Social Link')) return;
+    let updated: SocialLinkItem = { ...social, updatedAt: new Date().toISOString() };
     try {
       const res = await fetch(`/api/social-links/${social.id}`, {
         method: 'PUT',
@@ -1108,40 +1169,30 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(social)
       });
       if (res.ok) {
-        const updated = await res.json();
-        setSocialLinks(prev => prev.map(s => s.id === social.id ? updated : s));
-        notifyCmsUpdated();
-        triggerToast(`Updated social link details for "${social.platform}".`, 'success');
-      } else {
-        const errData = await res.json();
-        triggerToast(errData.error || 'Failed to update social link.', 'error');
+        updated = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error updating social link.', 'error');
-    }
+    } catch {}
+    const nextList = socialLinks.map(s => s.id === social.id ? updated : s);
+    setSocialLinks(nextList);
+    await publishContactSection({ socialLinks: nextList }, 'Social Links', `Updated social link for "${social.platform}"`);
   };
 
   const handleDeleteSocialLink = async (id: number) => {
     if (checkDemoRestriction('Delete Social Link')) return;
     try {
-      const res = await fetch(`/api/social-links/${id}`, { 
+      await fetch(`/api/social-links/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setSocialLinks(prev => prev.filter(s => s.id !== id));
-        notifyCmsUpdated();
-        triggerToast('Removed social link from database.', 'success');
-      } else {
-        triggerToast('Failed to delete social link.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting social link.', 'error');
-    }
+    } catch {}
+    const nextList = socialLinks.filter(s => s.id !== id);
+    setSocialLinks(nextList);
+    await publishContactSection({ socialLinks: nextList }, 'Social Links', 'Removed social link');
   };
 
   const handleToggleSocialLinkVisibility = async (id: number, isVisible: boolean) => {
     if (checkDemoRestriction('Toggle Social Link Visibility')) return;
+    let updated: SocialLinkItem | null = null;
     try {
       const res = await fetch(`/api/social-links/${id}/visibility`, {
         method: 'PATCH',
@@ -1149,114 +1200,95 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify({ isVisible })
       });
       if (res.ok) {
-        const updated = await res.json();
-        setSocialLinks(prev => prev.map(s => s.id === id ? updated : s));
-        notifyCmsUpdated();
-        triggerToast(`Social link visibility toggled to ${isVisible ? 'Visible' : 'Hidden'}.`, 'success');
-      } else {
-        triggerToast('Failed to toggle visibility.', 'error');
+        updated = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = socialLinks.map(s => s.id === id ? (updated || { ...s, isVisible }) : s);
+    setSocialLinks(nextList);
+    await publishContactSection(
+      { socialLinks: nextList },
+      'Social Links',
+      `Social link set to ${isVisible ? 'Visible' : 'Hidden'}`
+    );
   };
 
   const handleReorderSocialLinks = async (reorderedList: SocialLinkItem[]) => {
     if (checkDemoRestriction('Reorder Social Links')) return;
-    setSocialLinks(reorderedList);
+    const normalized = reorderedList.map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    setSocialLinks(normalized);
     try {
-      const res = await fetch('/api/social-links/order', {
+      await fetch('/api/social-links/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reorderedList.map((item, idx) => ({ id: item.id, displayOrder: idx + 1 }))
+          order: normalized.map((item) => ({ id: item.id, displayOrder: item.displayOrder }))
         })
       });
-      if (!res.ok) {
-        const freshRes = await fetch('/api/social-links', { headers: getAuthHeader() });
-        setSocialLinks(await freshRes.json());
-        triggerToast('Failed to save display order.', 'error');
-      } else {
-        notifyCmsUpdated();
-        triggerToast('Successfully persisted social links order.', 'success');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/social-links', { headers: getAuthHeader() });
-      setSocialLinks(await freshRes.json());
-      triggerToast('Error updating order.', 'error');
-    }
+    } catch {}
+    await publishContactSection({ socialLinks: normalized }, 'Social Links', 'Saved social links display order');
   };
 
   // Coding Profiles CRUD Handlers
-  const handleAddCodingProfile = async (profile: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const handleAddCodingProfile = async (profileItem: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Coding Profile')) return;
+    let created: CodingProfileItem = {
+      ...profileItem,
+      id: nextItemId(codingProfiles),
+      displayOrder: profileItem.displayOrder ?? codingProfiles.length + 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as CodingProfileItem;
     try {
       const res = await fetch('/api/coding-profiles', {
         method: 'POST',
         headers: getJsonHeaders(),
-        body: JSON.stringify(profile)
+        body: JSON.stringify(profileItem)
       });
       if (res.ok) {
-        const created = await res.json();
-        setCodingProfiles(prev => [...prev, created].sort((a, b) => a.displayOrder - b.displayOrder));
-        notifyCmsUpdated();
-        triggerToast(`Added coding profile for ${profile.displayName}.`, 'success');
-      } else {
-        const err = await res.json();
-        triggerToast(err.error || 'Failed to add coding profile.', 'error');
-        throw new Error(err.error || 'Failed to add coding profile.');
+        created = await res.json();
       }
-    } catch (e: any) {
-      triggerToast(e.message || 'Error creating coding profile.', 'error');
-      throw e;
-    }
+    } catch {}
+    const nextList = [...codingProfiles, created].sort((a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999));
+    setCodingProfiles(nextList);
+    await publishListSection('coding_profiles', nextList, 'Coding Profiles', `Added coding profile for ${profileItem.displayName}`);
   };
 
-  const handleUpdateCodingProfile = async (profile: CodingProfileItem) => {
+  const handleUpdateCodingProfile = async (profileItem: CodingProfileItem) => {
     if (checkDemoRestriction('Update Coding Profile')) return;
+    let updated: CodingProfileItem = { ...profileItem, updatedAt: new Date().toISOString() };
     try {
-      const res = await fetch(`/api/coding-profiles/${profile.id}`, {
+      const res = await fetch(`/api/coding-profiles/${profileItem.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
-        body: JSON.stringify(profile)
+        body: JSON.stringify(profileItem)
       });
       if (res.ok) {
-        const updated = await res.json();
-        setCodingProfiles(prev => prev.map(p => p.id === profile.id ? updated : p).sort((a, b) => a.displayOrder - b.displayOrder));
-        notifyCmsUpdated();
-        triggerToast(`Updated coding profile for ${profile.displayName}.`, 'success');
-      } else {
-        const err = await res.json();
-        triggerToast(err.error || 'Failed to update coding profile.', 'error');
-        throw new Error(err.error || 'Failed to update coding profile.');
+        updated = await res.json();
       }
-    } catch (e: any) {
-      triggerToast(e.message || 'Error updating coding profile.', 'error');
-      throw e;
-    }
+    } catch {}
+    const nextList = codingProfiles
+      .map(p => p.id === profileItem.id ? updated : p)
+      .sort((a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999));
+    setCodingProfiles(nextList);
+    await publishListSection('coding_profiles', nextList, 'Coding Profiles', `Updated coding profile for ${profileItem.displayName}`);
   };
 
   const handleDeleteCodingProfile = async (id: number) => {
     if (checkDemoRestriction('Delete Coding Profile')) return;
     try {
-      const res = await fetch(`/api/coding-profiles/${id}`, {
+      await fetch(`/api/coding-profiles/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setCodingProfiles(prev => prev.filter(p => p.id !== id));
-        notifyCmsUpdated();
-        triggerToast('Removed coding profile from database.', 'success');
-      } else {
-        triggerToast('Failed to delete coding profile.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting coding profile.', 'error');
-    }
+    } catch {}
+    const nextList = codingProfiles.filter(p => p.id !== id);
+    setCodingProfiles(nextList);
+    await publishListSection('coding_profiles', nextList, 'Coding Profiles', 'Removed coding profile');
   };
 
   const handleToggleCodingProfileVisibility = async (id: number, visible: boolean) => {
     if (checkDemoRestriction('Toggle Coding Profile Visibility')) return;
+    let updated: CodingProfileItem | null = null;
     try {
       const res = await fetch(`/api/coding-profiles/${id}/visibility`, {
         method: 'PATCH',
@@ -1264,89 +1296,70 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify({ visible })
       });
       if (res.ok) {
-        const updated = await res.json();
-        setCodingProfiles(prev => prev.map(p => p.id === id ? updated : p));
-        notifyCmsUpdated();
-        triggerToast(`Toggled visibility of coding profile.`, 'success');
-      } else {
-        triggerToast('Failed to toggle visibility.', 'error');
+        updated = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = codingProfiles.map(p => p.id === id ? (updated || { ...p, visible }) : p);
+    setCodingProfiles(nextList);
+    await publishListSection('coding_profiles', nextList, 'Coding Profiles', 'Toggled coding profile visibility');
   };
 
   const handleReorderCodingProfiles = async (reorderedList: CodingProfileItem[]) => {
     if (checkDemoRestriction('Reorder Coding Profiles')) return;
-    setCodingProfiles(reorderedList);
+    const normalized = reorderedList.map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    setCodingProfiles(normalized);
     try {
-      const res = await fetch('/api/coding-profiles/order', {
+      await fetch('/api/coding-profiles/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reorderedList.map((item, idx) => ({ id: item.id, displayOrder: idx + 1 }))
+          order: normalized.map((item) => ({ id: item.id, displayOrder: item.displayOrder }))
         })
       });
-      if (!res.ok) {
-        const freshRes = await fetch('/api/coding-profiles', { headers: getAuthHeader() });
-        setCodingProfiles(await freshRes.json());
-        triggerToast('Failed to save coding profiles order.', 'error');
-      } else {
-        notifyCmsUpdated();
-        triggerToast('Successfully persisted coding profiles display order.', 'success');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/coding-profiles', { headers: getAuthHeader() });
-      setCodingProfiles(await freshRes.json());
-      triggerToast('Error updating coding profiles order.', 'error');
-    }
+    } catch {}
+    await publishListSection('coding_profiles', normalized, 'Coding Profiles', 'Saved coding profiles display order');
   };
 
   // Settings Save
   const handleSaveSettings = async (cfg: SettingsConfig) => {
     if (checkDemoRestriction('Save Settings')) return;
     try {
-      const res = await fetch('/api/settings', {
+      await fetch('/api/settings', {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(cfg)
       });
-      if (res.ok) {
-        setSettings(cfg);
-        notifyCmsUpdated();
-        triggerToast("Saved welcome screen, SEO settings, and system controls.", 'success');
-      }
-    } catch (e) {
-      triggerToast('Error saving settings.', 'error');
-    }
+    } catch {}
+    setSettings(cfg);
+    await publishContactSection({ settings: cfg }, 'Settings', 'Saved welcome screen, SEO settings, and system controls');
   };
 
   // Footer Save
   const handleSaveFooter = async (footerData: any) => {
     if (checkDemoRestriction('Save Footer')) return;
+    let nextFooter = footerData;
     try {
       const res = await fetch('/api/footer', {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(footerData)
       });
-
       if (res.ok) {
-        const updated = await res.json();
-        setFooter(updated);
-        notifyCmsUpdated();
-        triggerToast("Committed footer configurations and contact highlights.", 'success');
-      } else {
-        triggerToast('Failed to save footer settings.', 'error');
+        nextFooter = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error saving footer settings.', 'error');
-    }
+    } catch {}
+    setFooter(nextFooter);
+    await publishContactSection({ footer: nextFooter }, 'Footer & Contact', 'Saved footer configurations and contact highlights');
   };
 
   // Footer Social Links CRUD Handlers
   const handleAddFooterSocialLink = async (social: Omit<FooterSocialLinkItem, 'id'>) => {
     if (checkDemoRestriction('Add Footer Social Link')) return;
+    let created: FooterSocialLinkItem = {
+      ...social,
+      id: nextItemId(footerSocialLinks),
+      displayOrder: social.displayOrder ?? footerSocialLinks.length + 1,
+    } as FooterSocialLinkItem;
     try {
       const res = await fetch('/api/footer/social-links', {
         method: 'POST',
@@ -1354,21 +1367,17 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(social)
       });
       if (res.ok) {
-        const created = await res.json();
-        setFooterSocialLinks(prev => [...prev, created]);
-        notifyCmsUpdated();
-        triggerToast(`Added footer social link for "${social.platform}".`, 'success');
-      } else {
-        const errData = await res.json();
-        triggerToast(errData.error || 'Failed to add footer social link.', 'error');
+        created = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error inserting footer social link.', 'error');
-    }
+    } catch {}
+    const nextList = [...footerSocialLinks, created];
+    setFooterSocialLinks(nextList);
+    await publishContactSection({ footerSocialLinks: nextList }, 'Footer Social Links', `Added footer social link for "${social.platform}"`);
   };
 
   const handleUpdateFooterSocialLink = async (social: FooterSocialLinkItem) => {
     if (checkDemoRestriction('Update Footer Social Link')) return;
+    let updated: FooterSocialLinkItem = social;
     try {
       const res = await fetch(`/api/footer/social-links/${social.id}`, {
         method: 'PUT',
@@ -1376,40 +1385,30 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(social)
       });
       if (res.ok) {
-        const updated = await res.json();
-        setFooterSocialLinks(prev => prev.map(s => s.id === social.id ? updated : s));
-        notifyCmsUpdated();
-        triggerToast(`Updated footer social link details for "${social.platform}".`, 'success');
-      } else {
-        const errData = await res.json();
-        triggerToast(errData.error || 'Failed to update footer social link.', 'error');
+        updated = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error updating footer social link.', 'error');
-    }
+    } catch {}
+    const nextList = footerSocialLinks.map(s => s.id === social.id ? updated : s);
+    setFooterSocialLinks(nextList);
+    await publishContactSection({ footerSocialLinks: nextList }, 'Footer Social Links', `Updated footer social link for "${social.platform}"`);
   };
 
   const handleDeleteFooterSocialLink = async (id: number) => {
     if (checkDemoRestriction('Delete Footer Social Link')) return;
     try {
-      const res = await fetch(`/api/footer/social-links/${id}`, { 
+      await fetch(`/api/footer/social-links/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
-      if (res.ok) {
-        setFooterSocialLinks(prev => prev.filter(s => s.id !== id));
-        notifyCmsUpdated();
-        triggerToast('Removed footer social link from database.', 'success');
-      } else {
-        triggerToast('Failed to delete footer social link.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting footer social link.', 'error');
-    }
+    } catch {}
+    const nextList = footerSocialLinks.filter(s => s.id !== id);
+    setFooterSocialLinks(nextList);
+    await publishContactSection({ footerSocialLinks: nextList }, 'Footer Social Links', 'Removed footer social link');
   };
 
   const handleToggleFooterSocialLinkVisibility = async (id: number, isVisible: boolean) => {
     if (checkDemoRestriction('Toggle Footer Social Link Visibility')) return;
+    let updated: FooterSocialLinkItem | null = null;
     try {
       const res = await fetch(`/api/footer/social-links/${id}/visibility`, {
         method: 'PATCH',
@@ -1417,87 +1416,67 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify({ isVisible })
       });
       if (res.ok) {
-        const updated = await res.json();
-        setFooterSocialLinks(prev => prev.map(s => s.id === id ? updated : s));
-        notifyCmsUpdated();
-        triggerToast(`Footer social link visibility toggled to ${isVisible ? 'Visible' : 'Hidden'}.`, 'success');
-      } else {
-        triggerToast('Failed to toggle visibility.', 'error');
+        updated = await res.json();
       }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = footerSocialLinks.map(s => s.id === id ? (updated || { ...s, isVisible }) : s);
+    setFooterSocialLinks(nextList);
+    await publishContactSection(
+      { footerSocialLinks: nextList },
+      'Footer Social Links',
+      `Footer social link set to ${isVisible ? 'Visible' : 'Hidden'}`
+    );
   };
 
   const handleReorderFooterSocialLinks = async (reorderedList: FooterSocialLinkItem[]) => {
     if (checkDemoRestriction('Reorder Footer Social Links')) return;
-    setFooterSocialLinks(reorderedList);
+    const normalized = reorderedList.map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    setFooterSocialLinks(normalized);
     try {
-      const res = await fetch('/api/footer/social-links/order', {
+      await fetch('/api/footer/social-links/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reorderedList.map((item, idx) => ({ id: item.id, displayOrder: idx + 1 }))
+          order: normalized.map((item) => ({ id: item.id, displayOrder: item.displayOrder }))
         })
       });
-      if (!res.ok) {
-        const freshRes = await fetch('/api/footer/social-links', { headers: getAuthHeader() });
-        setFooterSocialLinks(await freshRes.json());
-        triggerToast('Failed to save footer display order.', 'error');
-      } else {
-        notifyCmsUpdated();
-        triggerToast('Successfully persisted footer social links order.', 'success');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/footer/social-links', { headers: getAuthHeader() });
-      setFooterSocialLinks(await freshRes.json());
-      triggerToast('Error updating order.', 'error');
-    }
+    } catch {}
+    await publishContactSection({ footerSocialLinks: normalized }, 'Footer Social Links', 'Saved footer social links order');
   };
 
   // Theme & Appearance Customizer Handlers
   const handleSaveTheme = async (updatedTheme: ThemeSettings) => {
     if (checkDemoRestriction('Save Theme')) return;
+    let nextTheme = updatedTheme;
     try {
       const res = await fetch('/api/theme', {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(updatedTheme)
       });
-
       if (res.ok) {
-        const data = await res.json();
-        setThemeSettings(data);
-        notifyCmsUpdated();
-        triggerToast("Theme modifications saved and published.", 'success');
-      } else {
-        triggerToast("Unauthorized access. Admin credentials required to modify theme assets.", 'error');
+        nextTheme = await res.json();
       }
-    } catch (e) {
-      triggerToast('Failed to save theme modifications.', 'error');
-    }
+    } catch {}
+    setThemeSettings(nextTheme);
+    await publishContactSection({ theme: nextTheme }, 'Theme & Appearance', 'Theme modifications saved and published');
   };
 
   const handleResetTheme = async () => {
     if (checkDemoRestriction('Reset Theme')) return;
+    let nextTheme = initialThemeSettings;
     try {
       const res = await fetch('/api/theme', {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(initialThemeSettings)
       });
-
       if (res.ok) {
-        const data = await res.json();
-        setThemeSettings(data);
-        notifyCmsUpdated();
-        triggerToast("Successfully restored standard design template.", 'success');
-      } else {
-        triggerToast("Unauthorized access. Admin credentials required.", 'error');
+        nextTheme = await res.json();
       }
-    } catch (e) {
-      triggerToast('Failed to restore theme configuration.', 'error');
-    }
+    } catch {}
+    setThemeSettings(nextTheme);
+    await publishContactSection({ theme: nextTheme }, 'Theme & Appearance', 'Restored standard design template');
   };
 
   // Global Sync handler
@@ -1518,6 +1497,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Portfolio Metrics CRUD Handlers
   const handleAddPortfolioMetric = async (metric: Omit<PortfolioMetricItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Metric')) return;
+    let created: PortfolioMetricItem = {
+      ...metric,
+      id: nextItemId(portfolioMetrics),
+      displayOrder: metric.displayOrder ?? portfolioMetrics.length + 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as PortfolioMetricItem;
     try {
       const res = await fetch('/api/portfolio-metrics', {
         method: 'POST',
@@ -1525,124 +1511,100 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(metric)
       });
       if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      } else {
-        triggerToast('Failed to add metric', 'error');
+        const data = await res.json();
+        if (data?.id) created = data;
       }
-    } catch (e) {
-      triggerToast('Error adding metric', 'error');
-    }
+    } catch {}
+    const nextList = [...portfolioMetrics, created];
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', `Added metric "${metric.title}"`);
   };
 
   const handleUpdatePortfolioMetric = async (metric: PortfolioMetricItem) => {
     if (checkDemoRestriction('Update Metric')) return;
     try {
-      const res = await fetch(`/api/portfolio-metrics/${metric.id}`, {
+      await fetch(`/api/portfolio-metrics/${metric.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(metric)
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      } else {
-        triggerToast('Failed to update metric', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error updating metric', 'error');
-    }
+    } catch {}
+    const nextList = portfolioMetrics.map(m => m.id === metric.id ? { ...metric, updatedAt: new Date().toISOString() } : m);
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', `Updated metric "${metric.title}"`);
   };
 
   const handleDeletePortfolioMetric = async (id: number) => {
     if (checkDemoRestriction('Delete Metric')) return;
     try {
-      const res = await fetch(`/api/portfolio-metrics/${id}`, {
+      await fetch(`/api/portfolio-metrics/${id}`, {
         method: 'DELETE',
         headers: getJsonHeaders()
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      } else {
-        triggerToast('Failed to delete metric', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting metric', 'error');
-    }
+    } catch {}
+    const nextList = portfolioMetrics.filter(m => m.id !== id);
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', 'Deleted portfolio metric');
   };
 
   const handleBulkDeletePortfolioMetrics = async (ids: number[]) => {
     if (checkDemoRestriction('Bulk Delete Metrics')) return;
     try {
-      const res = await fetch('/api/portfolio-metrics/bulk-delete', {
+      await fetch('/api/portfolio-metrics/bulk-delete', {
         method: 'POST',
         headers: getJsonHeaders(),
         body: JSON.stringify({ ids })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      }
-    } catch (e) {
-      triggerToast('Error bulk deleting metrics', 'error');
-    }
+    } catch {}
+    const idSet = new Set(ids);
+    const nextList = portfolioMetrics.filter(m => !idSet.has(m.id));
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', `Removed ${ids.length} metric(s)`);
   };
 
   const handleBulkVisibilityPortfolioMetrics = async (ids: number[], visible: boolean) => {
     if (checkDemoRestriction('Update Metrics Visibility')) return;
     try {
-      const res = await fetch('/api/portfolio-metrics/bulk-visibility', {
+      await fetch('/api/portfolio-metrics/bulk-visibility', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ ids, visible })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      }
-    } catch (e) {
-      triggerToast('Error updating metrics visibility', 'error');
-    }
+    } catch {}
+    const idSet = new Set(ids);
+    const nextList = portfolioMetrics.map(m => idSet.has(m.id) ? { ...m, visible } : m);
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', 'Updated metrics visibility');
   };
 
   const handleToggleVisibilityPortfolioMetric = async (id: number, visible: boolean) => {
     if (checkDemoRestriction('Toggle Metric Visibility')) return;
     try {
-      const res = await fetch(`/api/portfolio-metrics/${id}/visibility`, {
+      await fetch(`/api/portfolio-metrics/${id}/visibility`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ visible })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      } else {
-        triggerToast('Failed to toggle visibility', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error toggling visibility', 'error');
-    }
+    } catch {}
+    const nextList = portfolioMetrics.map(m => m.id === id ? { ...m, visible } : m);
+    setPortfolioMetrics(nextList);
+    await publishContactSection({ portfolioMetrics: nextList }, 'Portfolio Metrics', 'Updated metric visibility');
   };
 
   const handleReorderPortfolioMetrics = async (orderedMetrics: PortfolioMetricItem[]) => {
     if (checkDemoRestriction('Reorder Metrics')) return;
-    setPortfolioMetrics(orderedMetrics);
+    const normalized = orderedMetrics.map((m, idx) => ({ ...m, displayOrder: idx + 1 }));
+    setPortfolioMetrics(normalized);
     try {
-      const res = await fetch('/api/portfolio-metrics/order', {
+      await fetch('/api/portfolio-metrics/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: orderedMetrics.map((m, idx) => ({ id: m.id, displayOrder: idx + 1 }))
+          order: normalized.map((m) => ({ id: m.id, displayOrder: m.displayOrder }))
         })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      }
-    } catch (e) {
-      triggerToast('Error reordering metrics', 'error');
-    }
+    } catch {}
+    await publishContactSection({ portfolioMetrics: normalized }, 'Portfolio Metrics', 'Saved portfolio metrics order');
   };
 
   const handleDuplicatePortfolioMetric = async (id: number) => {
@@ -1659,6 +1621,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Testimonials CRUD Handlers
   const handleAddTestimonial = async (item: Omit<TestimonialItem, 'id' | 'createdAt'>) => {
     if (checkDemoRestriction('Add Testimonial')) return;
+    let created: TestimonialItem = {
+      ...item,
+      id: nextItemId(testimonials),
+      displayOrder: item.displayOrder ?? testimonials.length + 1,
+      createdAt: new Date().toISOString(),
+    } as TestimonialItem;
     try {
       const res = await fetch('/api/testimonials', {
         method: 'POST',
@@ -1666,96 +1634,88 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(item)
       });
       if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Testimonial added successfully!', 'success');
-      } else {
-        triggerToast('Failed to add testimonial.', 'error');
+        const data = await res.json();
+        if (data?.id) created = data;
       }
-    } catch (e) {
-      triggerToast('Error adding testimonial.', 'error');
-    }
+    } catch {}
+    const nextList = [...testimonials, created];
+    setTestimonials(nextList);
+    await publishListSection('testimonials', nextList, 'Testimonials', 'Added testimonial');
   };
 
   const handleUpdateTestimonial = async (item: TestimonialItem) => {
     if (checkDemoRestriction('Update Testimonial')) return;
     try {
-      const res = await fetch(`/api/testimonials/${item.id}`, {
+      await fetch(`/api/testimonials/${item.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(item)
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Testimonial updated successfully!', 'success');
-      } else {
-        triggerToast('Failed to update testimonial.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error updating testimonial.', 'error');
-    }
+    } catch {}
+    const nextList = testimonials.map(t => t.id === item.id ? item : t);
+    setTestimonials(nextList);
+    await publishListSection('testimonials', nextList, 'Testimonials', 'Updated testimonial');
   };
 
   const handleDeleteTestimonial = async (id: number) => {
     if (checkDemoRestriction('Delete Testimonial')) return;
     try {
-      const res = await fetch(`/api/testimonials/${id}`, {
+      await fetch(`/api/testimonials/${id}`, {
         method: 'DELETE',
         headers: getJsonHeaders()
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Testimonial deleted.', 'success');
-      } else {
-        triggerToast('Failed to delete testimonial.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting testimonial.', 'error');
-    }
+    } catch {}
+    const nextList = testimonials.filter(t => t.id !== id);
+    setTestimonials(nextList);
+    await publishListSection('testimonials', nextList, 'Testimonials', 'Deleted testimonial');
   };
 
   const handleToggleTestimonialVisibility = async (id: number, isVisible: boolean) => {
     if (checkDemoRestriction('Toggle Testimonial Visibility')) return;
     try {
-      const res = await fetch(`/api/testimonials/${id}/visibility`, {
+      await fetch(`/api/testimonials/${id}/visibility`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ isVisible })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      }
-    } catch (e) {
-      triggerToast('Error toggling visibility.', 'error');
-    }
+    } catch {}
+    const nextList = testimonials.map(t => t.id === id ? { ...t, isVisible } : t);
+    setTestimonials(nextList);
+    await publishListSection(
+      'testimonials',
+      nextList,
+      'Testimonials',
+      `Testimonial set to ${isVisible ? 'Visible' : 'Hidden'}`
+    );
   };
 
   const handleReorderTestimonials = async (ordered: TestimonialItem[]) => {
     if (checkDemoRestriction('Reorder Testimonials')) return;
-    setTestimonials(ordered);
+    const normalized = ordered.map((t, idx) => ({ ...t, displayOrder: idx + 1 }));
+    setTestimonials(normalized);
     try {
-      const res = await fetch('/api/testimonials/order', {
+      await fetch('/api/testimonials/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: ordered.map((t, idx) => ({ id: t.id, displayOrder: idx + 1 }))
+          order: normalized.map((t) => ({ id: t.id, displayOrder: t.displayOrder }))
         })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-      }
-    } catch (e) {
-      triggerToast('Error reordering testimonials.', 'error');
-    }
+    } catch {}
+    await publishListSection('testimonials', normalized, 'Testimonials', 'Saved testimonials display order');
   };
 
   // Articles & Engineering Blog CRUD Handlers
   const handleAddArticle = async (item: Omit<ArticleItem, 'id' | 'publishedAt' | 'updatedAt' | 'viewsCount'>) => {
     if (checkDemoRestriction('Write Article')) return;
+    let created: ArticleItem = {
+      ...item,
+      id: nextItemId(articles),
+      displayOrder: item.displayOrder ?? articles.length + 1,
+      viewsCount: 0,
+      publishedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as ArticleItem;
     try {
       const res = await fetch('/api/articles', {
         method: 'POST',
@@ -1763,101 +1723,78 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(item)
       });
       if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Article published successfully!', 'success');
-      } else {
-        triggerToast('Failed to publish article.', 'error');
+        const data = await res.json();
+        if (data?.id) created = data;
       }
-    } catch (e) {
-      triggerToast('Error publishing article.', 'error');
-    }
+    } catch {}
+    const nextList = [...articles, created];
+    setArticles(nextList);
+    await publishListSection('articles', nextList, 'Articles & Blog', `Published article "${item.title}"`);
   };
 
   const handleUpdateArticle = async (item: ArticleItem) => {
     if (checkDemoRestriction('Update Article')) return;
     try {
-      const res = await fetch(`/api/articles/${item.id}`, {
+      await fetch(`/api/articles/${item.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
         body: JSON.stringify(item)
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Article updated successfully!', 'success');
-      } else {
-        triggerToast('Failed to update article.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error updating article.', 'error');
-    }
+    } catch {}
+    const nextList = articles.map(a => a.id === item.id ? { ...item, updatedAt: new Date().toISOString() } : a);
+    setArticles(nextList);
+    await publishListSection('articles', nextList, 'Articles & Blog', `Updated article "${item.title}"`);
   };
 
   const handleDeleteArticle = async (id: number) => {
     if (checkDemoRestriction('Delete Article')) return;
     try {
-      const res = await fetch(`/api/articles/${id}`, {
+      await fetch(`/api/articles/${id}`, {
         method: 'DELETE',
         headers: getJsonHeaders()
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast('Article deleted.', 'success');
-      } else {
-        triggerToast('Failed to delete article.', 'error');
-      }
-    } catch (e) {
-      triggerToast('Error deleting article.', 'error');
-    }
+    } catch {}
+    const nextList = articles.filter(a => a.id !== id);
+    setArticles(nextList);
+    await publishListSection('articles', nextList, 'Articles & Blog', 'Deleted article');
   };
 
   const handleToggleArticleStatus = async (id: number, isPublished: boolean) => {
     if (checkDemoRestriction('Toggle Article Status')) return;
     try {
-      const res = await fetch(`/api/articles/${id}/status`, {
+      await fetch(`/api/articles/${id}/status`, {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ isPublished })
       });
-      if (res.ok) {
-        await fetchAllData();
-        notifyCmsUpdated();
-        triggerToast(`Article ${isPublished ? 'published' : 'moved to drafts'}.`, 'success');
-      }
-    } catch (e) {
-      triggerToast('Error toggling article status.', 'error');
-    }
+    } catch {}
+    const nextList = articles.map(a => a.id === id ? { ...a, isPublished } : a);
+    setArticles(nextList);
+    await publishListSection(
+      'articles',
+      nextList,
+      'Articles & Blog',
+      `Article ${isPublished ? 'published' : 'moved to drafts'}`
+    );
   };
 
   const handleReorderArticles = async (reordered: ArticleItem[]) => {
     if (checkDemoRestriction('Reorder Articles')) return;
-    setArticles(reordered);
+    const normalized = reordered.map((item, index) => ({ ...item, displayOrder: index + 1 }));
+    setArticles(normalized);
     try {
-      const res = await fetch('/api/articles/order', {
+      await fetch('/api/articles/order', {
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({
-          order: reordered.map((item, index) => ({
+          order: normalized.map((item) => ({
             id: item.id,
-            displayOrder: index + 1
+            displayOrder: item.displayOrder
           }))
         })
       });
-      if (res.ok) {
-        notifyCmsUpdated();
-        triggerToast('Committed articles priority order to database.', 'success');
-      } else {
-        const freshRes = await fetch('/api/articles');
-        setArticles(await freshRes.json());
-        triggerToast('Failed to save article display order.', 'error');
-      }
-    } catch (e) {
-      const freshRes = await fetch('/api/articles');
-      setArticles(await freshRes.json());
-      triggerToast('Network error saving article order.', 'error');
-    }
+    } catch {}
+    await publishListSection('articles', normalized, 'Articles & Blog', 'Saved articles priority order');
   };
 
   // Live-frontend-relevant Admin Navigation (Every item directly controls the live portfolio)
@@ -2171,6 +2108,21 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             </div>
           </motion.div>
         )}
+        {/* Shared Firestore Real-Time Cloud Sync Bar across ALL Admin Tabs */}
+        <AdminCloudSyncBar
+          activeTab={activeTab}
+          isDemoSession={isDemoSession}
+          lastSyncedIso={lastCloudSyncIso}
+          lastSyncedLabel={lastCloudSyncLabel}
+          cloudError={cloudError}
+          isSyncingCloud={isSyncingCloud}
+          isSeedingAll={isSeedingAll}
+          onDismissError={() => setCloudError(null)}
+          onReportError={(err) => setCloudError(err)}
+          onSeedMissingSections={handleSeedMissingSections}
+          onTriggerToast={triggerToast}
+        />
+
         <PageTransitionWrapper pageKey={activeTab}>
         {activeTab === 'Dashboard' && (
           <DashboardPage 
@@ -2270,7 +2222,11 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         {activeTab === 'Profile' && (
           <ProfilePage 
             onTriggerToast={triggerToast}
-            onProfileUpdated={setProfile}
+            onProfileUpdated={(updated) => {
+              setProfile(updated);
+              setLastCloudSyncIso(updated?.updatedAt || new Date().toISOString());
+              setLastCloudSyncLabel('Profile');
+            }}
           />
         )}
 
@@ -2279,6 +2235,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             profile={profile}
             onProfileUpdated={setProfile}
             onTriggerToast={triggerToast}
+            onCloudSynced={(updatedAtIso, label) => {
+              setCloudError(null);
+              setLastCloudSyncIso(updatedAtIso);
+              setLastCloudSyncLabel(label);
+            }}
+            onCloudError={(err) => setCloudError(err)}
           />
         )}
 

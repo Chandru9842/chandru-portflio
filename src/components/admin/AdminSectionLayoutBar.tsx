@@ -5,6 +5,10 @@ import {
   saveProfilePatch,
 } from '../../utils/profileSync';
 import {
+  fetchProfileFromFirestore,
+  subscribePublicProfile,
+} from '../../services/firestoreProfileSync';
+import {
   ABOUT_HERO_LAYOUTS,
   ACHIEVEMENTS_LAYOUTS,
   CERTIFICATES_LAYOUTS,
@@ -66,9 +70,23 @@ export default function AdminSectionLayoutBar({
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/profile?t=${Date.now()}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => {
+    const unsub = subscribePublicProfile((cloudProfile) => {
+      if (!active) return;
+      if (cloudProfile?.sectionLayouts) {
+        setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
+      }
+    });
+
+    (async () => {
+      try {
+        const cloudProfile = await fetchProfileFromFirestore().catch(() => null);
+        if (!active) return;
+        if (cloudProfile?.sectionLayouts) {
+          setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
+          return;
+        }
+        const r = await fetch(`/api/profile?t=${Date.now()}`);
+        const p = r.ok ? await r.json() : null;
         if (!active || !p || typeof p !== 'object') return;
         const localOverrides = readLocalProfileOverrides();
         const localTs = Math.max(
@@ -79,17 +97,17 @@ export default function AdminSectionLayoutBar({
           parseTs(p.sectionLayoutsUpdatedAt),
           parseTs(p.updatedAt)
         );
-        // Preserve newer local admin layout selection if serverless container served stale db.json
         if (localOverrides?.sectionLayouts && localTs > serverTs) {
           setLayouts(sanitizeSectionLayoutsConfig(localOverrides.sectionLayouts));
         } else {
           setLayouts(sanitizeSectionLayoutsConfig(p.sectionLayouts));
         }
-      })
-      .catch(() => {});
+      } catch {}
+    })();
 
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 
@@ -98,32 +116,38 @@ export default function AdminSectionLayoutBar({
 
   const publish = async (nextLayoutId: string) => {
     const matchedOption = options.find((o) => o.id === nextLayoutId);
-    const localLatest = sanitizeSectionLayoutsConfig(
-      readLocalProfileOverrides()?.sectionLayouts || layouts
-    );
-    const next: SectionLayoutsConfig = {
-      ...localLatest,
+    setLayouts((prev) => ({
+      ...prev,
       allowVisitorLayoutSwitch: false,
       [sectionKey]: nextLayoutId,
-    };
-    setLayouts(next);
+    }));
     setSaving(true);
     setSavedFlag(false);
     setErrorMsg(null);
     try {
-      const res = await saveProfilePatch({ sectionLayouts: next });
+      // Send ONLY the single changed section key so saveProfilePatch deep-merges it onto the authoritative Firestore doc
+      const res = await saveProfilePatch({
+        sectionLayouts: {
+          [sectionKey]: nextLayoutId,
+          allowVisitorLayoutSwitch: false,
+        },
+      });
       if (res.ok) {
         setSavedFlag(true);
         setTimeout(() => setSavedFlag(false), 2000);
         if (res.profile) {
+          if (res.profile.sectionLayouts) {
+            setLayouts(sanitizeSectionLayoutsConfig(res.profile.sectionLayouts));
+          }
           onProfileUpdated?.(res.profile);
         }
         onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId}`);
       } else {
         const msg =
-          res.status === 401 || res.status === 403
+          res.errorMessage ||
+          (res.status === 401 || res.status === 403
             ? 'Session expired. Please sign in again to save layout.'
-            : `Failed to save ${title} layout. Please try again.`;
+            : `Failed to save ${title} layout. Please try again.`);
         setErrorMsg(msg);
         onError?.(msg);
       }

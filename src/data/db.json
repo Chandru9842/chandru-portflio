@@ -239,16 +239,11 @@
     }
   ],
   "analytics": {
-    "pageViews": 12482,
+    "pageViews": 12483,
     "uniqueVisitors": 4121,
     "averageSessionSec": 184,
     "contactConversionRate": 2.8,
     "viewsHistory": [
-      {
-        "date": "Jul 03",
-        "views": 1200,
-        "visitors": 390
-      },
       {
         "date": "Jul 04",
         "views": 1450,
@@ -293,6 +288,11 @@
         "date": "Dec 08",
         "views": 5,
         "visitors": 0
+      },
+      {
+        "date": "Dec 13",
+        "views": 1,
+        "visitors": 0
       }
     ],
     "referrals": [
@@ -313,7 +313,7 @@
       },
       {
         "source": "Google / SEO",
-        "count": 1444,
+        "count": 1445,
         "percentage": 11.6
       },
       {
@@ -329,7 +329,7 @@
       },
       {
         "country": "India",
-        "count": 2152
+        "count": 2153
       },
       {
         "country": "Germany",
@@ -351,7 +351,7 @@
     "browsers": [
       {
         "browser": "Chrome",
-        "count": 7482
+        "count": 7483
       },
       {
         "browser": "Safari",
@@ -373,7 +373,7 @@
     "devices": [
       {
         "device": "Desktop",
-        "count": 8622
+        "count": 8623
       },
       {
         "device": "Mobile",
@@ -391,7 +391,7 @@
     "projectsViewed": [
       {
         "projectTitle": "AI-Powered Meeting Summarizer",
-        "count": 1240,
+        "count": 1241,
         "slug": "ai-meeting-summarizer"
       },
       {
@@ -1822,7 +1822,7 @@
       "openInNewTab": true,
       "ratingOrRank": "3 ★ · 0 Forks",
       "problemsSolved": "49 Public Repos",
-      "streakOrPercentile": "97 Recent Events",
+      "streakOrPercentile": "90 Recent Events",
       "primaryLanguage": "JavaScript · HTML · TypeScript",
       "badgeLabel": "Since 2025",
       "liveStats": {
@@ -1830,12 +1830,12 @@
         "username": "Chandru9842",
         "profileUrl": "https://github.com/Chandru9842",
         "syncStatus": "live",
-        "syncedAt": "2026-12-11T06:44:39.943Z",
+        "syncedAt": "2026-12-13T04:56:25.279Z",
         "solvedCount": 49,
         "rating": 3,
         "rankLabel": "3 ★ · 0 Forks",
         "problemsSolvedLabel": "49 Public Repos",
-        "streakOrPercentile": "97 Recent Events",
+        "streakOrPercentile": "90 Recent Events",
         "primaryLanguage": "JavaScript · HTML · TypeScript",
         "badgeLabel": "Since 2025",
         "avatarUrl": "https://avatars.githubusercontent.com/u/197371535?v=4",
@@ -1879,14 +1879,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-14",
-            "count": 1
-          },
-          {
-            "date": "2026-11-15",
-            "count": 3
-          },
           {
             "date": "2026-11-16",
             "count": 0
@@ -1989,10 +1981,28 @@
           },
           {
             "date": "2026-12-11",
+            "count": 2
+          },
+          {
+            "date": "2026-12-12",
+            "count": 0
+          },
+          {
+            "date": "2026-12-13",
             "count": 0
           }
         ],
         "recentActivity": [
+          {
+            "title": "Pushed to chandru-portflio",
+            "timestamp": "2026-12-11T12:43:14Z",
+            "status": "Push"
+          },
+          {
+            "title": "Pushed to chandru-portflio",
+            "timestamp": "2026-12-11T12:13:00Z",
+            "status": "Push"
+          },
           {
             "title": "Pushed to chandru-portflio",
             "timestamp": "2026-12-09T10:14:14Z",
@@ -2001,16 +2011,6 @@
           {
             "title": "Pushed to Chandru9842",
             "timestamp": "2026-12-09T10:42:03Z",
-            "status": "Push"
-          },
-          {
-            "title": "Pushed to chandru-portflio",
-            "timestamp": "2026-12-09T10:30:39Z",
-            "status": "Push"
-          },
-          {
-            "title": "Pushed to LeetCode",
-            "timestamp": "2026-12-08T18:00:02Z",
             "status": "Push"
           }
         ],
@@ -2037,11 +2037,11 @@
           },
           {
             "label": "30d Public Events",
-            "value": "97"
+            "value": "90"
           }
         ]
       },
-      "lastSyncedAt": "2026-12-11T06:44:39.943Z",
+      "lastSyncedAt": "2026-12-13T04:56:25.279Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     },
@@ -2056,7 +2056,7 @@
       "visible": true,
       "featured": true,
       "openInNewTab": true,
-      "ratingOrRank": "Global #423,979",
+      "ratingOrRank": "Global #424,393",
       "problemsSolved": "347 Solved",
       "streakOrPercentile": "35d Streak",
       "primaryLanguage": "Java · MySQL",
@@ -2066,10 +2066,10 @@
         "username": "Chandrum06",
         "profileUrl": "https://leetcode.com/u/Chandrum06/",
         "syncStatus": "live",
-        "syncedAt": "2026-12-11T06:44:39.711Z",
+        "syncedAt": "2026-12-13T04:56:25.070Z",
         "solvedCount": 347,
         "rating": 1500,
-        "rankLabel": "Global #423,979",
+        "rankLabel": "Global #424,393",
         "problemsSolvedLabel": "347 Solved",
         "streakOrPercentile": "35d Streak",
         "primaryLanguage": "Java · MySQL",
@@ -2089,7 +2089,7 @@
           },
           {
             "label": "GLOBAL RANKING",
-            "value": "#423,979",
+            "value": "#424,393",
             "tone": "secondary"
           }
         ],
@@ -2126,14 +2126,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-14",
-            "count": 1
-          },
-          {
-            "date": "2026-11-15",
-            "count": 5
-          },
           {
             "date": "2026-11-16",
             "count": 1
@@ -2237,6 +2229,14 @@
           {
             "date": "2026-12-11",
             "count": 0
+          },
+          {
+            "date": "2026-12-12",
+            "count": 0
+          },
+          {
+            "date": "2026-12-13",
+            "count": 0
           }
         ],
         "languageBreakdown": [
@@ -2274,7 +2274,7 @@
         "extraMetrics": [
           {
             "label": "Global Ranking",
-            "value": "#423,979"
+            "value": "#424,393"
           },
           {
             "label": "Contest Rating",
@@ -2294,7 +2294,7 @@
           }
         ]
       },
-      "lastSyncedAt": "2026-12-11T06:44:39.711Z",
+      "lastSyncedAt": "2026-12-13T04:56:25.070Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     },
@@ -2319,7 +2319,7 @@
         "username": "chandrum06",
         "profileUrl": "https://www.geeksforgeeks.org/profile/chandrum06",
         "syncStatus": "live",
-        "syncedAt": "2026-12-11T06:44:40.141Z",
+        "syncedAt": "2026-12-13T04:56:25.491Z",
         "solvedCount": 169,
         "rating": 518,
         "rankLabel": "Score 518",
@@ -2360,14 +2360,6 @@
           }
         ],
         "activityHeatmap": [
-          {
-            "date": "2026-11-14",
-            "count": 0
-          },
-          {
-            "date": "2026-11-15",
-            "count": 0
-          },
           {
             "date": "2026-11-16",
             "count": 0
@@ -2471,6 +2463,14 @@
           {
             "date": "2026-12-11",
             "count": 0
+          },
+          {
+            "date": "2026-12-12",
+            "count": 0
+          },
+          {
+            "date": "2026-12-13",
+            "count": 0
           }
         ],
         "recentActivity": [
@@ -2518,7 +2518,7 @@
           }
         ]
       },
-      "lastSyncedAt": "2026-12-11T06:44:40.141Z",
+      "lastSyncedAt": "2026-12-13T04:56:25.491Z",
       "createdAt": "2026-12-10T05:53:21.338Z",
       "updatedAt": "2026-12-10T05:53:21.338Z"
     }

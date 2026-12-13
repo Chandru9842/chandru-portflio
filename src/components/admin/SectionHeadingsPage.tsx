@@ -28,6 +28,7 @@ import {
   readLocalProfileOverrides,
   saveProfilePatch,
 } from '../../utils/profileSync';
+import { fetchProfileFromFirestore } from '../../services/firestoreProfileSync';
 import {
   PROJECTS_ANIMATION_STYLES,
   ProjectShowcaseStyle,
@@ -56,6 +57,8 @@ interface SectionHeadingsPageProps {
   profile: ProfileItem;
   onProfileUpdated: (updated: ProfileItem) => void;
   onTriggerToast?: (message: string, type?: 'success' | 'error') => void;
+  onCloudSynced?: (updatedAtIso: string, label: string) => void;
+  onCloudError?: (err: { code: string; message: string; section?: string }) => void;
 }
 
 type ManagedLayoutSectionId =
@@ -297,6 +300,8 @@ export default function SectionHeadingsPage({
   profile,
   onProfileUpdated,
   onTriggerToast,
+  onCloudSynced,
+  onCloudError,
 }: SectionHeadingsPageProps) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [savingAll, setSavingAll] = useState(false);
@@ -369,6 +374,10 @@ export default function SectionHeadingsPage({
   };
 
   useEffect(() => {
+    if ((profile as any)?.__cloudSynced) {
+      hydrateFromProfile(profile || {});
+      return;
+    }
     const localOverrides = readLocalProfileOverrides();
     const localTs = Math.max(
       parseTs(localOverrides?.sectionLayoutsUpdatedAt),
@@ -387,26 +396,35 @@ export default function SectionHeadingsPage({
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/profile?t=${Date.now()}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((serverProfile) => {
-        if (!active || !serverProfile || typeof serverProfile !== 'object') return;
-        const localOverrides = readLocalProfileOverrides();
-        const localTs = Math.max(
-          parseTs(localOverrides?.sectionLayoutsUpdatedAt),
-          parseTs(localOverrides?.updatedAt)
-        );
-        const serverTs = Math.max(
-          parseTs(serverProfile.sectionLayoutsUpdatedAt),
-          parseTs(serverProfile.updatedAt)
-        );
-        const merged =
-          localOverrides?.sectionLayouts && localTs > serverTs
-            ? mergeProfileObjects({ ...(profile || {}), ...serverProfile }, localOverrides)
-            : { ...(profile || {}), ...serverProfile };
+    (async () => {
+      try {
+        const [cloudProfile, serverProfile] = await Promise.all([
+          fetchProfileFromFirestore().catch(() => null),
+          fetch(`/api/profile?t=${Date.now()}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        ]);
+        if (!active) return;
+        let merged: Record<string, any> = { ...(profile || {}), ...(serverProfile || {}) };
+        if (cloudProfile) {
+          merged = mergeProfileObjects(merged, cloudProfile);
+        } else {
+          const localOverrides = readLocalProfileOverrides();
+          const localTs = Math.max(
+            parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+            parseTs(localOverrides?.updatedAt)
+          );
+          const serverTs = Math.max(
+            parseTs(merged.sectionLayoutsUpdatedAt),
+            parseTs(merged.updatedAt)
+          );
+          if (localOverrides && localTs > serverTs) {
+            merged = mergeProfileObjects(merged, localOverrides);
+          }
+        }
         hydrateFromProfile(merged);
-      })
-      .catch(() => {});
+      } catch {}
+    })();
 
     return () => {
       active = false;
@@ -452,21 +470,21 @@ export default function SectionHeadingsPage({
       let patch: Record<string, any> = {};
 
       if (sectionId === 'projects') {
-        const nextCfg = {
-          ...sanitizeProjectsShowcaseConfig(profile?.projectsShowcaseConfig),
-          activeStyle: nextLayoutId as ProjectShowcaseStyle,
-          allowVisitorStyleSwitch: false,
-        };
         setProjectsStyle(nextLayoutId as ProjectShowcaseStyle);
-        patch = { projectsShowcaseConfig: nextCfg };
-      } else if (sectionId === 'articles') {
-        const nextCfg = {
-          ...sanitizeArticlesShowcaseConfig(profile?.articlesShowcaseConfig),
-          activeStyle: nextLayoutId as ArticleShowcaseStyle,
-          allowVisitorStyleSwitch: false,
+        patch = {
+          projectsShowcaseConfig: {
+            activeStyle: nextLayoutId as ProjectShowcaseStyle,
+            allowVisitorStyleSwitch: false,
+          },
         };
+      } else if (sectionId === 'articles') {
         setArticlesStyle(nextLayoutId as ArticleShowcaseStyle);
-        patch = { articlesShowcaseConfig: nextCfg };
+        patch = {
+          articlesShowcaseConfig: {
+            activeStyle: nextLayoutId as ArticleShowcaseStyle,
+            allowVisitorStyleSwitch: false,
+          },
+        };
       } else {
         const keyMap: Record<
           Exclude<ManagedLayoutSectionId, 'projects' | 'articles'>,
@@ -482,21 +500,39 @@ export default function SectionHeadingsPage({
           testimonials: 'testimonials',
         };
         const fieldKey = keyMap[sectionId];
-        const nextLayouts: SectionLayoutsConfig = {
-          ...sectionLayouts,
+        setSectionLayouts((prev) => ({
+          ...prev,
           [fieldKey]: nextLayoutId,
           allowVisitorLayoutSwitch: false,
+        }));
+        // Send ONLY the changed key so saveProfilePatch deep-merges it onto the authoritative Firestore document
+        patch = {
+          sectionLayouts: {
+            [fieldKey]: nextLayoutId,
+            allowVisitorLayoutSwitch: false,
+          },
         };
-        setSectionLayouts(nextLayouts);
-        patch = { sectionLayouts: nextLayouts };
       }
 
       const res = await saveProfilePatch(patch);
       if (res.ok) {
-        onProfileUpdated({ ...profile, ...(res.profile || patch) } as ProfileItem);
-        onTriggerToast?.(`${label} default layout published live!`, 'success');
+        const updatedProfile = mergeProfileObjects(profile || {}, res.profile || patch) as ProfileItem;
+        hydrateFromProfile(updatedProfile);
+        onProfileUpdated(updatedProfile);
+        if (res.cloudSynced) {
+          onCloudSynced?.(res.updatedAtIso || new Date().toISOString(), `${label} Layout`);
+          onTriggerToast?.(`${label} default layout synced live to Cloud!`, 'success');
+        } else {
+          if (res.errorCode && res.errorMessage) {
+            onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: `${label} Layout` });
+          }
+          onTriggerToast?.(`${label} layout saved locally. Sign in with Google above to sync live to Cloud.`, 'success');
+        }
       } else {
-        onTriggerToast?.(`Failed to update ${label} layout.`, 'error');
+        if (res.errorCode && res.errorMessage) {
+          onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: `${label} Layout` });
+        }
+        onTriggerToast?.(res.errorMessage || `Failed to update ${label} layout.`, 'error');
       }
     } catch {
       onTriggerToast?.(`Error updating ${label} layout.`, 'error');
@@ -521,12 +557,23 @@ export default function SectionHeadingsPage({
 
       const res = await saveProfilePatch(patch);
       if (res.ok) {
-        onProfileUpdated({ ...profile, ...patch } as ProfileItem);
+        onProfileUpdated({ ...profile, ...(res.profile || patch) } as ProfileItem);
         setSavedSectionId(def.id);
         setTimeout(() => setSavedSectionId((curr) => (curr === def.id ? null : curr)), 2200);
-        onTriggerToast?.(`${def.label} copy updated live!`, 'success');
+        if (res.cloudSynced) {
+          onCloudSynced?.(res.updatedAtIso || new Date().toISOString(), def.label);
+          onTriggerToast?.(`${def.label} copy synced live to Cloud!`, 'success');
+        } else {
+          if (res.errorCode && res.errorMessage) {
+            onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: def.label });
+          }
+          onTriggerToast?.(`${def.label} saved locally. Sign in with Google above to sync to Cloud.`, 'success');
+        }
       } else {
-        onTriggerToast?.(`Failed to save ${def.label} copy.`, 'error');
+        if (res.errorCode && res.errorMessage) {
+          onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: def.label });
+        }
+        onTriggerToast?.(res.errorMessage || `Failed to save ${def.label} copy.`, 'error');
       }
     } catch {
       onTriggerToast?.(`Error saving ${def.label} copy.`, 'error');
@@ -555,12 +602,23 @@ export default function SectionHeadingsPage({
       }
       const res = await saveProfilePatch(patch);
       if (res.ok) {
-        onProfileUpdated({ ...profile, ...patch } as ProfileItem);
+        onProfileUpdated({ ...profile, ...(res.profile || patch) } as ProfileItem);
         setSavedAllSuccess(true);
         setTimeout(() => setSavedAllSuccess(false), 2500);
-        onTriggerToast?.('All website section headings published live!', 'success');
+        if (res.cloudSynced) {
+          onCloudSynced?.(res.updatedAtIso || new Date().toISOString(), 'Section Headings');
+          onTriggerToast?.('All website section headings synced live to Cloud!', 'success');
+        } else {
+          if (res.errorCode && res.errorMessage) {
+            onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: 'Section Headings' });
+          }
+          onTriggerToast?.('Section headings saved locally. Sign in with Google above to sync to Cloud.', 'success');
+        }
       } else {
-        onTriggerToast?.('Failed to save section headings.', 'error');
+        if (res.errorCode && res.errorMessage) {
+          onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: 'Section Headings' });
+        }
+        onTriggerToast?.(res.errorMessage || 'Failed to save section headings.', 'error');
       }
     } catch {
       onTriggerToast?.('Error saving section headings.', 'error');
