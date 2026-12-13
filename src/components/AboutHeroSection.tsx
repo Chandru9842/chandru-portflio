@@ -442,6 +442,12 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
   );
 
   const hasResume = isValidResumeUrl(profile?.resumeUrl);
+  const safeResumeHref =
+    typeof profile?.resumeUrl === 'string' &&
+    profile.resumeUrl.trim() &&
+    !profile.resumeUrl.trim().startsWith('firestore://')
+      ? profile.resumeUrl.trim()
+      : '#resume';
   const emailAddress = profile?.email || 'chandrumohan550@gmail.com';
   const locationText = profile?.location
     ? `${profile.location}${
@@ -540,7 +546,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
       {hasResume && profile?.resumeCtaVisible !== false && (
         <a
-          href={profile?.resumeUrl || '#'}
+          href={safeResumeHref}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => onViewResume(e, 'resume_view_hero', 'View Resume')}
@@ -556,7 +562,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
         profile?.downloadCtaVisible !== false &&
         (activeResume ? activeResume.isDownloadEnabled !== false : true) && (
           <a
-            href={profile?.resumeUrl || '#'}
+            href={safeResumeHref}
             download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
             onClick={(e) =>
               onDownloadResume(e, 'resume_download_hero', 'Download Resume')
@@ -1251,7 +1257,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                     <div className="pt-1 flex flex-wrap items-center gap-4">
                       {hasResume && profile?.downloadCtaVisible !== false ? (
                         <a
-                          href={profile?.resumeUrl || '#'}
+                          href={safeResumeHref}
                           download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                           onClick={(e) =>
                             onDownloadResume(e, 'resume_download_orbital', 'Get Resume')
@@ -1315,7 +1321,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                     {hasResume && profile?.resumeCtaVisible !== false && (
                       <a
-                        href={profile?.resumeUrl || '#'}
+                        href={safeResumeHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => onViewResume(e, 'resume_view_orbital', 'View Resume')}
@@ -1590,7 +1596,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                     {hasResume && profile?.downloadCtaVisible !== false ? (
                       <a
-                        href={profile?.resumeUrl || '#'}
+                        href={safeResumeHref}
                         download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_obsidian', 'Download CV')
@@ -1620,7 +1626,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                     {hasResume && profile?.resumeCtaVisible !== false && (
                       <a
-                        href={profile?.resumeUrl || '#'}
+                        href={safeResumeHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => onViewResume(e, 'resume_view_obsidian', 'View Resume')}
@@ -1821,7 +1827,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
                   </a>
                   {hasResume && profile?.downloadCtaVisible !== false && (
                     <a
-                      href={profile?.resumeUrl || '#'}
+                      href={safeResumeHref}
                       download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                       onClick={(e) =>
                         onDownloadResume(e, 'resume_download_spotlight', 'Download CV')
@@ -1909,7 +1915,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                       {hasResume && profile?.downloadCtaVisible !== false && (
                         <a
-                          href={profile?.resumeUrl || '#'}
+                          href={safeResumeHref}
                           download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                           onClick={(e) =>
                             onDownloadResume(e, 'resume_download_midnight', 'Download CV')
@@ -2057,7 +2063,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                     {hasResume && profile?.downloadCtaVisible !== false && (
                       <a
-                        href={profile?.resumeUrl || '#'}
+                        href={safeResumeHref}
                         download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_aurora', 'Download CV')
@@ -2218,7 +2224,7 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
 
                     {hasResume && profile?.downloadCtaVisible !== false && (
                       <a
-                        href={profile?.resumeUrl || '#'}
+                        href={safeResumeHref}
                         download={profile?.resumeFileName || activeResume?.fileName || 'Chandru_Mohan_Resume.pdf'}
                         onClick={(e) =>
                           onDownloadResume(e, 'resume_download_orbit', 'Download CV')

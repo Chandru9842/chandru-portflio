@@ -20,6 +20,11 @@ import {
   ExperienceEducationLayoutStyle,
 } from '../utils/sectionLayoutsConfig';
 import { SkeletonImage } from './SkeletonUI';
+import {
+  ActiveAttachmentPreview,
+  ExperienceAttachmentLightbox,
+  ExperienceAttachmentRow,
+} from './ExperienceAttachmentLightbox';
 
 interface ExperienceEducationShowcaseProps {
   experiences: ExperienceItem[];
@@ -52,16 +57,47 @@ function isSafeExternalUrl(url?: string): boolean {
   }
 }
 
+function parseFlexibleDate(val?: string): Date | null {
+  if (!val) return null;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'present') return null;
+
+  // YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  // YYYY-MM
+  if (/^\d{4}-\d{2}$/.test(trimmed)) {
+    const [y, m] = trimmed.split('-').map(Number);
+    return new Date(y, m - 1, 1);
+  }
+  // YYYY only
+  if (/^\d{4}$/.test(trimmed)) {
+    return new Date(Number(trimmed), 0, 1);
+  }
+  // "Jun 2025", "June 2025", etc.
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed;
+  }
+  const withDay = new Date(`1 ${trimmed}`);
+  if (!Number.isNaN(withDay.getTime())) {
+    return withDay;
+  }
+  return null;
+}
+
 function calculateDurationLabel(
   startDate?: string,
   endDate?: string,
   isCurrent?: boolean
 ): string {
   if (!startDate) return isCurrent ? 'Current' : '';
-  const start = new Date(startDate);
-  if (Number.isNaN(start.getTime())) return '';
-  const end = isCurrent || !endDate ? new Date() : new Date(endDate);
-  if (Number.isNaN(end.getTime())) return '';
+  const start = parseFlexibleDate(startDate);
+  if (!start) return '';
+  const end = isCurrent || !endDate ? new Date() : parseFlexibleDate(endDate);
+  if (!end) return '';
 
   const totalMonths = Math.max(
     1,
@@ -86,9 +122,9 @@ function formatReadablePeriod(
 ): string {
   const formatPart = (val?: string) => {
     if (!val) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      const d = new Date(val);
-      if (!Number.isNaN(d.getTime())) {
+    if (/^\d{4}-\d{2}(-\d{2})?$/.test(val.trim())) {
+      const d = parseFlexibleDate(val);
+      if (d) {
         return d.toLocaleDateString('en-US', {
           month: 'short',
           year: 'numeric',
@@ -104,40 +140,29 @@ function formatReadablePeriod(
 }
 
 function deriveExperienceDossier(exp: ExperienceItem) {
-  const roleLower = (exp.role || '').toLowerCase();
-  const descLower = (exp.description || '').toLowerCase();
+  const explicitSkills =
+    Array.isArray(exp.skills) && exp.skills.length > 0
+      ? exp.skills.filter(Boolean)
+      : Array.isArray(exp.technologies) && exp.technologies.length > 0
+      ? exp.technologies.filter(Boolean)
+      : [];
 
-  const defaultAchievements =
-    roleLower.includes('architect') || roleLower.includes('lead') || exp.isCurrent
-      ? [
-          'Architected fault-tolerant Java 21 & Spring Boot microservices built for high concurrency and predictable low latency.',
-          'Designed normalized relational schemas paired with Redis read-through caching and resilient connection pooling.',
-          'Led stateless OAuth2/JWT security boundaries and automated containerized CI/CD delivery pipelines.',
-        ]
-      : [
-          'Engineered full-stack enterprise web applications using Spring Boot REST APIs and reactive React/TypeScript frontends.',
-          'Optimized database queries and connection pooling for faster response times under production load.',
-          'Implemented automated integration tests, role-based access control, and containerized deployments.',
-        ];
-
-  const defaultTech =
-    descLower.includes('kafka') || roleLower.includes('architect')
-      ? ['Java 21', 'Spring Boot', 'Spring Security', 'Kafka', 'PostgreSQL', 'Redis', 'React', 'Docker']
-      : ['Java', 'Spring Boot', 'Hibernate', 'MySQL', 'React', 'TypeScript', 'REST APIs', 'CI/CD'];
+  const explicitAchievements =
+    Array.isArray(exp.achievements) && exp.achievements.length > 0
+      ? exp.achievements.filter(Boolean)
+      : [];
 
   return {
-    employmentType: exp.employmentType || 'Full-Time',
-    workMode: exp.workMode || '',
+    employmentType: exp.employmentType || '',
+    locationType: exp.locationType || exp.workMode || '',
+    workMode: exp.locationType || exp.workMode || '',
+    companyLogoUrl: exp.companyLogoUrl || exp.companyLogo || exp.logoUrl || '',
     impactMetrics: exp.impactMetrics || '',
     architectureRole: exp.architectureRole || '',
-    achievements:
-      Array.isArray(exp.achievements) && exp.achievements.length > 0
-        ? exp.achievements.filter(Boolean)
-        : defaultAchievements,
-    technologies:
-      Array.isArray(exp.technologies) && exp.technologies.length > 0
-        ? exp.technologies.filter(Boolean)
-        : defaultTech,
+    achievements: explicitAchievements,
+    technologies: explicitSkills,
+    skills: explicitSkills,
+    attachments: Array.isArray(exp.attachments) ? exp.attachments.filter((a) => a && (a.title || a.url)) : [],
     durationLabel: calculateDurationLabel(exp.startDate, exp.endDate, exp.isCurrent),
     periodLabel: formatReadablePeriod(exp.startDate, exp.endDate, exp.isCurrent),
   };
@@ -200,28 +225,28 @@ const OrganizationAvatar: React.FC<{
 
   if (cleanLogo && !failed) {
     return (
-      <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-white/[0.12] shrink-0 flex items-center justify-center">
+      <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-900/95 border border-white/[0.12] shrink-0 flex items-center justify-center p-0.5">
         <SkeletonImage
           src={cleanLogo}
           alt={name}
-          containerClassName="w-full h-full bg-slate-900"
-          className="w-full h-full object-cover"
+          containerClassName="w-full h-full bg-transparent"
+          className="w-full h-full object-contain rounded-[6px]"
           onError={() => setFailed(true)}
         />
       </div>
     );
   }
 
-  // Signature LinkedIn-style minimal geometric square fallback (architectural blocks for company, concentric crest for school)
+  // Signature LinkedIn-style minimal geometric square fallback with 2-letter monogram
   if (kind === 'company') {
     return (
       <div
         aria-hidden="true"
-        className="w-12 h-12 rounded-xl bg-[#11192c] border border-white/[0.1] shrink-0 relative overflow-hidden flex items-center justify-center select-none"
+        className="w-12 h-12 rounded-lg bg-[#11192c] border border-white/[0.1] shrink-0 relative overflow-hidden flex items-center justify-center select-none"
       >
-        <div className="absolute bottom-0 left-1.5 w-4 h-5 rounded-t-[3px] bg-slate-600/75" />
-        <div className="absolute bottom-0 right-1.5 w-4 h-7 rounded-t-[3px] bg-emerald-400/35" />
-        <span className="relative z-10 text-xs font-bold font-mono text-white/90 tracking-tight">
+        <div className="absolute bottom-0 left-1.5 w-4 h-5 rounded-t-[3px] bg-slate-600/60" />
+        <div className="absolute bottom-0 right-1.5 w-4 h-7 rounded-t-[3px] bg-emerald-400/25" />
+        <span className="relative z-10 text-xs font-bold font-mono text-white/95 tracking-tight">
           {initials || 'CO'}
         </span>
       </div>
@@ -231,11 +256,11 @@ const OrganizationAvatar: React.FC<{
   return (
     <div
       aria-hidden="true"
-      className="w-12 h-12 rounded-xl bg-[#11192c] border border-white/[0.1] shrink-0 relative overflow-hidden flex items-center justify-center select-none"
+      className="w-12 h-12 rounded-lg bg-[#11192c] border border-white/[0.1] shrink-0 relative overflow-hidden flex items-center justify-center select-none"
     >
       <div className="w-7 h-7 rounded-full bg-sky-400/20 absolute top-1.5 right-1.5" />
-      <div className="w-4 h-4 rounded-full bg-emerald-400/35 absolute bottom-2 left-2" />
-      <span className="relative z-10 text-xs font-bold font-mono text-white/90 tracking-tight">
+      <div className="w-4 h-4 rounded-full bg-emerald-400/30 absolute bottom-2 left-2" />
+      <span className="relative z-10 text-xs font-bold font-mono text-white/95 tracking-tight">
         {initials || 'ED'}
       </span>
     </div>
@@ -249,9 +274,9 @@ function formatLinkedInDateRange(
 ): string {
   const fmt = (val?: string) => {
     if (!val) return '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      const d = new Date(val);
-      if (!Number.isNaN(d.getTime())) {
+    if (/^\d{4}-\d{2}(-\d{2})?$/.test(val.trim())) {
+      const d = parseFlexibleDate(val);
+      if (d) {
         return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
       }
     }
@@ -277,13 +302,17 @@ function formatYearRange(startDate?: string, endDate?: string, isCurrent?: boole
 
 function calculateGroupTenureLabel(roles: ExperienceItem[]): string {
   const validStarts = roles
-    .map((r) => (r.startDate ? new Date(r.startDate).getTime() : NaN))
+    .map((r) => parseFlexibleDate(r.startDate)?.getTime() ?? NaN)
     .filter((t) => !Number.isNaN(t));
   if (validStarts.length === 0) return '';
   const earliest = new Date(Math.min(...validStarts));
   const hasCurrent = roles.some((r) => r.isCurrent);
   const validEnds = roles
-    .map((r) => (r.isCurrent || !r.endDate ? Date.now() : new Date(r.endDate).getTime()))
+    .map((r) =>
+      r.isCurrent || !r.endDate
+        ? Date.now()
+        : (parseFlexibleDate(r.endDate)?.getTime() ?? NaN)
+    )
     .filter((t) => !Number.isNaN(t));
   const latest = hasCurrent || validEnds.length === 0 ? new Date() : new Date(Math.max(...validEnds));
 
@@ -302,6 +331,23 @@ function calculateGroupTenureLabel(roles: ExperienceItem[]): string {
   return `${months} mo${months > 1 ? 's' : ''}`;
 }
 
+function getCollapsedDescription(fullDesc: string, maxChars = 165): {
+  isTruncatable: boolean;
+  preview: string;
+} {
+  const lines = fullDesc.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length > 2) {
+    const twoLines = lines.slice(0, 2).join('\n');
+    const trimmed =
+      twoLines.length > maxChars ? `${twoLines.slice(0, maxChars).trimEnd()}` : twoLines;
+    return { isTruncatable: true, preview: trimmed };
+  }
+  if (fullDesc.length > maxChars) {
+    return { isTruncatable: true, preview: fullDesc.slice(0, maxChars).trimEnd() };
+  }
+  return { isTruncatable: false, preview: fullDesc };
+}
+
 export default function ExperienceEducationShowcase({
   experiences,
   education,
@@ -318,6 +364,7 @@ export default function ExperienceEducationShowcase({
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllLinkedInExp, setShowAllLinkedInExp] = useState(false);
   const [expandedSkillsKeys, setExpandedSkillsKeys] = useState<Record<string, boolean>>({});
+  const [activeAttachment, setActiveAttachment] = useState<ActiveAttachmentPreview | null>(null);
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     if (experiences[0]?.id) init[`exp-${experiences[0].id}`] = true;
@@ -419,23 +466,28 @@ export default function ExperienceEducationShowcase({
 
     visibleExperiences.forEach((exp) => {
       const normalizedCompany = (exp.company || '').trim().toLowerCase();
+      const logoCandidate = exp.companyLogoUrl || exp.companyLogo || exp.logoUrl || '';
+      const locTypeCandidate = exp.locationType || exp.workMode || '';
       const existing = normalizedCompany ? groupByCompany.get(normalizedCompany) : undefined;
       if (existing) {
         existing.roles.push(exp);
-        if (!existing.logoUrl && (exp.companyLogo || exp.logoUrl)) {
-          existing.logoUrl = exp.companyLogo || exp.logoUrl;
+        if (!existing.logoUrl && logoCandidate) {
+          existing.logoUrl = logoCandidate;
         }
         if (!existing.companyUrl && exp.companyUrl) {
           existing.companyUrl = exp.companyUrl;
+        }
+        if (!existing.workMode && locTypeCandidate) {
+          existing.workMode = locTypeCandidate;
         }
       } else {
         const entry = {
           key: `li-group-${exp.id}-${normalizedCompany}`,
           company: exp.company,
-          logoUrl: exp.companyLogo || exp.logoUrl,
+          logoUrl: logoCandidate || undefined,
           companyUrl: exp.companyUrl,
           employmentType: exp.employmentType,
-          workMode: exp.workMode,
+          workMode: locTypeCandidate || undefined,
           roles: [exp],
         };
         if (normalizedCompany) {
@@ -618,23 +670,24 @@ export default function ExperienceEducationShowcase({
                       exp.endDate,
                       exp.isCurrent
                     );
-                    const cleanEmpType = (dossier.employmentType || 'Full-time')
+                    const cleanEmpType = (dossier.employmentType || '')
                       .split('·')[0]
                       .trim();
                     const fullDesc = (exp.description || '').trim();
+                    const descCollapse = getCollapsedDescription(fullDesc, 165);
                     const hasExpandableDetails =
-                      fullDesc.length > 175 || dossier.achievements.length > 0;
+                      descCollapse.isTruncatable || dossier.achievements.length > 0;
                     const displayedDesc =
-                      !isDescExpanded && fullDesc.length > 175
-                        ? `${fullDesc.slice(0, 175).trimEnd()}...`
+                      !isDescExpanded && descCollapse.isTruncatable
+                        ? descCollapse.preview
                         : fullDesc;
-                    const primarySkills = dossier.technologies.slice(0, 2);
-                    const extraSkillCount = Math.max(0, dossier.technologies.length - 2);
+                    const primarySkills = dossier.skills.slice(0, 2);
+                    const extraSkillCount = Math.max(0, dossier.skills.length - 2);
 
                     return (
                       <article key={group.key} className="py-5 sm:py-6 flex gap-3.5 sm:gap-4">
                         <OrganizationAvatar
-                          logoUrl={exp.companyLogo || exp.logoUrl}
+                          logoUrl={dossier.companyLogoUrl}
                           name={exp.company}
                           kind="company"
                         />
@@ -669,7 +722,7 @@ export default function ExperienceEducationShowcase({
                             </div>
 
                             {exp.isCurrent && (
-                              <span className="px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-sky-300 text-[11px] font-medium shrink-0">
+                              <span className="text-xs font-medium text-emerald-400 shrink-0 tabular-nums">
                                 Present
                               </span>
                             )}
@@ -685,65 +738,98 @@ export default function ExperienceEducationShowcase({
                             )}
                           </div>
 
-                          {(exp.location || dossier.workMode) && (
+                          {(exp.location || dossier.locationType) && (
                             <div className="text-xs sm:text-[13px] text-slate-400 flex flex-wrap items-center gap-x-1.5">
                               {exp.location && <span>{exp.location}</span>}
-                              {exp.location && dossier.workMode && (
+                              {exp.location && dossier.locationType && (
                                 <span aria-hidden="true">·</span>
                               )}
-                              {dossier.workMode && <span>{dossier.workMode}</span>}
+                              {dossier.locationType && <span>{dossier.locationType}</span>}
                             </div>
                           )}
 
                           {fullDesc && (
-                            <div className="pt-2.5 text-sm text-slate-200/95 leading-relaxed">
+                            <div className="pt-2.5 text-sm text-slate-200/95 leading-relaxed whitespace-pre-line">
                               <span>{displayedDesc}</span>
                               {hasExpandableDetails && (
                                 <button
                                   type="button"
                                   onClick={() => toggleKey(expKey)}
-                                  className="ml-1.5 text-xs font-medium text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                                  className="ml-1 text-xs font-semibold text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
                                 >
-                                  {isDescExpanded ? 'less' : 'more'}
+                                  {isDescExpanded ? 'less' : '... more'}
                                 </button>
                               )}
                             </div>
                           )}
 
                           {isDescExpanded && dossier.achievements.length > 0 && (
-                            <ul className="pt-2 space-y-1.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed pl-3 border-l border-emerald-500/30">
+                            <ul className="pt-2 space-y-1.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed list-disc pl-4 marker:text-slate-500">
                               {dossier.achievements.map((ach, i) => (
                                 <li key={i}>{ach}</li>
                               ))}
                             </ul>
                           )}
 
-                          {dossier.technologies.length > 0 && (
-                            <div className="pt-2.5">
+                          {dossier.skills.length > 0 && (
+                            <div className="pt-2.5 space-y-2">
                               <button
                                 type="button"
                                 onClick={() => toggleSkillsExpanded(skillsKey)}
-                                className="inline-flex items-start gap-2 text-left text-xs sm:text-[13px] font-semibold text-slate-200 hover:text-emerald-300 transition-colors cursor-pointer"
+                                className="inline-flex items-center flex-wrap gap-1.5 text-left text-xs sm:text-[13px] font-semibold text-slate-200 hover:text-emerald-300 transition-colors cursor-pointer"
                               >
-                                <Gem className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                                <span>
-                                  {isSkillsOpen
-                                    ? dossier.technologies.join(' · ')
-                                    : extraSkillCount > 0
-                                    ? `${primarySkills.join(', ')} and +${extraSkillCount} skill${extraSkillCount > 1 ? 's' : ''}`
-                                    : primarySkills.join(' and ')}
-                                </span>
+                                <Gem className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                {!isSkillsOpen ? (
+                                  <>
+                                    <span>{primarySkills.join(', ')}</span>
+                                    {extraSkillCount > 0 && (
+                                      <span className="text-slate-400 font-medium hover:text-emerald-300">
+                                        and +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span>
+                                    Skills ({dossier.skills.length})
+                                    <span className="ml-1.5 text-xs font-normal text-slate-400">
+                                      · hide
+                                    </span>
+                                  </span>
+                                )}
                               </button>
+
+                              {isSkillsOpen && (
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {dossier.skills.map((skill, sIdx) => (
+                                    <span
+                                      key={sIdx}
+                                      className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] text-xs text-slate-200"
+                                    >
+                                      {skill}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
+
+                          <ExperienceAttachmentRow
+                            attachments={dossier.attachments}
+                            company={exp.company}
+                            role={exp.role}
+                            onSelect={(preview) => {
+                              soundFx.playModalOpen();
+                              setActiveAttachment(preview);
+                            }}
+                          />
                         </div>
                       </article>
                     );
                   }
 
-                  // MULTI-ROLE COMPANY PROGRESSION GROUP (Exact LinkedIn Google-style vertical rail)
+                  // MULTI-ROLE COMPANY PROGRESSION GROUP (Authentic LinkedIn vertical progression rail)
                   const combinedTenure = calculateGroupTenureLabel(group.roles);
-                  const cleanEmpType = (group.employmentType || 'Full-time')
+                  const cleanEmpType = (group.employmentType || '')
                     .split('·')[0]
                     .trim();
 
@@ -773,13 +859,11 @@ export default function ExperienceEducationShowcase({
                             )}
                           </h4>
                           <div className="text-sm text-slate-300 flex flex-wrap items-center gap-x-1.5 mt-0.5">
-                            <span>{cleanEmpType}</span>
-                            {combinedTenure && (
-                              <>
-                                <span className="text-slate-400" aria-hidden="true">·</span>
-                                <span className="tabular-nums">{combinedTenure}</span>
-                              </>
+                            {cleanEmpType && <span>{cleanEmpType}</span>}
+                            {cleanEmpType && combinedTenure && (
+                              <span className="text-slate-400" aria-hidden="true">·</span>
                             )}
+                            {combinedTenure && <span className="tabular-nums">{combinedTenure}</span>}
                           </div>
                           {group.workMode && (
                             <div className="text-xs sm:text-[13px] text-slate-400 mt-0.5">
@@ -808,19 +892,23 @@ export default function ExperienceEducationShowcase({
                             exp.endDate,
                             exp.isCurrent
                           );
+                          const roleEmpType = (dossier.employmentType || '')
+                            .split('·')[0]
+                            .trim();
                           const fullDesc = (exp.description || '').trim();
+                          const descCollapse = getCollapsedDescription(fullDesc, 155);
                           const hasExpandableDetails =
-                            fullDesc.length > 160 || dossier.achievements.length > 0;
+                            descCollapse.isTruncatable || dossier.achievements.length > 0;
                           const displayedDesc =
-                            !isDescExpanded && fullDesc.length > 160
-                              ? `${fullDesc.slice(0, 160).trimEnd()}...`
+                            !isDescExpanded && descCollapse.isTruncatable
+                              ? descCollapse.preview
                               : fullDesc;
-                          const primarySkills = dossier.technologies.slice(0, 2);
-                          const extraSkillCount = Math.max(0, dossier.technologies.length - 2);
+                          const primarySkills = dossier.skills.slice(0, 2);
+                          const extraSkillCount = Math.max(0, dossier.skills.length - 2);
 
                           return (
                             <div key={exp.id} className="flex gap-3.5 sm:gap-4">
-                              {/* Left 48px Rail Column aligning bullet directly under company avatar center */}
+                              {/* Left 48px Rail Column aligning node directly under company logo center */}
                               <div className="w-12 shrink-0 flex flex-col items-center">
                                 <span
                                   className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
@@ -841,11 +929,17 @@ export default function ExperienceEducationShowcase({
                                     {exp.role}
                                   </h5>
                                   {exp.isCurrent && (
-                                    <span className="px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-sky-300 text-[11px] font-medium shrink-0">
+                                    <span className="text-xs font-medium text-emerald-400 shrink-0 tabular-nums">
                                       Present
                                     </span>
                                   )}
                                 </div>
+
+                                {roleEmpType && roleEmpType !== cleanEmpType && (
+                                  <div className="text-xs sm:text-[13px] text-slate-300">
+                                    {roleEmpType}
+                                  </div>
+                                )}
 
                                 <div className="text-xs sm:text-[13px] text-slate-400 tabular-nums flex flex-wrap items-center gap-x-1.5">
                                   <span>{dateStr}</span>
@@ -857,53 +951,90 @@ export default function ExperienceEducationShowcase({
                                   )}
                                 </div>
 
-                                {exp.location && (
-                                  <div className="text-xs sm:text-[13px] text-slate-400">
-                                    {exp.location}
+                                {(exp.location || dossier.locationType) && (
+                                  <div className="text-xs sm:text-[13px] text-slate-400 flex flex-wrap items-center gap-x-1.5">
+                                    {exp.location && <span>{exp.location}</span>}
+                                    {exp.location && dossier.locationType && (
+                                      <span aria-hidden="true">·</span>
+                                    )}
+                                    {dossier.locationType && <span>{dossier.locationType}</span>}
                                   </div>
                                 )}
 
                                 {fullDesc && (
-                                  <div className="pt-2 text-sm text-slate-200/95 leading-relaxed">
+                                  <div className="pt-2 text-sm text-slate-200/95 leading-relaxed whitespace-pre-line">
                                     <span>{displayedDesc}</span>
                                     {hasExpandableDetails && (
                                       <button
                                         type="button"
                                         onClick={() => toggleKey(expKey)}
-                                        className="ml-1.5 text-xs font-medium text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
+                                        className="ml-1 text-xs font-semibold text-slate-400 hover:text-emerald-300 transition-colors cursor-pointer"
                                       >
-                                        {isDescExpanded ? 'less' : 'more'}
+                                        {isDescExpanded ? 'less' : '... more'}
                                       </button>
                                     )}
                                   </div>
                                 )}
 
                                 {isDescExpanded && dossier.achievements.length > 0 && (
-                                  <ul className="pt-2 space-y-1.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed pl-3 border-l border-emerald-500/30">
+                                  <ul className="pt-2 space-y-1.5 text-xs sm:text-[13px] text-slate-300 leading-relaxed list-disc pl-4 marker:text-slate-500">
                                     {dossier.achievements.map((ach, i) => (
                                       <li key={i}>{ach}</li>
                                     ))}
                                   </ul>
                                 )}
 
-                                {dossier.technologies.length > 0 && (
-                                  <div className="pt-2">
+                                {dossier.skills.length > 0 && (
+                                  <div className="pt-2 space-y-2">
                                     <button
                                       type="button"
                                       onClick={() => toggleSkillsExpanded(skillsKey)}
-                                      className="inline-flex items-start gap-2 text-left text-xs sm:text-[13px] font-semibold text-slate-200 hover:text-emerald-300 transition-colors cursor-pointer"
+                                      className="inline-flex items-center flex-wrap gap-1.5 text-left text-xs sm:text-[13px] font-semibold text-slate-200 hover:text-emerald-300 transition-colors cursor-pointer"
                                     >
-                                      <Gem className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                                      <span>
-                                        {isSkillsOpen
-                                          ? dossier.technologies.join(' · ')
-                                          : extraSkillCount > 0
-                                          ? `${primarySkills.join(', ')} and +${extraSkillCount} skill${extraSkillCount > 1 ? 's' : ''}`
-                                          : primarySkills.join(' and ')}
-                                      </span>
+                                      <Gem className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                      {!isSkillsOpen ? (
+                                        <>
+                                          <span>{primarySkills.join(', ')}</span>
+                                          {extraSkillCount > 0 && (
+                                            <span className="text-slate-400 font-medium hover:text-emerald-300">
+                                              and +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
+                                            </span>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <span>
+                                          Skills ({dossier.skills.length})
+                                          <span className="ml-1.5 text-xs font-normal text-slate-400">
+                                            · hide
+                                          </span>
+                                        </span>
+                                      )}
                                     </button>
+
+                                    {isSkillsOpen && (
+                                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                        {dossier.skills.map((skill, sIdx) => (
+                                          <span
+                                            key={sIdx}
+                                            className="px-2.5 py-1 rounded-md bg-white/[0.04] border border-white/[0.08] text-xs text-slate-200"
+                                          >
+                                            {skill}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
                                   </div>
                                 )}
+
+                                <ExperienceAttachmentRow
+                                  attachments={dossier.attachments}
+                                  company={exp.company}
+                                  role={exp.role}
+                                  onSelect={(preview) => {
+                                    soundFx.playModalOpen();
+                                    setActiveAttachment(preview);
+                                  }}
+                                />
                               </div>
                             </div>
                           );
@@ -1663,6 +1794,11 @@ export default function ExperienceEducationShowcase({
           </button>
         </div>
       )}
+      {/* In-App Lightbox / PDF Document Preview Modal */}
+      <ExperienceAttachmentLightbox
+        active={activeAttachment}
+        onClose={() => setActiveAttachment(null)}
+      />
     </div>
   );
 }

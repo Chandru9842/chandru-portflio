@@ -29,10 +29,15 @@ import {
   ArrowDown,
   ExternalLink,
   Upload,
+  Paperclip,
 } from 'lucide-react';
-import { ExperienceItem, EducationItem } from '../../data/cmsMockData';
+import { ExperienceAttachment, ExperienceItem, EducationItem } from '../../data/cmsMockData';
 import ExperiencePage from './ExperiencePage';
 import EducationPage from './EducationPage';
+import ExperienceAttachmentsEditor, {
+  EXPERIENCE_EMPLOYMENT_TYPES,
+  EXPERIENCE_LOCATION_TYPES,
+} from './ExperienceAttachmentsEditor';
 
 interface EducationExperienceManagerPageProps {
   experiences: ExperienceItem[];
@@ -79,21 +84,22 @@ export default function EducationExperienceManagerPage({
   const [expForm, setExpForm] = useState({
     role: '',
     company: '',
-    companyLogo: '',
+    companyLogoUrl: '',
     location: 'Bengaluru, India',
     employmentType: 'Full-time',
-    workMode: 'Hybrid',
+    locationType: 'On-site',
     companyUrl: '',
     startDate: '',
     endDate: '',
     isCurrent: false,
-    impactMetrics: '99.99% SLA · 18.4k+ RPS',
-    architectureRole: 'Principal Systems & Distributed Cloud Architecture',
+    impactMetrics: '',
+    architectureRole: '',
     description: '',
     achievementsText: '',
-    technologiesText: 'Java 21, Spring Boot 3.4, Kafka, PostgreSQL, Redis, React 19, Docker',
+    skillsText: '',
     isVisible: true,
   });
+  const [expAttachments, setExpAttachments] = useState<ExperienceAttachment[]>([]);
 
   // Education Form State
   const [eduForm, setEduForm] = useState({
@@ -140,45 +146,63 @@ export default function EducationExperienceManagerPage({
     setExpForm({
       role: '',
       company: '',
-      companyLogo: '',
+      companyLogoUrl: '',
       location: 'Bengaluru, India',
-      employmentType: 'Full-time',
-      workMode: 'Hybrid',
+      employmentType: 'Internship',
+      locationType: 'On-site',
       companyUrl: '',
       startDate: new Date().toISOString().slice(0, 10),
       endDate: '',
-      isCurrent: true,
-      impactMetrics: '99.99% SLA · 18.4k+ RPS',
-      architectureRole: 'Principal Systems & Distributed Cloud Architecture',
+      isCurrent: false,
+      impactMetrics: '',
+      architectureRole: '',
       description: '',
-      achievementsText:
-        'Architected fault-tolerant Java 21 & Spring Boot 3.4 microservices sustaining 18.4k+ RPS.\nDesigned normalized 3NF PostgreSQL/MySQL schemas paired with sub-millisecond Redis cache clusters.\nSpearheaded zero-trust OAuth2/JWT security gateways and zero-downtime Docker & AWS CI/CD pipelines.',
-      technologiesText: 'Java 21, Spring Boot 3.4, Apache Kafka, PostgreSQL, Redis, React 19, Docker, AWS',
+      achievementsText: '',
+      skillsText: '',
       isVisible: true,
     });
+    setExpAttachments([]);
     setQuickModalType('experience');
   };
 
   const openEditExperienceModal = (exp: ExperienceItem) => {
     setEditingExp(exp);
+    const mergedSkills =
+      Array.isArray(exp.skills) && exp.skills.length > 0
+        ? exp.skills
+        : Array.isArray(exp.technologies)
+        ? exp.technologies
+        : [];
     setExpForm({
       role: exp.role || '',
       company: exp.company || '',
-      companyLogo: exp.companyLogo || exp.logoUrl || '',
+      companyLogoUrl: exp.companyLogoUrl || exp.companyLogo || exp.logoUrl || '',
       location: exp.location || 'Bengaluru, India',
-      employmentType: exp.employmentType || 'Full-time',
-      workMode: exp.workMode || 'Hybrid',
+      employmentType: (exp.employmentType || 'Full-time').split('·')[0].trim(),
+      locationType: exp.locationType || exp.workMode || 'On-site',
       companyUrl: exp.companyUrl || '',
       startDate: exp.startDate || '',
       endDate: exp.endDate || '',
       isCurrent: Boolean(exp.isCurrent),
-      impactMetrics: exp.impactMetrics || '99.99% SLA · High-Concurrency Systems',
-      architectureRole: exp.architectureRole || 'Principal Systems & Distributed Cloud Architecture',
+      impactMetrics: exp.impactMetrics || '',
+      architectureRole: exp.architectureRole || '',
       description: exp.description || '',
       achievementsText: Array.isArray(exp.achievements) ? exp.achievements.join('\n') : '',
-      technologiesText: Array.isArray(exp.technologies) ? exp.technologies.join(', ') : 'Java 21, Spring Boot, PostgreSQL, Kafka, React',
+      skillsText: mergedSkills.join(', '),
       isVisible: exp.isVisible !== false,
     });
+    setExpAttachments(
+      Array.isArray(exp.attachments)
+        ? exp.attachments.map((att, idx) => ({
+            id: att.id || `att_${exp.id}_${idx}`,
+            type: att.type || 'Certificate',
+            title: att.title || '',
+            subtitle: att.subtitle || '',
+            url: att.url || '',
+            thumbnailUrl: att.thumbnailUrl || '',
+          }))
+        : []
+    );
     setQuickModalType('experience');
   };
 
@@ -236,20 +260,32 @@ export default function EducationExperienceManagerPage({
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-    const technologies = expForm.technologiesText
+    const skills = expForm.skillsText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const cleanedAttachments: ExperienceAttachment[] = expAttachments
+      .filter((att) => att.title.trim() || att.url.trim())
+      .map((att, idx) => ({
+        id: (att.id || `att_${Date.now()}_${idx}`).trim(),
+        type: att.type || 'Certificate',
+        title: (att.title || att.type || 'Attachment').trim(),
+        subtitle: (att.subtitle || '').trim(),
+        url: (att.url || '').trim(),
+        thumbnailUrl: (att.thumbnailUrl || '').trim(),
+      }));
 
-    const logoVal = expForm.companyLogo.trim();
+    const logoVal = expForm.companyLogoUrl.trim();
     const payload: Omit<ExperienceItem, 'id'> = {
       role: expForm.role.trim(),
       company: expForm.company.trim(),
+      companyLogoUrl: logoVal,
       companyLogo: logoVal,
       logoUrl: logoVal,
       location: expForm.location.trim(),
       employmentType: expForm.employmentType.trim(),
-      workMode: expForm.workMode.trim(),
+      locationType: expForm.locationType.trim(),
+      workMode: expForm.locationType.trim(),
       companyUrl: expForm.companyUrl.trim(),
       startDate: expForm.startDate,
       endDate: expForm.isCurrent ? '' : expForm.endDate,
@@ -258,7 +294,9 @@ export default function EducationExperienceManagerPage({
       architectureRole: expForm.architectureRole.trim(),
       description: expForm.description.trim(),
       achievements,
-      technologies,
+      skills,
+      technologies: skills,
+      attachments: cleanedAttachments,
       isVisible: expForm.isVisible,
     };
 
@@ -633,12 +671,23 @@ export default function EducationExperienceManagerPage({
                       onClick={() => toggleExpand(item.key)}
                       className="flex items-start gap-3.5 cursor-pointer flex-1 min-w-0"
                     >
-                      <div className="w-11 h-11 rounded-xl bg-slate-950 border border-emerald-500/35 flex items-center justify-center text-emerald-400 shrink-0">
-                        <Briefcase className="w-5 h-5" />
+                      <div className="w-11 h-11 rounded-lg bg-slate-950 border border-emerald-500/35 flex items-center justify-center text-emerald-400 shrink-0 overflow-hidden p-0.5">
+                        {exp.companyLogoUrl || exp.companyLogo || exp.logoUrl ? (
+                          <img
+                            src={exp.companyLogoUrl || exp.companyLogo || exp.logoUrl}
+                            alt={`${exp.company} logo`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain rounded-[6px]"
+                          />
+                        ) : (
+                          <Briefcase className="w-5 h-5" />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400">
-                          <span className="text-emerald-400 font-bold">CAREER MILESTONE</span>
+                          <span className="text-emerald-400 font-bold">
+                            {exp.employmentType || 'CAREER MILESTONE'}
+                          </span>
                           <span>·</span>
                           <span>
                             {exp.startDate} — {exp.isCurrent ? 'Present' : exp.endDate}
@@ -646,8 +695,19 @@ export default function EducationExperienceManagerPage({
                           {exp.location && (
                             <>
                               <span>·</span>
-                              <span>{exp.location}</span>
+                              <span>
+                                {exp.location}
+                                {(exp.locationType || exp.workMode)
+                                  ? ` (${exp.locationType || exp.workMode})`
+                                  : ''}
+                              </span>
                             </>
+                          )}
+                          {Array.isArray(exp.attachments) && exp.attachments.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-sky-300 font-semibold">
+                              <Paperclip className="w-3 h-3" />
+                              {exp.attachments.length} Media
+                            </span>
                           )}
                           {exp.isVisible === false && (
                             <span className="text-amber-400 font-bold">· Hidden Draft</span>
@@ -1154,12 +1214,13 @@ export default function EducationExperienceManagerPage({
 
               {/* Company Profile Pic / Logo Uploader (LinkedIn Style) */}
               <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-slate-900 border border-white/[0.12] overflow-hidden shrink-0 flex items-center justify-center">
-                  {expForm.companyLogo ? (
+                <div className="w-12 h-12 rounded-lg bg-slate-900 border border-white/[0.12] overflow-hidden shrink-0 flex items-center justify-center p-0.5">
+                  {expForm.companyLogoUrl ? (
                     <img
-                      src={expForm.companyLogo}
+                      src={expForm.companyLogoUrl}
                       alt="Company logo"
-                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain rounded-[6px]"
                     />
                   ) : (
                     <Building2 className="w-5 h-5 text-slate-500" />
@@ -1167,13 +1228,13 @@ export default function EducationExperienceManagerPage({
                 </div>
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <label className="block text-[10px] font-mono uppercase text-slate-400">
-                    Company Logo / Profile Picture (LinkedIn Card)
+                    Company Logo URL (LinkedIn 48×48 Logo — Monogram Fallback if Empty)
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="text"
-                      value={expForm.companyLogo}
-                      onChange={(e) => setExpForm({ ...expForm, companyLogo: e.target.value })}
+                      value={expForm.companyLogoUrl}
+                      onChange={(e) => setExpForm({ ...expForm, companyLogoUrl: e.target.value })}
                       placeholder="Paste logo URL or upload image (PNG, JPG, SVG)..."
                       className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-slate-900 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-emerald-500"
                     />
@@ -1186,15 +1247,15 @@ export default function EducationExperienceManagerPage({
                         className="hidden"
                         onChange={(e) =>
                           handleImageFileUpload(e.target.files?.[0], (url) =>
-                            setExpForm((prev) => ({ ...prev, companyLogo: url }))
+                            setExpForm((prev) => ({ ...prev, companyLogoUrl: url }))
                           )
                         }
                       />
                     </label>
-                    {expForm.companyLogo && (
+                    {expForm.companyLogoUrl && (
                       <button
                         type="button"
-                        onClick={() => setExpForm({ ...expForm, companyLogo: '' })}
+                        onClick={() => setExpForm({ ...expForm, companyLogoUrl: '' })}
                         className="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-500/15 text-slate-400 hover:text-rose-300 text-xs cursor-pointer"
                       >
                         Clear
@@ -1241,27 +1302,28 @@ export default function EducationExperienceManagerPage({
                     onChange={(e) => setExpForm({ ...expForm, employmentType: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="Full-time">Full-time</option>
-                    <option value="Part-time">Part-time</option>
-                    <option value="Internship">Internship</option>
-                    <option value="Contract">Contract</option>
-                    <option value="Freelance">Freelance</option>
-                    <option value="Self-employed">Self-employed</option>
+                    {EXPERIENCE_EMPLOYMENT_TYPES.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                    Work Mode
+                    Location Type
                   </label>
                   <select
-                    value={expForm.workMode}
-                    onChange={(e) => setExpForm({ ...expForm, workMode: e.target.value })}
+                    value={expForm.locationType}
+                    onChange={(e) => setExpForm({ ...expForm, locationType: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="On-site">On-site</option>
-                    <option value="Hybrid">Hybrid</option>
-                    <option value="Remote">Remote</option>
+                    {EXPERIENCE_LOCATION_TYPES.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1369,16 +1431,21 @@ export default function EducationExperienceManagerPage({
 
               <div>
                 <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">
-                  Technologies & Stack (Comma-separated)
+                  Skills (Comma-separated — LinkedIn Diamond Summary)
                 </label>
                 <input
                   type="text"
-                  value={expForm.technologiesText}
-                  onChange={(e) => setExpForm({ ...expForm, technologiesText: e.target.value })}
-                  placeholder="Java 21, Spring Boot 3.4, Kafka, PostgreSQL, React 19"
+                  value={expForm.skillsText}
+                  onChange={(e) => setExpForm({ ...expForm, skillsText: e.target.value })}
+                  placeholder="Java, Spring Boot, React, TypeScript, PostgreSQL"
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/[0.08] text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                 />
               </div>
+
+              <ExperienceAttachmentsEditor
+                attachments={expAttachments}
+                onChange={setExpAttachments}
+              />
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/[0.08]">
                 <button

@@ -24,8 +24,13 @@ import {
   TrendingUp,
   Upload,
   X,
+  Paperclip,
 } from 'lucide-react';
-import { ExperienceItem } from '../../data/cmsMockData';
+import { ExperienceAttachment, ExperienceItem } from '../../data/cmsMockData';
+import ExperienceAttachmentsEditor, {
+  EXPERIENCE_EMPLOYMENT_TYPES,
+  EXPERIENCE_LOCATION_TYPES,
+} from './ExperienceAttachmentsEditor';
 
 interface ExperiencePageProps {
   experiences: ExperienceItem[];
@@ -55,24 +60,19 @@ export default function ExperiencePage({
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
   const [location, setLocation] = useState('');
-  const [employmentType, setEmploymentType] = useState(
-    'Full-Time · Principal Architecture'
-  );
-  const [workMode, setWorkMode] = useState('Hybrid');
+  const [employmentType, setEmploymentType] = useState('Full-time');
+  const [locationType, setLocationType] = useState('On-site');
   const [companyUrl, setCompanyUrl] = useState('');
-  const [companyLogo, setCompanyLogo] = useState('');
-  const [impactMetrics, setImpactMetrics] = useState(
-    '99.99% SLA · 18.4k+ RPS'
-  );
-  const [architectureRole, setArchitectureRole] = useState(
-    'Distributed Microservices & Cloud Architecture'
-  );
+  const [companyLogoUrl, setCompanyLogoUrl] = useState('');
+  const [impactMetrics, setImpactMetrics] = useState('');
+  const [architectureRole, setArchitectureRole] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isCurrent, setIsCurrent] = useState(false);
   const [description, setDescription] = useState('');
   const [achievementsText, setAchievementsText] = useState('');
-  const [technologiesText, setTechnologiesText] = useState('');
+  const [skillsText, setSkillsText] = useState('');
+  const [attachments, setAttachments] = useState<ExperienceAttachment[]>([]);
   const [isVisible, setIsVisible] = useState(true);
   const [displayOrder, setDisplayOrder] = useState<number>(1);
 
@@ -106,27 +106,42 @@ export default function ExperiencePage({
 
   const totalPages = Math.ceil(filteredExps.length / itemsPerPage) || 1;
 
+  const normalizeEmploymentType = (raw?: string) => {
+    const cleaned = (raw || '').split('·')[0].trim();
+    if (!cleaned) return 'Full-time';
+    const match = EXPERIENCE_EMPLOYMENT_TYPES.find(
+      (opt) => opt.toLowerCase() === cleaned.toLowerCase()
+    );
+    return match || cleaned;
+  };
+
+  const normalizeLocationType = (raw?: string) => {
+    const cleaned = (raw || '').trim();
+    if (!cleaned) return 'On-site';
+    const match = EXPERIENCE_LOCATION_TYPES.find(
+      (opt) => opt.toLowerCase() === cleaned.toLowerCase()
+    );
+    return match || 'On-site';
+  };
+
   const openAddForm = () => {
     setCurrentExp(null);
     setCompany('');
     setRole('');
     setLocation('Bengaluru, India');
-    setEmploymentType('Full-Time · Enterprise Engineering');
-    setWorkMode('Hybrid');
+    setEmploymentType('Internship');
+    setLocationType('On-site');
     setCompanyUrl('');
-    setCompanyLogo('');
-    setImpactMetrics('99.99% SLA · 18.4k+ RPS');
-    setArchitectureRole('Distributed Systems & Full-Stack Architecture');
+    setCompanyLogoUrl('');
+    setImpactMetrics('');
+    setArchitectureRole('');
     setStartDate('');
     setEndDate('');
     setIsCurrent(false);
     setDescription('');
-    setAchievementsText(
-      'Architected fault-tolerant Java 21 & Spring Boot 3.4 microservices sustaining 18.4k+ RPS\nDesigned normalized 3NF PostgreSQL/MySQL schemas paired with sub-millisecond Redis caching\nSpearheaded zero-trust OAuth2/JWT security gateways and automated Docker CI/CD pipelines'
-    );
-    setTechnologiesText(
-      'Java 21, Spring Boot 3.4, Apache Kafka, PostgreSQL, Redis, React 19, TypeScript, Docker'
-    );
+    setAchievementsText('');
+    setSkillsText('');
+    setAttachments([]);
     setIsVisible(true);
     setDisplayOrder(experiences.length + 1);
     setErrors({});
@@ -138,29 +153,37 @@ export default function ExperiencePage({
     setCompany(exp.company || '');
     setRole(exp.role || '');
     setLocation(exp.location || '');
-    setEmploymentType(
-      exp.employmentType || 'Full-Time · Enterprise Engineering'
-    );
-    setWorkMode(exp.workMode || 'Hybrid');
+    setEmploymentType(normalizeEmploymentType(exp.employmentType));
+    setLocationType(normalizeLocationType(exp.locationType || exp.workMode));
     setCompanyUrl(exp.companyUrl || '');
-    setCompanyLogo(exp.companyLogo || exp.logoUrl || '');
-    setImpactMetrics(exp.impactMetrics || '99.99% SLA · High Throughput');
-    setArchitectureRole(
-      exp.architectureRole || 'Enterprise Systems & Cloud Architecture'
-    );
+    setCompanyLogoUrl(exp.companyLogoUrl || exp.companyLogo || exp.logoUrl || '');
+    setImpactMetrics(exp.impactMetrics || '');
+    setArchitectureRole(exp.architectureRole || '');
     setStartDate(exp.startDate || '');
     setEndDate(exp.endDate || '');
     setIsCurrent(Boolean(exp.isCurrent));
     setDescription(exp.description || '');
     setAchievementsText(
-      Array.isArray(exp.achievements) && exp.achievements.length > 0
-        ? exp.achievements.join('\n')
-        : 'Engineered resilient microservice architectures with Java 21, Spring Boot, and PostgreSQL.\nOrchestrated high-throughput event pipelines and low-latency REST API gateways.\nEnforced zero-downtime CI/CD container deployments via Docker and cloud infrastructure.'
+      Array.isArray(exp.achievements) ? exp.achievements.join('\n') : ''
     );
-    setTechnologiesText(
-      Array.isArray(exp.technologies) && exp.technologies.length > 0
-        ? exp.technologies.join(', ')
-        : 'Java 21, Spring Boot, PostgreSQL, Redis, React, TypeScript, Docker'
+    const mergedSkills =
+      Array.isArray(exp.skills) && exp.skills.length > 0
+        ? exp.skills
+        : Array.isArray(exp.technologies)
+        ? exp.technologies
+        : [];
+    setSkillsText(mergedSkills.join(', '));
+    setAttachments(
+      Array.isArray(exp.attachments)
+        ? exp.attachments.map((att, idx) => ({
+            id: att.id || `att_${exp.id}_${idx}`,
+            type: att.type || 'Certificate',
+            title: att.title || '',
+            subtitle: att.subtitle || '',
+            url: att.url || '',
+            thumbnailUrl: att.thumbnailUrl || '',
+          }))
+        : []
     );
     setIsVisible(exp.isVisible !== false);
     setDisplayOrder(
@@ -216,20 +239,33 @@ export default function ExperiencePage({
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
-    const parsedTechnologies = technologiesText
+    const parsedSkills = skillsText
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
+    const cleanedAttachments: ExperienceAttachment[] = attachments
+      .filter((att) => att.title.trim() || att.url.trim())
+      .map((att, idx) => ({
+        id: (att.id || `att_${Date.now()}_${idx}`).trim(),
+        type: att.type || 'Certificate',
+        title: (att.title || att.type || 'Attachment').trim(),
+        subtitle: (att.subtitle || '').trim(),
+        url: (att.url || '').trim(),
+        thumbnailUrl: (att.thumbnailUrl || '').trim(),
+      }));
 
+    const cleanLogo = companyLogoUrl.trim();
     const payload: Omit<ExperienceItem, 'id'> = {
       company: company.trim(),
       role: role.trim(),
       location: location.trim(),
       employmentType: employmentType.trim(),
-      workMode: workMode.trim(),
+      locationType: locationType.trim(),
+      workMode: locationType.trim(),
       companyUrl: companyUrl.trim(),
-      companyLogo: companyLogo.trim() || undefined,
-      logoUrl: companyLogo.trim() || undefined,
+      companyLogoUrl: cleanLogo,
+      companyLogo: cleanLogo,
+      logoUrl: cleanLogo,
       impactMetrics: impactMetrics.trim(),
       architectureRole: architectureRole.trim(),
       startDate: startDate.trim(),
@@ -237,7 +273,9 @@ export default function ExperiencePage({
       isCurrent,
       description: description.trim(),
       achievements: parsedAchievements,
-      technologies: parsedTechnologies,
+      skills: parsedSkills,
+      technologies: parsedSkills,
+      attachments: cleanedAttachments,
       isVisible,
       displayOrder,
       order: displayOrder,
@@ -365,28 +403,36 @@ export default function ExperiencePage({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Company Profile Pic / Logo Uploader */}
+            {/* Company Logo URL + Live 48x48 Preview */}
             <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="w-14 h-14 rounded-xl bg-slate-900 border border-slate-700/80 overflow-hidden flex items-center justify-center shrink-0">
-                {companyLogo ? (
+              <div className="w-12 h-12 rounded-lg bg-slate-900 border border-slate-700/80 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
+                {companyLogoUrl ? (
                   <img
-                    src={companyLogo}
+                    src={companyLogoUrl}
                     alt={company || 'Company logo'}
-                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain rounded-[6px]"
                   />
                 ) : (
-                  <Briefcase className="w-6 h-6 text-emerald-400/70" />
+                  <span className="text-xs font-mono font-bold text-emerald-300">
+                    {(company || 'CO')
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || '')
+                      .join('') || 'CO'}
+                  </span>
                 )}
               </div>
               <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-xs font-mono text-emerald-400 font-semibold">
-                    Company Logo / Profile Pic (LinkedIn Style)
+                    Company Logo URL (48×48 LinkedIn Square — auto-monogram fallback if blank)
                   </label>
                   <div className="flex items-center gap-2">
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-mono font-bold text-emerald-300 cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Upload Image</span>
+                      <span>Upload Logo</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -397,7 +443,7 @@ export default function ExperiencePage({
                           const reader = new FileReader();
                           reader.onload = () => {
                             if (typeof reader.result === 'string') {
-                              setCompanyLogo(reader.result);
+                              setCompanyLogoUrl(reader.result);
                             }
                           };
                           reader.readAsDataURL(file);
@@ -405,10 +451,10 @@ export default function ExperiencePage({
                         }}
                       />
                     </label>
-                    {companyLogo && (
+                    {companyLogoUrl && (
                       <button
                         type="button"
-                        onClick={() => setCompanyLogo('')}
+                        onClick={() => setCompanyLogoUrl('')}
                         className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/30 text-[11px] font-mono text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
                       >
                         Clear
@@ -418,10 +464,10 @@ export default function ExperiencePage({
                 </div>
                 <input
                   type="text"
-                  value={companyLogo}
-                  onChange={(e) => setCompanyLogo(e.target.value)}
+                  value={companyLogoUrl}
+                  onChange={(e) => setCompanyLogoUrl(e.target.value)}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
-                  placeholder="Paste logo image URL or click Upload Image above..."
+                  placeholder="https://company.com/logo.png or click Upload Logo above..."
                 />
               </div>
             </div>
@@ -493,30 +539,39 @@ export default function ExperiencePage({
               {/* Employment Type */}
               <div className="space-y-1">
                 <label className="block text-xs font-mono text-slate-400 font-semibold">
-                  Employment Tier / Type
+                  Employment Type
                 </label>
-                <input
-                  type="text"
+                <select
                   value={employmentType}
                   onChange={(e) => setEmploymentType(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
-                  placeholder="Full-Time · Principal Architecture"
-                />
+                >
+                  {EXPERIENCE_EMPLOYMENT_TYPES.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  {!EXPERIENCE_EMPLOYMENT_TYPES.includes(employmentType as any) && employmentType && (
+                    <option value={employmentType}>{employmentType}</option>
+                  )}
+                </select>
               </div>
 
-              {/* Work Mode */}
+              {/* Location Type */}
               <div className="space-y-1">
                 <label className="block text-xs font-mono text-slate-400 font-semibold">
-                  Work Mode
+                  Location Type
                 </label>
                 <select
-                  value={workMode}
-                  onChange={(e) => setWorkMode(e.target.value)}
+                  value={locationType}
+                  onChange={(e) => setLocationType(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50"
                 >
-                  <option value="Hybrid">Hybrid</option>
-                  <option value="Remote">Remote</option>
-                  <option value="On-Site">On-Site</option>
+                  {EXPERIENCE_LOCATION_TYPES.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -690,11 +745,11 @@ export default function ExperiencePage({
               )}
             </div>
 
-            {/* Key Architectural Deliverables & Technologies */}
+            {/* Key Deliverables & Skills */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="block text-xs font-mono text-emerald-400 font-semibold">
-                  Key Architectural Deliverables (One bullet per line)
+                  Additional Bullet Highlights (Optional — One per line)
                 </label>
                 <textarea
                   value={achievementsText}
@@ -707,17 +762,23 @@ export default function ExperiencePage({
 
               <div className="space-y-1">
                 <label className="block text-xs font-mono text-cyan-400 font-semibold">
-                  Production Tech Stack Chips (Comma-separated)
+                  Skills (Comma-separated — LinkedIn Diamond Row)
                 </label>
                 <textarea
-                  value={technologiesText}
-                  onChange={(e) => setTechnologiesText(e.target.value)}
+                  value={skillsText}
+                  onChange={(e) => setSkillsText(e.target.value)}
                   rows={4}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 leading-relaxed font-mono"
-                  placeholder="Java 21, Spring Boot 3.4, Apache Kafka, PostgreSQL, Redis, React 19, Docker"
+                  placeholder="Java, Spring Boot, React, TypeScript, PostgreSQL, Docker"
                 />
               </div>
             </div>
+
+            {/* LinkedIn Media & Document Attachments */}
+            <ExperienceAttachmentsEditor
+              attachments={attachments}
+              onChange={setAttachments}
+            />
 
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
               <button
@@ -874,12 +935,13 @@ export default function ExperiencePage({
                           </button>
                         </div>
 
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center text-emerald-400 shrink-0 overflow-hidden">
-                          {exp.companyLogo || exp.logoUrl ? (
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center text-emerald-400 shrink-0 overflow-hidden p-0.5">
+                          {exp.companyLogoUrl || exp.companyLogo || exp.logoUrl ? (
                             <img
-                              src={exp.companyLogo || exp.logoUrl}
+                              src={exp.companyLogoUrl || exp.companyLogo || exp.logoUrl}
                               alt={`${exp.company} logo`}
-                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain rounded-[6px]"
                             />
                           ) : (
                             <Briefcase className="w-5 h-5 sm:w-6 sm:h-6 stroke-[1.5]" />
@@ -894,6 +956,17 @@ export default function ExperiencePage({
                             <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                               @ {exp.company}
                             </span>
+                            {exp.employmentType && (
+                              <span className="text-[10px] font-mono text-slate-300 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                                {exp.employmentType}
+                              </span>
+                            )}
+                            {Array.isArray(exp.attachments) && exp.attachments.length > 0 && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/25">
+                                <Paperclip className="w-2.5 h-2.5" />
+                                {exp.attachments.length} {exp.attachments.length === 1 ? 'Attachment' : 'Attachments'}
+                              </span>
+                            )}
                             {exp.isCurrent && (
                               <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-emerald-400 text-slate-950">
                                 ACTIVE
@@ -910,6 +983,7 @@ export default function ExperiencePage({
                             <span className="flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-emerald-400" />
                               {exp.location}
+                              {(exp.locationType || exp.workMode) ? ` · ${exp.locationType || exp.workMode}` : ''}
                             </span>
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 text-cyan-400" />
@@ -928,10 +1002,12 @@ export default function ExperiencePage({
                             {exp.description}
                           </p>
 
-                          {Array.isArray(exp.technologies) &&
-                            exp.technologies.length > 0 && (
-                              <div className="flex flex-wrap gap-1 pt-1">
-                                {exp.technologies.slice(0, 6).map((t, idx) => (
+                          {((Array.isArray(exp.skills) && exp.skills.length > 0) ||
+                            (Array.isArray(exp.technologies) && exp.technologies.length > 0)) && (
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              {(exp.skills && exp.skills.length > 0 ? exp.skills : exp.technologies || [])
+                                .slice(0, 6)
+                                .map((t, idx) => (
                                   <span
                                     key={idx}
                                     className="text-[9px] font-mono px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800"
@@ -939,8 +1015,8 @@ export default function ExperiencePage({
                                     {t}
                                   </span>
                                 ))}
-                              </div>
-                            )}
+                            </div>
+                          )}
                         </div>
                       </div>
 

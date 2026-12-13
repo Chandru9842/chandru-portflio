@@ -4991,33 +4991,49 @@ app.get(["/health", "/api/health"], (req, res) => {
     }
   });
 
-  // Admin helper: Parse pasted URL & fetch fresh live stats immediately
-  app.post("/api/coding-profiles/resolve-url", authenticateJWT, async (req, res) => {
-    const { profileUrl, hintPlatform, hintUsername } = req.body || {};
-    if (!profileUrl || typeof profileUrl !== "string" || !profileUrl.trim()) {
-      return res.status(400).json({ error: "Please provide a valid profile URL." });
-    }
+  // Public read-only helper (strictly allowlisted to supported coding platforms): Parse pasted URL & fetch fresh live stats immediately
+  const handleResolveCodingUrl = async (req: express.Request, res: express.Response) => {
+    try {
+      const source = req.method === "GET" ? req.query : (req.body || {});
+      const profileUrl = String(source.profileUrl || source.url || "").trim();
+      const hintPlatform = String(source.hintPlatform || source.platformType || source.platform || "").trim() || undefined;
+      const hintUsername = String(source.hintUsername || source.username || "").trim() || undefined;
 
-    const parsed = parseCodingProfileUrl(profileUrl.trim(), hintPlatform, hintUsername);
-    if (!parsed) {
-      return res.status(400).json({
-        error:
-          "Unsupported or unrecognized coding platform URL. Supported platforms: GitHub, LeetCode, GeeksforGeeks, Codeforces, CodeChef, Coding Ninjas (Code360), HackerRank, and AtCoder.",
-        supportedPlatforms: SUPPORTED_CODING_PLATFORMS,
+      if (!profileUrl) {
+        return res.status(400).json({ error: "Please provide a valid profile URL." });
+      }
+
+      const parsed = parseCodingProfileUrl(profileUrl, hintPlatform, hintUsername);
+      if (!parsed) {
+        return res.status(400).json({
+          error:
+            "Unsupported or unrecognized coding platform URL. Supported platforms: GitHub, LeetCode, GeeksforGeeks, Codeforces, CodeChef, Coding Ninjas (Code360), HackerRank, and AtCoder.",
+          supportedPlatforms: SUPPORTED_CODING_PLATFORMS,
+        });
+      }
+
+      const liveStats = await fetchLiveCodingStats(parsed.canonicalUrl, {
+        hintPlatform: parsed.platform,
+        hintUsername: parsed.username,
+        forceRefresh: true,
+      });
+
+      return res.json({
+        parsed,
+        liveStats,
+      });
+    } catch (err: any) {
+      console.warn("Error resolving coding profile URL:", err);
+      return res.status(200).json({
+        parsed: null,
+        liveStats: null,
+        error: err?.message || "Upstream coding platform did not respond in time.",
       });
     }
+  };
 
-    const liveStats = await fetchLiveCodingStats(parsed.canonicalUrl, {
-      hintPlatform: parsed.platform,
-      hintUsername: parsed.username,
-      forceRefresh: true,
-    });
-
-    res.json({
-      parsed,
-      liveStats,
-    });
-  });
+  app.post("/api/coding-profiles/resolve-url", handleResolveCodingUrl);
+  app.get("/api/coding-profiles/resolve-url", handleResolveCodingUrl);
 
   // Admin helper: Force-refresh ALL coding profiles from upstream platform APIs and save to DB
   app.post("/api/coding-profiles/sync-all", authenticateJWT, async (req, res) => {

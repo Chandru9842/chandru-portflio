@@ -322,7 +322,8 @@ function sanitizeValueForFirestore(key: string, value: unknown): unknown {
   if (typeof value === 'string') {
     const maxLen = STRING_MAX_LENGTHS[key];
     // Protect Firestore 1MB document limit against oversized inline base64 blobs
-    if (value.startsWith('data:') && value.length > 320000) {
+    const maxDataLen = Math.max(320000, maxLen || 0);
+    if (value.startsWith('data:') && value.length > maxDataLen) {
       return undefined;
     }
     if (maxLen && value.length > maxLen) {
@@ -476,6 +477,19 @@ export function mergeProfileRevisions(
     return base;
   }
 
+  // If the admin just made a local edit that has not yet synced to Firestore
+  // (e.g., before signing in with Google), do not let an unchanged or older cloud snapshot
+  // snap the UI back to the old default. A strictly newer cloud write from another browser still wins.
+  if (
+    !forceIncoming &&
+    Boolean(base.__unsyncedLocalEdit) &&
+    Boolean(incomingProfile.__cloudSynced) &&
+    incomingCloudVersion <= baseCloudVersion &&
+    parseProfileTimestamp(base) >= parseProfileTimestamp(incomingProfile)
+  ) {
+    return base;
+  }
+
   // Authoritative cloud data ALWAYS wins over non-cloud defaults (db.json / /api) regardless of build timestamps.
   // Between two cloud snapshots, equal-or-newer cloud version ALWAYS wins regardless of clock skew.
   const incomingIsAuthoritativeCloud =
@@ -622,6 +636,8 @@ export async function saveProfileToFirestore(
     return {
       synced: false,
       reason: 'not_signed_in',
+      errorCode: 'auth/not-signed-in',
+      errorMessage: `Sign in with Google (${ADMIN_OWNER_EMAIL}) in the Cloud Sync bar above to publish layout and profile changes live to Firestore.`,
       databaseId: FIRESTORE_DATABASE_ID,
       path: PUBLIC_PROFILE_PATH,
     };
@@ -658,7 +674,7 @@ export async function saveProfileToFirestore(
       }
       existingCloudFlat = deserializeFirestoreProfile(rawExisting);
     }
-    const nextVersion = Math.max(1, existingVersion + 1);
+    const nextVersion = Math.max(1, Math.floor(existingVersion) + 1);
 
     // Merge incoming profile fields safely onto existing Firestore cloud state
     let resolvedFlat: Record<string, any> = { ...flatProfile };

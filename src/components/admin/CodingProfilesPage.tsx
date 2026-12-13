@@ -8,6 +8,10 @@ import { CodingProfileItem, LiveCodingStatsSnapshot, initialProfile } from '../.
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { saveProfilePatch } from '../../utils/profileSync';
 import { fetchProfileFromFirestore, mergeProfileRevisions } from '../../services/firestoreProfileSync';
+import {
+  fetchLiveCodingStatsClientFallback,
+  parseCodingProfileUrlClient,
+} from '../../utils/clientCodingStatsFallback';
 
 // Platform Lucide Icon mapping helper
 export const getPlatformIconComponent = (platform: string) => {
@@ -221,35 +225,188 @@ export default function CodingProfilesPage({
     sessionStorage.getItem('admin_jwt_token') ||
     '';
 
+  const resolveSingleProfileLive = async (
+    targetUrl: string,
+    hintPlatform?: string,
+    hintUsername?: string
+  ): Promise<{
+    parsed?: { platform: string; username: string; canonicalUrl: string } | null;
+    liveStats?: LiveCodingStatsSnapshot | null;
+    error?: string;
+  }> => {
+    const normalizedUrl = targetUrl.trim().startsWith('http')
+      ? targetUrl.trim()
+      : `https://${targetUrl.trim()}`;
+
+    let serverError: string | undefined;
+    try {
+      const token = getAdminAuthToken();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 11000);
+      try {
+        const res = await fetch('/api/coding-profiles/resolve-url', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            profileUrl: normalizedUrl,
+            hintPlatform: hintPlatform || undefined,
+            platformType: hintPlatform || undefined,
+            hintUsername: hintUsername || undefined,
+            username: hintUsername || undefined,
+          }),
+          signal: controller.signal,
+        });
+
+        const rawText = await res.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+
+        if (res.ok && data) {
+          const live: LiveCodingStatsSnapshot | null = data.liveStats || null;
+          if (live && (live.syncStatus === 'live' || live.syncStatus === 'cached')) {
+            return { parsed: data.parsed || null, liveStats: live };
+          }
+          // Server parsed URL but upstream returned unavailable — try direct browser fallback before giving up
+          const fallback = await fetchLiveCodingStatsClientFallback(
+            normalizedUrl,
+            data.parsed?.platform || hintPlatform,
+            data.parsed?.username || hintUsername
+          );
+          if (fallback.liveStats && fallback.liveStats.syncStatus === 'live') {
+            return {
+              parsed: data.parsed || fallback.parsed,
+              liveStats: fallback.liveStats,
+            };
+          }
+          return {
+            parsed: data.parsed || fallback.parsed,
+            liveStats: live || fallback.liveStats,
+            error: live?.errorNote || data.error,
+          };
+        }
+
+        serverError =
+          data?.error ||
+          (res.status === 404
+            ? 'Live stats backend endpoint not deployed (using direct browser fetch).'
+            : `Server returned HTTP ${res.status}`);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    } catch (err: any) {
+      serverError =
+        err?.name === 'AbortError'
+          ? 'Live stats server timed out; trying direct browser fetch.'
+          : err?.message || 'Backend proxy unreachable.';
+    }
+
+    // Automatic client-side fallback when backend proxy fails / times out / returns HTML
+    const clientFallback = await fetchLiveCodingStatsClientFallback(
+      normalizedUrl,
+      hintPlatform,
+      hintUsername
+    );
+    if (clientFallback.liveStats) {
+      return {
+        parsed: clientFallback.parsed,
+        liveStats: clientFallback.liveStats,
+      };
+    }
+
+    const parsedOnly =
+      clientFallback.parsed ||
+      parseCodingProfileUrlClient(normalizedUrl, hintPlatform, hintUsername);
+    if (parsedOnly) {
+      return {
+        parsed: parsedOnly,
+        liveStats: null,
+        error: `Profile recognized (${parsedOnly.platform} · @${parsedOnly.username}), but live stats could not be fetched right now (${serverError || 'platform API unavailable'}). You can save now or fill metrics manually.`,
+      };
+    }
+
+    return {
+      parsed: null,
+      liveStats: null,
+      error:
+        serverError ||
+        'Could not fetch live stats. Verify the profile URL starts with https:// and belongs to a supported coding platform.',
+    };
+  };
+
   const handleSyncAllLiveStats = async () => {
     setIsSyncingAll(true);
     setSyncAllFeedback(null);
     try {
       const token = getAdminAuthToken();
-      const res = await fetch('/api/coding-profiles/sync-all', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSyncAllFeedback(data?.error || 'Live sync requires an active admin session.');
-      } else {
-        const syncedList = Array.isArray(data?.profiles) ? data.profiles : [];
-        const liveCount = syncedList.filter(
-          (p: CodingProfileItem) =>
-            p.liveStats?.syncStatus === 'live' || p.liveStats?.syncStatus === 'cached'
-        ).length;
+      let syncedViaServer = false;
+      try {
+        const res = await fetch('/api/coding-profiles/sync-all', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        const rawText = await res.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
+        if (res.ok && data && Array.isArray(data.profiles)) {
+          syncedViaServer = true;
+          const syncedList = data.profiles as CodingProfileItem[];
+          const liveCount = syncedList.filter(
+            (p) =>
+              p.liveStats?.syncStatus === 'live' || p.liveStats?.syncStatus === 'cached'
+          ).length;
+          setSyncAllFeedback(
+            `Synced ${liveCount} of ${syncedList.length} platforms with live stats.`
+          );
+          await onRefresh?.();
+          notifyCmsUpdate();
+        }
+      } catch {
+        syncedViaServer = false;
+      }
+
+      if (!syncedViaServer) {
+        let liveCount = 0;
+        for (const prof of profiles) {
+          const resolved = await resolveSingleProfileLive(
+            prof.profileUrl,
+            prof.platformType,
+            prof.username
+          );
+          if (resolved.liveStats && resolved.liveStats.syncStatus === 'live') {
+            liveCount += 1;
+            await onUpdate({
+              ...prof,
+              ratingOrRank: resolved.liveStats.rankLabel || prof.ratingOrRank,
+              problemsSolved: resolved.liveStats.problemsSolvedLabel || prof.problemsSolved,
+              streakOrPercentile: resolved.liveStats.streakOrPercentile || prof.streakOrPercentile,
+              primaryLanguage: resolved.liveStats.primaryLanguage || prof.primaryLanguage,
+              badgeLabel: resolved.liveStats.badgeLabel || prof.badgeLabel,
+              liveStats: resolved.liveStats,
+              lastSyncedAt: resolved.liveStats.syncedAt,
+            });
+          }
+        }
         setSyncAllFeedback(
-          `Synced ${liveCount} of ${syncedList.length} platforms with live stats.`
+          `Synced ${liveCount} of ${profiles.length} platforms with live stats.`
         );
-        await onRefresh?.();
         notifyCmsUpdate();
       }
     } catch {
-      setSyncAllFeedback('Could not reach live coding stats service.');
+      setSyncAllFeedback('Could not reach live coding stats service right now.');
     } finally {
       setIsSyncingAll(false);
       setTimeout(() => setSyncAllFeedback(null), 5000);
@@ -266,36 +423,19 @@ export default function CodingProfilesPage({
     setResolveMessage(null);
     setResolvedPreview(null);
     try {
-      const token = getAdminAuthToken();
-      const res = await fetch('/api/coding-profiles/resolve-url', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          profileUrl: targetUrl,
-          platformType,
-          username,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setResolveMessage(data?.error || 'Could not resolve this URL.');
-        return;
+      const result = await resolveSingleProfileLive(targetUrl, platformType, username);
+
+      if (result.parsed?.platform && platformTypes.includes(result.parsed.platform)) {
+        setPlatformType(result.parsed.platform);
+      }
+      if (result.parsed?.username) {
+        setUsername(result.parsed.username);
+      }
+      if (result.parsed?.canonicalUrl) {
+        setProfileUrl(result.parsed.canonicalUrl);
       }
 
-      if (data.parsed?.platform && platformTypes.includes(data.parsed.platform)) {
-        setPlatformType(data.parsed.platform);
-      }
-      if (data.parsed?.username) {
-        setUsername(data.parsed.username);
-      }
-      if (data.parsed?.canonicalUrl) {
-        setProfileUrl(data.parsed.canonicalUrl);
-      }
-
-      const live: LiveCodingStatsSnapshot | undefined = data.liveStats;
+      const live = result.liveStats;
       if (live) {
         setResolvedPreview(live);
         if (live.rankLabel) setRatingOrRank(live.rankLabel);
@@ -306,11 +446,17 @@ export default function CodingProfilesPage({
         setResolveMessage(
           live.syncStatus === 'live' || live.syncStatus === 'cached'
             ? `Fetched live ${live.platform} stats for @${live.username}.`
-            : live.errorNote || 'Profile recognized; live stats will sync automatically.'
+            : result.error || live.errorNote || 'Profile recognized; live stats will sync automatically.'
+        );
+      } else {
+        setResolveMessage(
+          result.error || 'Profile URL could not be resolved right now. You can still enter stats manually.'
         );
       }
-    } catch {
-      setResolveMessage('Network error while fetching live stats.');
+    } catch (err: any) {
+      setResolveMessage(
+        err?.message || 'Unable to fetch live stats right now. You can still save this profile manually.'
+      );
     } finally {
       setIsResolvingUrl(false);
     }
@@ -471,6 +617,8 @@ export default function CodingProfilesPage({
     setBadgeLabel(profile.badgeLabel || '');
     setHighlightsInput(Array.isArray(profile.highlights) ? profile.highlights.join('\n') : '');
     setActivitySeriesInput(Array.isArray(profile.activitySeries) ? profile.activitySeries.join(', ') : '');
+    setResolvedPreview(profile.liveStats || null);
+    setResolveMessage(null);
     setFormErrors({});
     setIsOpenForm(true);
   };
@@ -540,7 +688,9 @@ export default function CodingProfilesPage({
         primaryLanguage: primaryLanguage.trim() || undefined,
         badgeLabel: badgeLabel.trim() || undefined,
         highlights: parsedHighlights.length > 0 ? parsedHighlights : undefined,
-        activitySeries: parsedActivity.length >= 4 ? parsedActivity : undefined
+        activitySeries: parsedActivity.length >= 4 ? parsedActivity : undefined,
+        liveStats: resolvedPreview || undefined,
+        lastSyncedAt: resolvedPreview?.syncedAt || undefined,
       };
 
       if (isEditing && editId !== null) {

@@ -450,7 +450,11 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
   }, [config.heroName]);
 
   const hasValidResume = isValidResumeUrl ? isValidResumeUrl(profile?.resumeUrl) : true;
-  const resumeHref = (profile?.resumeUrl && profile.resumeUrl.trim()) || '/api/resume/download';
+  const rawResumeUrl = (profile?.resumeUrl && profile.resumeUrl.trim()) || '';
+  const resumeHref =
+    rawResumeUrl && !rawResumeUrl.startsWith('firestore://')
+      ? rawResumeUrl
+      : '#resume';
   const resumeFileName =
     (typeof profile?.resumeFileName === 'string' && profile.resumeFileName.trim()) ||
     activeResume?.fileName ||

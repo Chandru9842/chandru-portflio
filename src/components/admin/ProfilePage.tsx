@@ -27,6 +27,11 @@ import {
   signOutAdminGoogle,
   subscribeFirebaseAuth,
 } from '../../services/firestoreProfileSync';
+import {
+  CLOUD_RESUME_POINTER,
+  saveActiveResumeToFirestore,
+} from '../../services/firestoreResumeSync';
+import { saveProfilePatch } from '../../utils/profileSync';
 
 interface ProfileData {
   id: number;
@@ -930,6 +935,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       });
 
       // Refetch to sync active resume structures
+      let activeToSync: ResumeItem | undefined = resumes.find((r) => r.id === resumeId);
       const resumesRes = await fetch('/api/resume', {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -937,8 +943,40 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         const resumesData = await resumesRes.json();
         setResumes(resumesData);
         const active = resumesData.find((r: ResumeItem) => r.isActive);
-        if (active) setActiveResume(active);
+        if (active) {
+          setActiveResume(active);
+          activeToSync = activeToSync?.fileUrl?.startsWith('data:')
+            ? { ...active, fileUrl: activeToSync.fileUrl }
+            : active;
+        }
       }
+
+      if (activeToSync?.fileUrl) {
+        const nowIso = new Date().toISOString();
+        const cloudRes = await saveActiveResumeToFirestore({
+          id: activeToSync.id,
+          title: activeToSync.title,
+          version: activeToSync.version,
+          description: activeToSync.description,
+          fileName: activeToSync.fileName,
+          fileType: activeToSync.fileType,
+          fileSize: activeToSync.fileSize,
+          fileUrl: activeToSync.fileUrl,
+          isDownloadEnabled,
+          updatedAt: nowIso,
+        });
+        if (cloudRes.synced) {
+          await saveProfilePatch({
+            resumeId,
+            resumeUrl: activeToSync.fileUrl.startsWith('data:')
+              ? CLOUD_RESUME_POINTER
+              : activeToSync.fileUrl,
+            resumeFileName: activeToSync.fileName || 'Chandru_Mohan_Resume.pdf',
+            resumeUpdatedAt: nowIso,
+          });
+        }
+      }
+
       notifyCmsUpdate();
       onTriggerToast("Successfully synchronized CV/Resume configurations.", "success");
     } catch (err) {

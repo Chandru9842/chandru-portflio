@@ -168,10 +168,19 @@ const AdminSectionLayoutPreviewModal: React.FC<AdminSectionLayoutPreviewModalPro
   const [testimonials, setTestimonials] = useState(initialTestimonials);
   const [socialLinks, setSocialLinks] = useState(initialSocialLinks);
 
+  const prevOpenRef = React.useRef(false);
+  const prevSectionKeyRef = React.useRef<PreviewableLayoutSection | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
-    setPreviewLayoutId(initialPreviewLayoutId || liveLayoutId || options[0]?.id || '');
-    setPublishedSuccess(false);
+    const justOpened = isOpen && !prevOpenRef.current;
+    const sectionChanged = isOpen && prevSectionKeyRef.current !== sectionKey;
+    prevOpenRef.current = isOpen;
+    prevSectionKeyRef.current = isOpen ? sectionKey : null;
+
+    if (justOpened || sectionChanged) {
+      setPreviewLayoutId(initialPreviewLayoutId || liveLayoutId || options[0]?.id || '');
+      setPublishedSuccess(false);
+    }
   }, [isOpen, sectionKey, liveLayoutId, initialPreviewLayoutId, options]);
 
   useEffect(() => {

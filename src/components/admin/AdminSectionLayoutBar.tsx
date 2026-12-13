@@ -32,6 +32,8 @@ interface AdminSectionLayoutBarProps {
   onSaved?: (message: string) => void;
   onError?: (message: string) => void;
   onProfileUpdated?: (updatedProfile: Record<string, unknown>) => void;
+  onCloudSynced?: (updatedAtIso: string, label: string) => void;
+  onCloudError?: (err: { code: string; message: string; section?: string }) => void;
 }
 
 const OPTIONS_MAP: Record<AdminLayoutSectionKey, LayoutOptionMeta[]> = {
@@ -58,6 +60,8 @@ export default function AdminSectionLayoutBar({
   onSaved,
   onError,
   onProfileUpdated,
+  onCloudSynced,
+  onCloudError,
 }: AdminSectionLayoutBarProps) {
   const [layouts, setLayouts] = useState<SectionLayoutsConfig>(() => {
     const localOverrides = readLocalProfileOverrides();
@@ -65,31 +69,89 @@ export default function AdminSectionLayoutBar({
   });
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [localOnlyFlag, setLocalOnlyFlag] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const userInteractedRef = React.useRef(false);
   const savingRef = React.useRef(false);
+  const lastCloudVersionRef = React.useRef<number>(0);
+  const pendingSelectionRef = React.useRef<{
+    layoutId: string;
+    baseVersion: number;
+    syncedToCloud: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
+
+    const shouldAcceptCloudProfile = (cloudProfile: Record<string, any>): boolean => {
+      const cloudVersion = Number(cloudProfile.__cloudVersion || 0);
+      if (cloudVersion > 0 && cloudVersion < lastCloudVersionRef.current) {
+        return false;
+      }
+
+      const pending = pendingSelectionRef.current;
+      if (pending) {
+        const cloudLayoutForSection = cloudProfile.sectionLayouts?.[sectionKey];
+        if (cloudLayoutForSection === pending.layoutId) {
+          pendingSelectionRef.current = null;
+          if (cloudVersion > 0) {
+            lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, cloudVersion);
+          }
+          return true;
+        }
+        // Reject stale/unchanged snapshots that would snap the user's clicked layout back to default.
+        // Only accept if a strictly newer cloud revision arrived from another device/tab.
+        if (cloudVersion <= pending.baseVersion) {
+          return false;
+        }
+        pendingSelectionRef.current = null;
+      }
+
+      // Preserve a fresh unsynced local edit when re-mounting before Google sign-in
+      const localOverrides = readLocalProfileOverrides();
+      if (
+        Boolean(localOverrides?.__unsyncedLocalEdit) &&
+        localOverrides?.sectionLayouts?.[sectionKey] &&
+        cloudVersion <= Number(localOverrides?.__cloudVersion || 0) &&
+        Math.max(
+          parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+          parseTs(localOverrides?.updatedAt)
+        ) >=
+          Math.max(
+            parseTs(cloudProfile.sectionLayoutsUpdatedAt),
+            parseTs(cloudProfile.updatedAt)
+          )
+      ) {
+        return false;
+      }
+
+      if (cloudVersion > 0) {
+        lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, cloudVersion);
+      }
+      return true;
+    };
+
     const unsub = subscribePublicProfile((cloudProfile) => {
       if (!active || savingRef.current) return;
-      if (cloudProfile?.sectionLayouts) {
-        setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
-      }
+      if (!cloudProfile?.sectionLayouts) return;
+      if (!shouldAcceptCloudProfile(cloudProfile)) return;
+      setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
     });
 
     (async () => {
       try {
         const cloudProfile = await fetchProfileFromFirestore().catch(() => null);
-        if (!active || userInteractedRef.current) return;
+        if (!active || userInteractedRef.current || savingRef.current) return;
         if (cloudProfile?.sectionLayouts) {
-          setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
+          if (shouldAcceptCloudProfile(cloudProfile)) {
+            setLayouts(sanitizeSectionLayoutsConfig(cloudProfile.sectionLayouts));
+          }
           return;
         }
         const r = await fetch(`/api/profile?t=${Date.now()}`);
         const p = r.ok ? await r.json() : null;
-        if (!active || userInteractedRef.current || !p || typeof p !== 'object') return;
+        if (!active || userInteractedRef.current || savingRef.current || !p || typeof p !== 'object') return;
         const localOverrides = readLocalProfileOverrides();
         const localTs = Math.max(
           parseTs(localOverrides?.sectionLayoutsUpdatedAt),
@@ -111,7 +173,7 @@ export default function AdminSectionLayoutBar({
       active = false;
       unsub();
     };
-  }, []);
+  }, [sectionKey]);
 
   const options = OPTIONS_MAP[sectionKey];
   const activeValue = layouts[sectionKey];
@@ -120,6 +182,11 @@ export default function AdminSectionLayoutBar({
     const matchedOption = options.find((o) => o.id === nextLayoutId);
     userInteractedRef.current = true;
     savingRef.current = true;
+    pendingSelectionRef.current = {
+      layoutId: nextLayoutId,
+      baseVersion: lastCloudVersionRef.current,
+      syncedToCloud: false,
+    };
     setLayouts((prev) => ({
       ...prev,
       allowVisitorLayoutSwitch: false,
@@ -127,6 +194,7 @@ export default function AdminSectionLayoutBar({
     }));
     setSaving(true);
     setSavedFlag(false);
+    setLocalOnlyFlag(false);
     setErrorMsg(null);
     try {
       // Send ONLY the single changed section key so saveProfilePatch deep-merges it onto the authoritative Firestore doc
@@ -137,25 +205,71 @@ export default function AdminSectionLayoutBar({
         },
       });
       if (res.ok) {
-        setSavedFlag(true);
-        setTimeout(() => setSavedFlag(false), 2000);
+        const returnedVersion = Number(res.profile?.__cloudVersion || 0);
+        if (returnedVersion > 0) {
+          lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, returnedVersion);
+        }
         if (res.profile) {
           if (res.profile.sectionLayouts) {
-            setLayouts(sanitizeSectionLayoutsConfig(res.profile.sectionLayouts));
+            const sanitized = sanitizeSectionLayoutsConfig(res.profile.sectionLayouts);
+            setLayouts({
+              ...sanitized,
+              [sectionKey]: nextLayoutId as any,
+              allowVisitorLayoutSwitch: false,
+            });
           }
           onProfileUpdated?.(res.profile);
         }
-        onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId}`);
+        if (res.cloudSynced) {
+          pendingSelectionRef.current = {
+            layoutId: nextLayoutId,
+            baseVersion: lastCloudVersionRef.current,
+            syncedToCloud: true,
+          };
+          setSavedFlag(true);
+          setLocalOnlyFlag(false);
+          setTimeout(() => setSavedFlag(false), 2400);
+          onCloudSynced?.(res.updatedAtIso || new Date().toISOString(), `${title} Layout`);
+          onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId} (Cloud Synced)`);
+        } else {
+          pendingSelectionRef.current = {
+            layoutId: nextLayoutId,
+            baseVersion: lastCloudVersionRef.current,
+            syncedToCloud: false,
+          };
+          setLocalOnlyFlag(true);
+          const cloudWarn =
+            res.errorMessage ||
+            'Saved locally only — sign in with Google above to sync this layout live to Cloud.';
+          setErrorMsg(cloudWarn);
+          if (res.errorCode && res.errorMessage && res.errorCode !== 'auth/not-signed-in') {
+            onCloudError?.({
+              code: res.errorCode,
+              message: res.errorMessage,
+              section: `${title} Layout`,
+            });
+          }
+          onSaved?.(`${title} layout set to ${matchedOption?.label || nextLayoutId} (Local only — sign in with Google to sync)`);
+        }
       } else {
+        pendingSelectionRef.current = null;
         const msg =
           res.errorMessage ||
           (res.status === 401 || res.status === 403
             ? 'Session expired. Please sign in again to save layout.'
             : `Failed to save ${title} layout. Please try again.`);
         setErrorMsg(msg);
+        if (res.errorCode && res.errorMessage) {
+          onCloudError?.({
+            code: res.errorCode,
+            message: res.errorMessage,
+            section: `${title} Layout`,
+          });
+        }
         onError?.(msg);
       }
     } catch {
+      pendingSelectionRef.current = null;
       const msg = `Network error saving ${title} layout.`;
       setErrorMsg(msg);
       onError?.(msg);
@@ -187,10 +301,15 @@ export default function AdminSectionLayoutBar({
               )}
               {!saving && savedFlag && (
                 <span className="text-[11px] font-mono text-emerald-400 inline-flex items-center gap-1">
-                  <Check className="w-3 h-3" /> Live
+                  <Check className="w-3 h-3" /> Cloud Live
                 </span>
               )}
-              {!saving && errorMsg && (
+              {!saving && localOnlyFlag && (
+                <span className="text-[11px] font-mono text-amber-300 inline-flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> Local only (Sign in to sync)
+                </span>
+              )}
+              {!saving && !localOnlyFlag && errorMsg && (
                 <span className="text-[11px] font-mono text-rose-400 inline-flex items-center gap-1">
                   <AlertCircle className="w-3 h-3" /> Save failed
                 </span>

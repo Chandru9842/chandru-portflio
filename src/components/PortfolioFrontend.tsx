@@ -41,6 +41,11 @@ import {
   toDirectResumeViewUrl,
 } from '../services/firestoreProfileSync';
 import {
+  CLOUD_RESUME_POINTER,
+  fetchActiveResumeFromFirestore,
+  subscribeActiveResumeFromFirestore,
+} from '../services/firestoreResumeSync';
+import {
   ContactSectionData,
   PortfolioListSectionDocId,
   fetchAllPortfolioSectionsFromFirestore,
@@ -2928,10 +2933,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
   const isValidResumeUrl = (url: string | null | undefined): boolean => {
-    if (!url) return false;
+    if (!url) {
+      return Boolean(activeResume?.fileUrl && activeResume.fileUrl.trim());
+    }
     const cleanUrl = url.trim();
-    if (cleanUrl === '' || cleanUrl === 'null' || cleanUrl === 'undefined') return false;
+    if (cleanUrl === '' || cleanUrl === 'null' || cleanUrl === 'undefined') {
+      return Boolean(activeResume?.fileUrl && activeResume.fileUrl.trim());
+    }
     return (
+      cleanUrl === CLOUD_RESUME_POINTER ||
       cleanUrl.startsWith('/') ||
       cleanUrl.startsWith('http://') ||
       cleanUrl.startsWith('https://') ||
@@ -3018,13 +3028,43 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     return new Blob([byteArray], { type: mimeType });
   };
 
-  const handleViewResume = (e: React.MouseEvent<HTMLAnchorElement>, trackingKey: string, trackingLabel: string) => {
+  const handleViewResume = async (e: React.MouseEvent<HTMLAnchorElement>, trackingKey: string, trackingLabel: string) => {
     e.preventDefault();
     trackClick(trackingKey, trackingLabel);
 
     const syncedResumeUrl = typeof profile?.resumeUrl === 'string' ? profile.resumeUrl.trim() : '';
 
-    // 1. Prioritize live Firestore-synced profile.resumeUrl (data URL or direct/Google Drive URL)
+    // 1. Prioritize live Firestore-synced dedicated resume doc (portfolio_public/resume — supports PDFs up to 3.5 MB + URLs)
+    let resolvedActiveResume: any = activeResume;
+    if (
+      syncedResumeUrl === CLOUD_RESUME_POINTER &&
+      !(resolvedActiveResume?.__cloudSynced && resolvedActiveResume?.fileUrl)
+    ) {
+      const freshCloudResume = await fetchActiveResumeFromFirestore().catch(() => null);
+      if (freshCloudResume) {
+        resolvedActiveResume = freshCloudResume;
+        setActiveResume(freshCloudResume as any);
+      }
+    }
+
+    if (resolvedActiveResume?.__cloudSynced && resolvedActiveResume?.fileUrl) {
+      const cloudUrl = String(resolvedActiveResume.fileUrl).trim();
+      if (cloudUrl.startsWith('data:')) {
+        try {
+          const blob = openBase64ResumeBlob(cloudUrl, resolvedActiveResume.fileType || 'application/pdf');
+          const blobUrl = URL.createObjectURL(blob);
+          window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          return;
+        } catch (err) {
+          console.warn("Cloud resume base64 blob view fallback:", err);
+        }
+      } else if (isValidResumeUrl(cloudUrl) && !cloudUrl.startsWith('/api/resume')) {
+        window.open(toDirectResumeViewUrl(cloudUrl), '_blank', 'noopener,noreferrer');
+        return;
+      }
+    }
+
+    // 2. Next check live Firestore-synced profile.resumeUrl (direct/Google Drive URL or inline data URL)
     if (syncedResumeUrl && syncedResumeUrl.startsWith('data:')) {
       try {
         const blob = openBase64ResumeBlob(syncedResumeUrl);
@@ -3037,6 +3077,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     }
 
     if (
+      syncedResumeUrl !== CLOUD_RESUME_POINTER &&
       isValidResumeUrl(syncedResumeUrl) &&
       !syncedResumeUrl.startsWith('/api/resume') &&
       !syncedResumeUrl.startsWith('data:')
@@ -3045,10 +3086,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       return;
     }
 
-    // 2. Fallback to activeResume data URL or remote URL when profile.resumeUrl isn't set
-    if (activeResume?.fileUrl && activeResume.fileUrl.startsWith('data:')) {
+    // 3. Fallback to activeResume data URL or remote URL
+    if (resolvedActiveResume?.fileUrl && resolvedActiveResume.fileUrl.startsWith('data:')) {
       try {
-        const blob = openBase64ResumeBlob(activeResume.fileUrl, activeResume.fileType || 'application/pdf');
+        const blob = openBase64ResumeBlob(resolvedActiveResume.fileUrl, resolvedActiveResume.fileType || 'application/pdf');
         const blobUrl = URL.createObjectURL(blob);
         window.open(blobUrl, '_blank', 'noopener,noreferrer');
         return;
@@ -3058,17 +3099,18 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     }
 
     if (
-      isValidResumeUrl(activeResume?.fileUrl) &&
-      !activeResume?.fileUrl?.startsWith('/api/resume') &&
-      !activeResume?.fileUrl?.startsWith('data:')
+      isValidResumeUrl(resolvedActiveResume?.fileUrl) &&
+      !resolvedActiveResume?.fileUrl?.startsWith('/api/resume') &&
+      !resolvedActiveResume?.fileUrl?.startsWith('data:') &&
+      resolvedActiveResume?.fileUrl !== CLOUD_RESUME_POINTER
     ) {
-      window.open(toDirectResumeViewUrl(activeResume.fileUrl), '_blank', 'noopener,noreferrer');
+      window.open(toDirectResumeViewUrl(resolvedActiveResume.fileUrl), '_blank', 'noopener,noreferrer');
       return;
     }
 
-    // 3. Backend view endpoint with cache-buster
-    const targetUrl = activeResume?.id 
-      ? `/api/resume/${activeResume.id}/file?t=${Date.now()}` 
+    // 4. Backend view endpoint with cache-buster
+    const targetUrl = resolvedActiveResume?.id
+      ? `/api/resume/${resolvedActiveResume.id}/file?t=${Date.now()}`
       : `/api/resume/view?t=${Date.now()}`;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
@@ -3078,43 +3120,44 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     trackClick(trackingKey, trackingLabel);
     trackResumeDownload();
 
-    const candidateName = (profile?.fullName || profile?.displayName || 'Chandru_Mohan').replace(/\s+/g, '_');
-    const fileName =
-      (typeof profile?.resumeFileName === 'string' && profile.resumeFileName.trim()) ||
-      activeResume?.fileName ||
-      `${candidateName}_Resume.pdf`;
-
     const syncedResumeUrl = typeof profile?.resumeUrl === 'string' ? profile.resumeUrl.trim() : '';
 
-    // 1. Prioritize live Firestore-synced profile.resumeUrl (base64 data URL <= 500 KB)
-    if (syncedResumeUrl && syncedResumeUrl.startsWith('data:')) {
-      try {
-        const blob = openBase64ResumeBlob(syncedResumeUrl);
-        const blobUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.download = fileName;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-
-        setFeedbackToast('✅ CV Resume downloaded successfully!');
-        setTimeout(() => setFeedbackToast(null), 3500);
-        return;
-      } catch (err) {
-        console.warn("Synced base64 direct download fallback:", err);
+    let resolvedActiveResume: any = activeResume;
+    if (
+      syncedResumeUrl === CLOUD_RESUME_POINTER &&
+      !(resolvedActiveResume?.__cloudSynced && resolvedActiveResume?.fileUrl)
+    ) {
+      const freshCloudResume = await fetchActiveResumeFromFirestore().catch(() => null);
+      if (freshCloudResume) {
+        resolvedActiveResume = freshCloudResume;
+        setActiveResume(freshCloudResume as any);
       }
     }
 
-    // 2. Prioritize live Firestore-synced direct PDF URL / Google Drive link
-    if (
-      isValidResumeUrl(syncedResumeUrl) &&
-      !syncedResumeUrl.startsWith('/api/resume') &&
-      !syncedResumeUrl.startsWith('data:')
-    ) {
-      const directDownloadUrl = toDirectResumeDownloadUrl(syncedResumeUrl);
+    const candidateName = (profile?.fullName || profile?.displayName || 'Chandru_Mohan').replace(/\s+/g, '_');
+    const fileName =
+      (resolvedActiveResume?.__cloudSynced && resolvedActiveResume?.fileName) ||
+      (typeof profile?.resumeFileName === 'string' && profile.resumeFileName.trim()) ||
+      resolvedActiveResume?.fileName ||
+      `${candidateName}_Resume.pdf`;
+
+    const triggerBlobDownload = (dataUrl: string, fallbackMime = 'application/pdf') => {
+      const blob = openBase64ResumeBlob(dataUrl, fallbackMime);
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = fileName;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      setFeedbackToast('✅ CV Resume downloaded successfully!');
+      setTimeout(() => setFeedbackToast(null), 3500);
+    };
+
+    const triggerRemoteUrlDownload = async (remoteUrl: string) => {
+      const directDownloadUrl = toDirectResumeDownloadUrl(remoteUrl);
       const isGoogleDriveLink = /drive\.google\.com|docs\.google\.com/i.test(directDownloadUrl);
 
       if (!isGoogleDriveLink) {
@@ -3153,34 +3196,57 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       setFeedbackToast('✅ CV Resume download started!');
       setTimeout(() => setFeedbackToast(null), 3500);
+    };
+
+    // 1. Prioritize live Firestore-synced dedicated resume doc (portfolio_public/resume)
+    if (resolvedActiveResume?.__cloudSynced && resolvedActiveResume?.fileUrl) {
+      const cloudUrl = String(resolvedActiveResume.fileUrl).trim();
+      if (cloudUrl.startsWith('data:')) {
+        try {
+          triggerBlobDownload(cloudUrl, resolvedActiveResume.fileType || 'application/pdf');
+          return;
+        } catch (err) {
+          console.warn("Cloud resume base64 direct download fallback:", err);
+        }
+      } else if (isValidResumeUrl(cloudUrl) && !cloudUrl.startsWith('/api/resume')) {
+        await triggerRemoteUrlDownload(cloudUrl);
+        return;
+      }
+    }
+
+    // 2. Next check live Firestore-synced profile.resumeUrl (base64 data URL or direct/Google Drive link)
+    if (syncedResumeUrl && syncedResumeUrl.startsWith('data:')) {
+      try {
+        triggerBlobDownload(syncedResumeUrl);
+        return;
+      } catch (err) {
+        console.warn("Synced base64 direct download fallback:", err);
+      }
+    }
+
+    if (
+      syncedResumeUrl !== CLOUD_RESUME_POINTER &&
+      isValidResumeUrl(syncedResumeUrl) &&
+      !syncedResumeUrl.startsWith('/api/resume') &&
+      !syncedResumeUrl.startsWith('data:')
+    ) {
+      await triggerRemoteUrlDownload(syncedResumeUrl);
       return;
     }
 
     // 3. Fallback to activeResume direct base64 data URL
-    if (activeResume?.fileUrl && activeResume.fileUrl.startsWith('data:')) {
+    if (resolvedActiveResume?.fileUrl && resolvedActiveResume.fileUrl.startsWith('data:')) {
       try {
-        const blob = openBase64ResumeBlob(activeResume.fileUrl, activeResume.fileType || 'application/pdf');
-        const blobUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.download = fileName;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-        
-        setFeedbackToast('✅ CV Resume downloaded successfully!');
-        setTimeout(() => setFeedbackToast(null), 3500);
+        triggerBlobDownload(resolvedActiveResume.fileUrl, resolvedActiveResume.fileType || 'application/pdf');
         return;
       } catch (err) {
         console.warn("Base64 direct download fallback:", err);
       }
     }
 
-    const backendDownloadUrl = activeResume?.id
-      ? `/api/resume/${activeResume.id}/download?fileName=${encodeURIComponent(fileName)}&t=${Date.now()}`
-      : `/api/resume/download?fileName=${encodeURIComponent(fileName)}&url=${encodeURIComponent(syncedResumeUrl)}&t=${Date.now()}`;
+    const backendDownloadUrl = resolvedActiveResume?.id
+      ? `/api/resume/${resolvedActiveResume.id}/download?fileName=${encodeURIComponent(fileName)}&t=${Date.now()}`
+      : `/api/resume/download?fileName=${encodeURIComponent(fileName)}&url=${encodeURIComponent(syncedResumeUrl === CLOUD_RESUME_POINTER ? '' : syncedResumeUrl)}&t=${Date.now()}`;
 
     try {
       const res = await fetch(backendDownloadUrl);
@@ -3232,10 +3298,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       // Fetch authoritative Firestore cloud docs in parallel with optional /api/portfolio-combined fallback
       // so Firestore NEVER gets blocked or overwritten by a cold/failed serverless /api response.
-      const [apiResponse, cloudSections, cloudProfile] = await Promise.all([
+      const [apiResponse, cloudSections, cloudProfile, cloudActiveResume] = await Promise.all([
         fetch(`/api/portfolio-combined?${cacheBuster}`).catch(() => null),
         fetchAllPortfolioSectionsFromFirestore().catch(() => null),
         fetchProfileFromFirestore().catch(() => null),
+        fetchActiveResumeFromFirestore().catch(() => null),
       ]);
 
       const data: any =
@@ -3243,7 +3310,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           ? await apiResponse.json().catch(() => ({}))
           : {};
 
-      if (!apiResponse?.ok && !cloudSections && !cloudProfile) {
+      if (!apiResponse?.ok && !cloudSections && !cloudProfile && !cloudActiveResume) {
         throw new Error('Both combined portfolio API and Firestore fetches were unavailable');
       }
 
@@ -3347,16 +3414,21 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         }
       }
 
-      let finalActiveResume = data.activeResume;
-      try {
-        const localActive = localStorage.getItem('cms_custom_active_resume');
-        if (localActive) {
-          const parsed = JSON.parse(localActive);
-          if (parsed && (parsed.fileUrl?.startsWith('data:') || !finalActiveResume || (parsed.updatedAt && parsed.updatedAt > (finalActiveResume.updatedAt || '')))) {
-            finalActiveResume = parsed;
+      // Authoritative Firestore active resume ALWAYS wins over bundled/cold /api and stale localStorage
+      let finalActiveResume = cloudActiveResume || data.activeResume;
+      if (cloudActiveResume) {
+        cloudHydratedDocsRef.current.add('resume');
+      } else {
+        try {
+          const localActive = localStorage.getItem('cms_custom_active_resume');
+          if (localActive) {
+            const parsed = JSON.parse(localActive);
+            if (parsed && (parsed.fileUrl?.startsWith('data:') || !finalActiveResume || (parsed.updatedAt && parsed.updatedAt > (finalActiveResume.updatedAt || '')))) {
+              finalActiveResume = parsed;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       // Merge server profile with authoritative Firestore cloud profile and any unsynced local Admin edits
       // (Firestore ALWAYS wins over bundled/cold serverless db.json even if db.json has a future timestamp)
@@ -3438,7 +3510,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         ogImage.setAttribute('content', finalProfile.ogImage);
       }
 
-      setActiveResume(finalActiveResume);
+      setActiveResume((prev: any) => {
+        if (cloudActiveResume) return cloudActiveResume as any;
+        if (prev?.__cloudSynced) return prev;
+        return finalActiveResume;
+      });
       setProfile((prev: any) => {
         // Never overwrite an already-received live Firestore snapshot with non-cloud API/db.json data
         const prevCloudVersion = Number(prev?.__cloudVersion || 0);
@@ -3759,6 +3835,20 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       });
     });
 
+    // Real-time Firestore listener for dedicated Resume PDF / URL (instant Chrome -> Edge sync!)
+    const unsubscribeCloudResume = subscribeActiveResumeFromFirestore((cloudResume) => {
+      cloudHydratedDocsRef.current.add('resume');
+      setActiveResume(cloudResume as any);
+      try {
+        // Avoid blowing localStorage quota for multi-MB PDFs; store lightweight or <= 400KB inline copy
+        if (!cloudResume.fileUrl.startsWith('data:') || cloudResume.fileUrl.length <= 550000) {
+          localStorage.setItem('cms_custom_active_resume', JSON.stringify(cloudResume));
+        } else {
+          localStorage.removeItem('cms_custom_active_resume');
+        }
+      } catch (e) {}
+    });
+
     // Real-time Firestore listeners for ALL remaining portfolio_public/* sections
     const unsubscribeCloudSections = subscribeAllPortfolioSections({
       onListSection: (docId, items) => {
@@ -3787,6 +3877,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       window.removeEventListener('cms-data-updated', handleCustomCmsUpdate);
       window.removeEventListener('message', handleMessageUpdate);
       unsubscribeCloudProfile();
+      unsubscribeCloudResume();
       unsubscribeCloudSections();
       if (pollInterval) clearInterval(pollInterval);
     };
@@ -5928,7 +6019,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                           </button>
                         ) : (
                           <a
-                            href={profile?.resumeUrl || '#'}
+                            href={
+                              profile?.resumeUrl && !String(profile.resumeUrl).startsWith('firestore://')
+                                ? profile.resumeUrl
+                                : '#resume'
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => handleViewResume(e, 'resume_view_footer', 'View Resume Footer')}

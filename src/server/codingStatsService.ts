@@ -70,7 +70,7 @@ export interface ParsedCodingUrl {
 }
 
 const USERNAME_RE = /^[a-zA-Z0-9._-]{1,64}$/;
-const FETCH_TIMEOUT_MS = 8500;
+const FETCH_TIMEOUT_MS = 6000;
 const CACHE_TTL_MS = 60 * 1000; // 60s short live cache; bypass with forceRefresh=true
 
 const statsCache = new Map<string, { expiresAt: number; data: LiveCodingStats }>();
@@ -288,6 +288,7 @@ async function fetchTextSafe(url: string): Promise<string | null> {
         'User-Agent':
           'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
       },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
@@ -987,6 +988,44 @@ async function fetchCodeChefLive(username: string, canonicalUrl: string): Promis
   const safeUser = encodeURIComponent(username);
   const html = await fetchTextSafe(`https://www.codechef.com/users/${safeUser}`);
   if (!html || html.includes('Could not find page')) {
+    const fallback = await fetchJsonSafe(`https://codechef-api.vercel.app/handle/${safeUser}`);
+    if (fallback && fallback.success !== false && (fallback.currentRating !== undefined || fallback.stars !== undefined)) {
+      const fbRating = typeof fallback.currentRating === 'number' ? fallback.currentRating : Number(fallback.currentRating) || null;
+      const fbMax = typeof fallback.highestRating === 'number' ? fallback.highestRating : Number(fallback.highestRating) || null;
+      const fbStars = typeof fallback.stars === 'string' && fallback.stars.trim() ? fallback.stars.trim() : '';
+      const fbGlobal = fallback.globalRank ? `#${formatNum(Number(fallback.globalRank))}` : null;
+      const fbCountry = fallback.countryRank ? `#${formatNum(Number(fallback.countryRank))}` : null;
+      const fbBadge = fbStars || (fbRating !== null ? `Rating ${formatNum(fbRating)}` : 'CodeChef');
+      return {
+        platform: 'CodeChef',
+        username,
+        profileUrl: canonicalUrl,
+        syncStatus: 'live',
+        syncedAt: new Date().toISOString(),
+        solvedCount: null,
+        rating: fbRating,
+        maxRating: fbMax,
+        rankLabel: fbRating !== null ? `${fbBadge} · ${formatNum(fbRating)}` : fbBadge,
+        problemsSolvedLabel: fbRating !== null ? `Rating ${formatNum(fbRating)}` : 'CodeChef Profile',
+        streakOrPercentile: fbGlobal ? `Global ${fbGlobal}` : fbMax !== null ? `Peak ${formatNum(fbMax)}` : 'Competitive',
+        primaryLanguage: 'Competitive Programming',
+        badgeLabel: fbBadge,
+        avatarUrl: typeof fallback.profile === 'string' && fallback.profile.startsWith('http') ? fallback.profile : undefined,
+        metaSummary: fbCountry ? `Country ${fbCountry}` : undefined,
+        primaryMetrics: [
+          { label: 'RATING', value: fbRating !== null ? formatNum(fbRating) : 'Unrated', tone: 'accent' },
+          { label: 'STARS / DIV', value: fbBadge, tone: 'secondary' },
+          { label: fbGlobal ? 'GLOBAL RANK' : 'PEAK RATING', value: fbGlobal || (fbMax !== null ? formatNum(fbMax) : '—'), tone: 'default' },
+        ],
+        recentActivity: [],
+        extraMetrics: [
+          { label: 'Current Rating', value: fbRating !== null ? formatNum(fbRating) : 'Unrated' },
+          { label: 'Highest Rating', value: fbMax !== null ? formatNum(fbMax) : '—' },
+          { label: 'Global Rank', value: fbGlobal || '—' },
+          { label: 'Country Rank', value: fbCountry || '—' },
+        ],
+      };
+    }
     return makeUnavailable('CodeChef', username, canonicalUrl, 'CodeChef profile not found or temporarily unreachable.');
   }
 

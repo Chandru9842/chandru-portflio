@@ -373,11 +373,19 @@ export default function SectionHeadingsPage({
     return Number.isFinite(t) ? t : 0;
   };
 
+  const userChangedLayoutRef = React.useRef(false);
+  const savingLayoutRef = React.useRef(false);
+  const lastCloudVersionRef = React.useRef<number>(0);
+
   useEffect(() => {
-    if ((profile as any)?.__cloudSynced) {
-      hydrateFromProfile(profile || {});
+    // Do not overwrite in-progress optimistic layout selection while saving
+    if (savingLayoutRef.current) return;
+
+    const incomingVersion = Number((profile as any)?.__cloudVersion || 0);
+    if (incomingVersion > 0 && incomingVersion < lastCloudVersionRef.current) {
       return;
     }
+
     const localOverrides = readLocalProfileOverrides();
     const localTs = Math.max(
       parseTs(localOverrides?.sectionLayoutsUpdatedAt),
@@ -387,14 +395,34 @@ export default function SectionHeadingsPage({
       parseTs((profile as any)?.sectionLayoutsUpdatedAt),
       parseTs((profile as any)?.updatedAt)
     );
+    const localVersion = Number(localOverrides?.__cloudVersion || 0);
+
+    // If the user just changed a layout locally before signing in to Google,
+    // preserve that unsynced local edit against an unchanged cloud snapshot.
+    if (
+      Boolean(localOverrides?.__unsyncedLocalEdit) &&
+      localOverrides?.sectionLayouts &&
+      incomingVersion <= localVersion &&
+      localTs >= propTs
+    ) {
+      hydrateFromProfile(mergeProfileObjects(profile || {}, localOverrides));
+      return;
+    }
+
+    if ((profile as any)?.__cloudSynced) {
+      if (incomingVersion > 0) {
+        lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, incomingVersion);
+      }
+      hydrateFromProfile(profile || {});
+      return;
+    }
+
     const merged =
       localOverrides?.sectionLayouts && localTs > propTs
         ? mergeProfileObjects(profile || {}, localOverrides)
         : profile || {};
     hydrateFromProfile(merged);
   }, [profile]);
-
-  const userChangedLayoutRef = React.useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -406,10 +434,29 @@ export default function SectionHeadingsPage({
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
         ]);
-        if (!active || userChangedLayoutRef.current) return;
+        if (!active || userChangedLayoutRef.current || savingLayoutRef.current) return;
         let merged: Record<string, any> = { ...(profile || {}), ...(serverProfile || {}) };
         if (cloudProfile) {
+          const cloudVersion = Number(cloudProfile.__cloudVersion || 0);
+          if (cloudVersion > 0) {
+            lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, cloudVersion);
+          }
           merged = mergeProfileObjects(merged, cloudProfile);
+          const localOverrides = readLocalProfileOverrides();
+          if (
+            Boolean(localOverrides?.__unsyncedLocalEdit) &&
+            cloudVersion <= Number(localOverrides?.__cloudVersion || 0) &&
+            Math.max(
+              parseTs(localOverrides?.sectionLayoutsUpdatedAt),
+              parseTs(localOverrides?.updatedAt)
+            ) >=
+              Math.max(
+                parseTs(merged.sectionLayoutsUpdatedAt),
+                parseTs(merged.updatedAt)
+              )
+          ) {
+            merged = mergeProfileObjects(merged, localOverrides);
+          }
         } else {
           const localOverrides = readLocalProfileOverrides();
           const localTs = Math.max(
@@ -468,6 +515,7 @@ export default function SectionHeadingsPage({
     label: string
   ) => {
     userChangedLayoutRef.current = true;
+    savingLayoutRef.current = true;
     setSavingLayoutFor(sectionId);
     try {
       let patch: Record<string, any> = {};
@@ -519,14 +567,21 @@ export default function SectionHeadingsPage({
 
       const res = await saveProfilePatch(patch);
       if (res.ok) {
-        const updatedProfile = mergeProfileObjects(profile || {}, res.profile || patch) as ProfileItem;
+        const returnedVersion = Number(res.profile?.__cloudVersion || 0);
+        if (returnedVersion > 0) {
+          lastCloudVersionRef.current = Math.max(lastCloudVersionRef.current, returnedVersion);
+        }
+        const updatedProfile = mergeProfileObjects(
+          profile || {},
+          mergeProfileObjects(res.profile || {}, patch)
+        ) as ProfileItem;
         hydrateFromProfile(updatedProfile);
         onProfileUpdated(updatedProfile);
         if (res.cloudSynced) {
           onCloudSynced?.(res.updatedAtIso || new Date().toISOString(), `${label} Layout`);
           onTriggerToast?.(`${label} default layout synced live to Cloud!`, 'success');
         } else {
-          if (res.errorCode && res.errorMessage) {
+          if (res.errorCode && res.errorMessage && res.errorCode !== 'auth/not-signed-in') {
             onCloudError?.({ code: res.errorCode, message: res.errorMessage, section: `${label} Layout` });
           }
           onTriggerToast?.(`${label} layout saved locally. Sign in with Google above to sync live to Cloud.`, 'success');
@@ -540,6 +595,7 @@ export default function SectionHeadingsPage({
     } catch {
       onTriggerToast?.(`Error updating ${label} layout.`, 'error');
     } finally {
+      savingLayoutRef.current = false;
       setSavingLayoutFor(null);
     }
   };
@@ -851,6 +907,7 @@ export default function SectionHeadingsPage({
           liveLayoutId={getActiveLayoutId(previewTarget.managedId)}
           initialPreviewLayoutId={previewTarget.initialLayoutId}
           onPublishLayout={async (layoutId) => {
+            setPreviewTarget((prev) => (prev ? { ...prev, initialLayoutId: layoutId } : prev));
             await handlePublishLayout(
               previewTarget.managedId,
               layoutId,

@@ -20,6 +20,7 @@ import {
   saveProfileToFirestore,
   subscribePublicProfile,
 } from '../services/firestoreProfileSync';
+import { mergeProfileObjects } from '../utils/profileSync';
 import {
   ContactSectionData,
   fetchAllPortfolioSectionsFromFirestore,
@@ -559,7 +560,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     const unsubProfile = subscribePublicProfile(
       (cloudProfile) => {
         hydratedCloudDocsRef.current.add('profile');
-        setProfile((prev: any) => mergeProfileRevisions(prev || {}, cloudProfile, true));
+        setProfile((prev: any) => mergeProfileRevisions(prev || {}, cloudProfile, false));
       },
       (err) => {
         setCloudError({ code: err.code, message: err.message, section: 'Profile' });
@@ -1067,7 +1068,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Experience CRUD
   const handleAddExperience = async (exp: Omit<ExperienceItem, 'id'>) => {
     if (checkDemoRestriction('Add Experience')) return;
-    let created: ExperienceItem = { ...exp, id: nextItemId(experiences), displayOrder: experiences.length + 1 } as ExperienceItem;
+    const safeNextId = nextItemId(experiences);
+    let created: ExperienceItem = { ...exp, id: safeNextId, displayOrder: exp.displayOrder ?? experiences.length + 1 } as ExperienceItem;
     try {
       const res = await fetch('/api/experiences', {
         method: 'POST',
@@ -1075,7 +1077,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(exp)
       });
       if (res.ok) {
-        created = await res.json();
+        const apiCreated = await res.json();
+        const collides = experiences.some((e) => e.id === apiCreated?.id);
+        created = {
+          ...exp,
+          ...apiCreated,
+          id: collides || typeof apiCreated?.id !== 'number' ? safeNextId : apiCreated.id,
+        };
       }
     } catch {}
     const nextList = [...experiences, created];
@@ -1342,9 +1350,10 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Coding Profiles CRUD Handlers
   const handleAddCodingProfile = async (profileItem: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Coding Profile')) return;
+    const safeNextId = nextItemId(codingProfiles);
     let created: CodingProfileItem = {
       ...profileItem,
-      id: nextItemId(codingProfiles),
+      id: safeNextId,
       displayOrder: profileItem.displayOrder ?? codingProfiles.length + 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -1356,7 +1365,14 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(profileItem)
       });
       if (res.ok) {
-        created = await res.json();
+        const apiCreated = await res.json();
+        const collides = codingProfiles.some((p) => p.id === apiCreated?.id);
+        created = {
+          ...profileItem,
+          ...apiCreated,
+          liveStats: apiCreated?.liveStats || profileItem.liveStats,
+          id: collides || typeof apiCreated?.id !== 'number' ? safeNextId : apiCreated.id,
+        };
       }
     } catch {}
     const nextList = [...codingProfiles, created].sort((a, b) => (a.displayOrder ?? 999) - (b.displayOrder ?? 999));
@@ -2299,7 +2315,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Testimonials"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <TestimonialsPage
               testimonials={testimonials}
@@ -2380,7 +2402,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Skills & Technologies"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <SkillsPage 
               skills={skills}
@@ -2399,7 +2427,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Tools & Ecosystem"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <ToolsPage
               tools={tools}
@@ -2421,7 +2455,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                 title="Certifications"
                 onSaved={(msg) => triggerToast(msg, 'success')}
                 onError={(msg) => triggerToast(msg, 'error')}
-                onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+                onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+                onCloudSynced={(updatedAtIso, label) => {
+                  setCloudError(null);
+                  setLastCloudSyncIso(updatedAtIso);
+                  setLastCloudSyncLabel(label);
+                }}
+                onCloudError={(err) => setCloudError(err)}
               />
               <AdminSectionLayoutBar
                 sectionKey="achievements"
@@ -2429,7 +2469,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                 accent="amber"
                 onSaved={(msg) => triggerToast(msg, 'success')}
                 onError={(msg) => triggerToast(msg, 'error')}
-                onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+                onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+                onCloudSynced={(updatedAtIso, label) => {
+                  setCloudError(null);
+                  setLastCloudSyncIso(updatedAtIso);
+                  setLastCloudSyncLabel(label);
+                }}
+                onCloudError={(err) => setCloudError(err)}
               />
             </div>
             <CertificationsAchievementsManagerPage
@@ -2456,7 +2502,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Certifications"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <CertificatesPage 
               certificates={certificates}
@@ -2476,7 +2528,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               accent="amber"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <AchievementsPage 
               achievements={achievements}
@@ -2497,7 +2555,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <EducationExperienceManagerPage
               experiences={experiences}
@@ -2521,7 +2585,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <ExperiencePage 
               experiences={experiences}
@@ -2540,7 +2610,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Experience & Education"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <EducationPage 
               education={education}
@@ -2606,7 +2682,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               title="Coding Profiles"
               onSaved={(msg) => triggerToast(msg, 'success')}
               onError={(msg) => triggerToast(msg, 'error')}
-              onProfileUpdated={(updated) => setProfile((prev) => ({ ...(prev || {}), ...updated } as any))}
+              onProfileUpdated={(updated) => setProfile((prev: any) => mergeProfileObjects(prev || {}, updated))}
+              onCloudSynced={(updatedAtIso, label) => {
+                setCloudError(null);
+                setLastCloudSyncIso(updatedAtIso);
+                setLastCloudSyncLabel(label);
+              }}
+              onCloudError={(err) => setCloudError(err)}
             />
             <CodingProfilesPage
               profiles={codingProfiles}

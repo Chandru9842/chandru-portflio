@@ -62,7 +62,19 @@ service cloud.firestore {
     }
 
     function isMapSectionDocId(docId) {
-      return docId in ['contact', 'sections_data'];
+      return docId in [
+        'contact',
+        'sections_data',
+        'resume',
+        'resume_chunk_0',
+        'resume_chunk_1',
+        'resume_chunk_2',
+        'resume_chunk_3',
+        'resume_chunk_4',
+        'resume_chunk_5',
+        'resume_chunk_6',
+        'resume_chunk_7'
+      ];
     }
 
     function isAllowedPublicPortfolioDocId(docId) {

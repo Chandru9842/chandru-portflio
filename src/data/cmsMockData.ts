@@ -209,6 +209,22 @@ export interface CertificateItem {
   priority?: number;
 }
 
+export type ExperienceAttachmentType =
+  | 'Offer Letter'
+  | 'Internship Certificate'
+  | 'Experience Letter'
+  | 'Certificate'
+  | 'Project Link';
+
+export interface ExperienceAttachment {
+  id: string;
+  type: ExperienceAttachmentType;
+  title: string;
+  subtitle?: string;
+  url: string;
+  thumbnailUrl?: string;
+}
+
 export interface ExperienceItem {
   id: number;
   company: string;
@@ -219,14 +235,18 @@ export interface ExperienceItem {
   endDate: string;
   isCurrent: boolean;
   employmentType?: string;
+  locationType?: string;
   workMode?: string;
   companyUrl?: string;
+  companyLogoUrl?: string;
   companyLogo?: string;
   logoUrl?: string;
   impactMetrics?: string;
   architectureRole?: string;
   achievements?: string[];
+  skills?: string[];
   technologies?: string[];
+  attachments?: ExperienceAttachment[];
   isVisible?: boolean;
   displayOrder?: number;
   order?: number;

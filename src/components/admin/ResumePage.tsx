@@ -12,11 +12,18 @@ import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
 import { saveProfilePatch } from '../../utils/profileSync';
 import {
   fetchProfileFromFirestore,
-  isResumeDataUrlTooLarge,
-  MAX_FIRESTORE_RESUME_PDF_BYTES,
   subscribePublicProfile,
   toDirectResumeViewUrl,
 } from '../../services/firestoreProfileSync';
+import {
+  CLOUD_RESUME_POINTER,
+  CloudSyncedResume,
+  fetchActiveResumeFromFirestore,
+  MAX_CLOUD_RESUME_DATA_URL_CHARS,
+  MAX_CLOUD_RESUME_PDF_BYTES,
+  saveActiveResumeToFirestore,
+  subscribeActiveResumeFromFirestore,
+} from '../../services/firestoreResumeSync';
 
 interface ResumePageProps {
   onTriggerToast: (message: string, type: 'success' | 'error') => void;
@@ -114,76 +121,118 @@ export default function ResumePage({
     };
   };
 
-  // Sync active resume URL & metadata directly to Firestore portfolio_public/profile
+  // Sync active resume PDF (up to 3.5 MB via dedicated Firestore resume + chunks) or external URL
+  // AND update lightweight resume metadata pointer on portfolio_public/profile so Chrome -> Edge syncs instantly.
   const syncResumeToFirestore = async (
     nextUrl: string,
     nextFileName?: string,
-    rawFileSizeBytes?: number
-  ): Promise<{ synced: boolean; skippedLargePdf?: boolean }> => {
+    rawFileSizeBytes?: number,
+    meta?: {
+      id?: number;
+      title?: string;
+      version?: string;
+      description?: string;
+      fileType?: string;
+      isDownloadEnabled?: boolean;
+    }
+  ): Promise<{ synced: boolean; skippedLargePdf?: boolean; errorMessage?: string }> => {
     const trimmedUrl = (nextUrl || '').trim();
     const cleanFileName = (nextFileName || cloudResumeFileName || 'Chandru_Mohan_Resume.pdf').trim();
 
+    const isDataUrl = trimmedUrl.startsWith('data:');
     if (
-      (typeof rawFileSizeBytes === 'number' && rawFileSizeBytes > MAX_FIRESTORE_RESUME_PDF_BYTES) ||
-      isResumeDataUrlTooLarge(trimmedUrl)
+      (typeof rawFileSizeBytes === 'number' && rawFileSizeBytes > MAX_CLOUD_RESUME_PDF_BYTES) ||
+      (isDataUrl && trimmedUrl.length > MAX_CLOUD_RESUME_DATA_URL_CHARS)
     ) {
-      const kbSize = rawFileSizeBytes ? Math.round(rawFileSizeBytes / 1024) : '>500';
-      const warnMsg = `PDF size (${kbSize} KB) exceeds the 500 KB Firestore inline limit (1 MiB document cap). To sync your resume across Chrome, Edge, and all devices, upload your PDF to Google Drive (set "Anyone with the link") or GitHub/Vercel and paste the direct PDF link in the Cloud Resume URL bar above.`;
+      const mbSize = rawFileSizeBytes
+        ? (rawFileSizeBytes / (1024 * 1024)).toFixed(2)
+        : ((trimmedUrl.length * 0.75) / (1024 * 1024)).toFixed(2);
+      const warnMsg = `PDF size (${mbSize} MB) exceeds the 3.5 MB direct Firestore cloud limit. Compress the PDF under 3.5 MB or paste a Google Drive share link / direct PDF URL in the Cloud Resume URL bar above so Edge and all devices stay synced.`;
       setCloudResumeWarning(warnMsg);
+      setCloudResumeStatus({ type: 'error', message: warnMsg });
       onTriggerToast(warnMsg, 'error');
-      return { synced: false, skippedLargePdf: true };
+      return { synced: false, skippedLargePdf: true, errorMessage: warnMsg };
     }
 
     setCloudResumeWarning(null);
     const nowIso = new Date().toISOString();
-    const res = await saveProfilePatch({
-      resumeUrl: trimmedUrl,
+
+    // 1. Write full PDF (inline or chunked) / external URL to dedicated portfolio_public/resume doc
+    const resumeCloudRes = await saveActiveResumeToFirestore({
+      id: meta?.id ?? 1,
+      title: meta?.title || cleanFileName.replace(/\.[^/.]+$/, '') || 'Chandru Mohan Resume',
+      version: meta?.version || '1.0',
+      description: meta?.description || '',
+      fileName: cleanFileName,
+      fileType: meta?.fileType || 'application/pdf',
+      fileSize: rawFileSizeBytes,
+      fileUrl: trimmedUrl,
+      isDownloadEnabled: meta?.isDownloadEnabled !== false,
+      updatedAt: nowIso,
+    });
+
+    if (!resumeCloudRes.synced) {
+      const errMsg =
+        resumeCloudRes.errorMessage ||
+        'Saved locally — sign in with Google (chandrumohan550@gmail.com) in the Cloud Sync bar above to sync your PDF to Edge and all devices.';
+      setCloudResumeStatus({
+        type: 'error',
+        message: resumeCloudRes.errorCode ? `[${resumeCloudRes.errorCode}] ${errMsg}` : errMsg,
+      });
+      if (resumeCloudRes.errorCode && resumeCloudRes.errorCode !== 'auth/not-signed-in') {
+        onCloudError?.({
+          code: resumeCloudRes.errorCode,
+          message: errMsg,
+          section: 'Resume',
+        });
+      }
+      return { synced: false, errorMessage: errMsg };
+    }
+
+    // 2. Write lightweight pointer + metadata to portfolio_public/profile (never bloats profile doc!)
+    const profilePointerUrl = isDataUrl ? CLOUD_RESUME_POINTER : trimmedUrl;
+    const profileRes = await saveProfilePatch({
+      resumeUrl: profilePointerUrl,
       resumeFileName: cleanFileName,
       resumeUpdatedAt: nowIso,
     });
 
-    if (res.cloudSynced) {
-      setCloudResumeUrl(trimmedUrl);
-      setCloudResumeFileName(cleanFileName);
-      setCloudResumeUpdatedAt(res.updatedAtIso || nowIso);
-      setCloudResumeStatus({
-        type: 'success',
-        message: 'Synced live to Firestore across Chrome, Edge, and all devices.',
+    setCloudResumeUrl(profilePointerUrl);
+    setCloudResumeFileName(cleanFileName);
+    setCloudResumeUpdatedAt(resumeCloudRes.updatedAtIso || nowIso);
+
+    const chunkNote =
+      resumeCloudRes.storageMode === 'chunked' && resumeCloudRes.chunkCount
+        ? ` (${resumeCloudRes.chunkCount} cloud chunks)`
+        : '';
+    setCloudResumeStatus({
+      type: 'success',
+      message: `Synced live to Firestore${chunkNote} — Chrome, Edge, and all devices updated immediately.`,
+    });
+    onCloudSynced?.(resumeCloudRes.updatedAtIso || nowIso, 'Resume');
+
+    if (!profileRes.cloudSynced && profileRes.errorCode && profileRes.errorMessage) {
+      onCloudError?.({
+        code: profileRes.errorCode,
+        message: profileRes.errorMessage,
+        section: 'Profile Resume Pointer',
       });
-      onCloudSynced?.(res.updatedAtIso || nowIso, 'Resume');
-      return { synced: true };
     }
 
-    if (res.errorCode && res.errorMessage) {
-      setCloudResumeStatus({
-        type: 'error',
-        message: `[${res.errorCode}] ${res.errorMessage}`,
-      });
-      onCloudError?.({
-        code: res.errorCode,
-        message: res.errorMessage,
-        section: 'Resume',
-      });
-    } else {
-      setCloudResumeStatus({
-        type: 'error',
-        message: 'Saved locally — sign in with Google (chandrumohan550@gmail.com) in the Cloud Sync bar above to sync across browsers.',
-      });
-    }
-    return { synced: false };
+    return { synced: true };
   };
 
   const handleSaveCloudResumeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (checkAndBlockDemoAction(onTriggerToast)) return;
     const trimmed = cloudResumeUrl.trim();
-    if (!trimmed) {
+    if (!trimmed || trimmed === CLOUD_RESUME_POINTER) {
       onTriggerToast('Please enter a valid Resume PDF URL or Google Drive share link.', 'error');
       return;
     }
-    if (isResumeDataUrlTooLarge(trimmed)) {
+    if (trimmed.startsWith('data:') && trimmed.length > MAX_CLOUD_RESUME_DATA_URL_CHARS) {
       const warnMsg =
-        'Raw base64 PDF exceeds 500 KB and cannot be stored in Firestore (1 MiB document limit). Please paste a direct PDF URL or Google Drive share link instead.';
+        'Raw base64 PDF exceeds 3.5 MB direct cloud limit. Please paste a direct PDF URL or Google Drive share link instead.';
       setCloudResumeWarning(warnMsg);
       onTriggerToast(warnMsg, 'error');
       return;
@@ -197,34 +246,75 @@ export default function ResumePage({
       if (result.synced) {
         notifyCmsUpdate();
         onResumeUpdated?.();
-        onTriggerToast('Resume URL synced live to Firestore! Download CV & View Resume buttons updated across all devices.', 'success');
+        onTriggerToast('Resume URL synced live to Firestore! Download CV & View Resume buttons updated across Chrome, Edge & all devices.', 'success');
       } else if (!result.skippedLargePdf) {
-        onTriggerToast('Saved locally. Sign in with Google above to publish Resume URL live to Cloud.', 'error');
+        onTriggerToast(result.errorMessage || 'Saved locally. Sign in with Google above to publish Resume live to Cloud.', 'error');
       }
     } finally {
       setSavingCloudResume(false);
     }
   };
 
-  // Fetch resumes with cache buster and local document hydration
+  const mergeCloudResumeIntoList = (
+    list: ResumeItem[],
+    cloudResume: CloudSyncedResume | null
+  ): ResumeItem[] => {
+    if (!cloudResume || !cloudResume.fileUrl) return list;
+    const cloudItem: ResumeItem = {
+      id: cloudResume.id || 1,
+      title: cloudResume.title,
+      version: cloudResume.version,
+      description: cloudResume.description,
+      fileName: cloudResume.fileName,
+      fileUrl: cloudResume.fileUrl,
+      fileType: cloudResume.fileType,
+      fileSize: cloudResume.fileSize,
+      cloudinaryPublicId: `portfolio/resume/cloud_synced_${cloudResume.id || 1}`,
+      thumbnailImage: `https://images.unsplash.com/photo-1586281380349-632531db7ed4?q=80&w=260&auto=format&fit=crop`,
+      isActive: true,
+      isDownloadEnabled: cloudResume.isDownloadEnabled,
+      uploadedAt: cloudResume.uploadedAt,
+      updatedAt: cloudResume.updatedAt,
+    };
+
+    const next = list.map((item) => ({ ...item, isActive: false }));
+    const existingIdx = next.findIndex(
+      (item) => item.id === cloudItem.id || (item.version && item.version === cloudItem.version && item.fileName === cloudItem.fileName)
+    );
+    if (existingIdx >= 0) {
+      next[existingIdx] = { ...next[existingIdx], ...cloudItem, isActive: true };
+    } else {
+      next.unshift(cloudItem);
+    }
+    return next;
+  };
+
+  // Fetch resumes with cache buster, local document hydration, and authoritative Firestore active resume
   const fetchResumes = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/resume?t=${Date.now()}`, {
-        headers: getAuthHeader()
-      });
-      if (res.ok) {
-        const data = await res.json();
-        let list: ResumeItem[] = Array.isArray(data) ? data : [];
+      const [apiRes, cloudResume] = await Promise.all([
+        fetch(`/api/resume?t=${Date.now()}`, { headers: getAuthHeader() }).catch(() => null),
+        fetchActiveResumeFromFirestore().catch(() => null),
+      ]);
 
-        // Attach local base64 file data if available
-        try {
-          const cachedStr = localStorage.getItem('cms_resumes_cache');
-          if (cachedStr) {
-            const cachedList: ResumeItem[] = JSON.parse(cachedStr);
-            if (Array.isArray(cachedList)) {
+      let list: ResumeItem[] = [];
+      if (apiRes && apiRes.ok) {
+        const data = await apiRes.json().catch(() => []);
+        list = Array.isArray(data) ? data : [];
+      }
+
+      // Attach local base64 file data if available (for older drafts)
+      try {
+        const cachedStr = localStorage.getItem('cms_resumes_cache');
+        if (cachedStr) {
+          const cachedList: ResumeItem[] = JSON.parse(cachedStr);
+          if (Array.isArray(cachedList)) {
+            if (list.length === 0) {
+              list = cachedList;
+            } else {
               list = list.map((item) => {
-                const match = cachedList.find(c => c.id === item.id || c.version === item.version);
+                const match = cachedList.find((c) => c.id === item.id || c.version === item.version);
                 if (match && match.fileUrl && match.fileUrl.startsWith('data:')) {
                   return { ...item, fileUrl: match.fileUrl, fileName: match.fileName || item.fileName };
                 }
@@ -232,20 +322,22 @@ export default function ResumePage({
               });
             }
           }
-        } catch (err) {}
-
-        setResumes(list);
-        const active = list.find(r => r.isActive);
-        if (active) {
-          try {
-            localStorage.setItem('cms_custom_active_resume', JSON.stringify(active));
-          } catch (e) {}
         }
-      } else {
-        onTriggerToast('Failed to retrieve resume files.', 'error');
+      } catch (err) {}
+
+      if (cloudResume) {
+        list = mergeCloudResumeIntoList(list, cloudResume);
+      }
+
+      setResumes(list);
+      const active = list.find((r) => r.isActive);
+      if (active) {
+        try {
+          localStorage.setItem('cms_custom_active_resume', JSON.stringify(active));
+        } catch (e) {}
       }
     } catch (e) {
-      onTriggerToast('Could not reach backend API pool.', 'error');
+      onTriggerToast('Could not retrieve resume files.', 'error');
     } finally {
       setLoading(false);
     }
@@ -270,11 +362,25 @@ export default function ResumePage({
       }
     };
 
+    const applyCloudResume = (cloudResume: CloudSyncedResume) => {
+      if (!active) return;
+      setResumes((prev) => mergeCloudResumeIntoList(prev, cloudResume));
+      if (!hasEditedCloudUrlRef.current) {
+        setCloudResumeUrl(
+          cloudResume.storageMode === 'url' ? cloudResume.fileUrl : CLOUD_RESUME_POINTER
+        );
+        setCloudResumeFileName(cloudResume.fileName || 'Chandru_Mohan_Resume.pdf');
+        setCloudResumeUpdatedAt(cloudResume.updatedAt);
+      }
+    };
+
     fetchProfileFromFirestore().then(applyCloudProfile).catch(() => {});
-    const unsub = subscribePublicProfile(applyCloudProfile);
+    const unsubProfile = subscribePublicProfile(applyCloudProfile);
+    const unsubResume = subscribeActiveResumeFromFirestore(applyCloudResume);
     return () => {
       active = false;
-      unsub();
+      unsubProfile();
+      unsubResume();
     };
   }, []);
 
@@ -407,55 +513,97 @@ export default function ResumePage({
         overwrite: false
       };
 
-      const res = await fetch('/api/resume', {
-        method: 'POST',
-        headers: getJsonHeaders(),
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        const savedData = await res.json();
-        setUploadProgress(100);
-        
-        // Persist to local cache with full dataUrl for immediate availability
-        try {
-          const itemToCache: ResumeItem = {
-            ...savedData,
-            fileUrl: fileDataUrl,
-            fileName: uploadFile.name,
-            fileSize: uploadFile.size
-          };
-          const cachedStr = localStorage.getItem('cms_resumes_cache');
-          let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
-          cachedList = cachedList.filter(c => c.id !== itemToCache.id && c.version !== itemToCache.version);
-          if (itemToCache.isActive) {
-            cachedList.forEach(c => { c.isActive = false; });
-            localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
-          }
-          cachedList.unshift(itemToCache);
-          localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
-        } catch (e) {}
-
-        let cloudSynced = false;
-        if (uploadIsActive) {
-          const syncRes = await syncResumeToFirestore(fileDataUrl, uploadFile.name, uploadFile.size);
-          cloudSynced = syncRes.synced;
+      let savedData: any = null;
+      let apiOk = false;
+      try {
+        const res = await fetch('/api/resume', {
+          method: 'POST',
+          headers: getJsonHeaders(),
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          apiOk = true;
+          savedData = await res.json().catch(() => null);
         }
-
-        if (cloudSynced) {
-          onTriggerToast(`Uploaded version ${uploadVersion} and synced live to Cloud across all devices!`, 'success');
-        } else if (!uploadIsActive || uploadFile.size <= MAX_FIRESTORE_RESUME_PDF_BYTES) {
-          onTriggerToast(`Uploaded version ${uploadVersion} successfully.`, 'success');
-        }
-        setIsUploadOpen(false);
-        resetUploadForm();
-        await fetchResumes();
-        notifyCmsUpdate();
-        onResumeUpdated?.();
-      } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || 'Failed to upload resume.', 'error');
+      } catch {
+        // Proceed directly to Firestore cloud sync even if /api/resume hits serverless payload limits
       }
+
+      const fallbackId = Math.max(1, ...resumes.map((r) => Number(r.id) || 0)) + 1;
+      const nowIso = new Date().toISOString();
+      const itemToCache: ResumeItem = {
+        ...(savedData || {}),
+        id: savedData?.id || fallbackId,
+        title: payload.title,
+        version: payload.version,
+        description: payload.description,
+        fileUrl: fileDataUrl,
+        fileName: uploadFile.name,
+        fileType: payload.fileType,
+        fileSize: uploadFile.size,
+        isActive: uploadIsActive,
+        isDownloadEnabled: uploadIsDownloadEnabled,
+        uploadedAt: savedData?.uploadedAt || nowIso,
+        updatedAt: nowIso,
+      };
+
+      let cloudSynced = false;
+      let cloudErrorMessage: string | undefined;
+      let skippedLargePdf = false;
+      if (uploadIsActive) {
+        const syncRes = await syncResumeToFirestore(fileDataUrl, uploadFile.name, uploadFile.size, {
+          id: itemToCache.id,
+          title: itemToCache.title,
+          version: itemToCache.version,
+          description: itemToCache.description,
+          fileType: itemToCache.fileType,
+          isDownloadEnabled: itemToCache.isDownloadEnabled,
+        });
+        cloudSynced = syncRes.synced;
+        cloudErrorMessage = syncRes.errorMessage;
+        skippedLargePdf = Boolean(syncRes.skippedLargePdf);
+      }
+
+      if (!apiOk && !cloudSynced) {
+        if (!skippedLargePdf) {
+          onTriggerToast(
+            cloudErrorMessage || 'Failed to publish resume. Sign in with Google above and try again.',
+            'error'
+          );
+        }
+        return;
+      }
+
+      setUploadProgress(100);
+
+      // Persist to local cache with full dataUrl for immediate availability
+      try {
+        const cachedStr = localStorage.getItem('cms_resumes_cache');
+        let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
+        cachedList = cachedList.filter((c) => c.id !== itemToCache.id && c.version !== itemToCache.version);
+        if (itemToCache.isActive) {
+          cachedList.forEach((c) => { c.isActive = false; });
+          localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
+        }
+        cachedList.unshift(itemToCache);
+        localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
+      } catch (e) {}
+
+      if (cloudSynced) {
+        onTriggerToast(`Uploaded version ${uploadVersion} and synced live to Cloud across Chrome, Edge & all devices!`, 'success');
+      } else if (!uploadIsActive) {
+        onTriggerToast(`Uploaded draft version ${uploadVersion} successfully.`, 'success');
+      } else if (!skippedLargePdf) {
+        onTriggerToast(
+          cloudErrorMessage || `Uploaded locally in this browser only — sign in with Google above to sync v${uploadVersion} to Edge.`,
+          'error'
+        );
+      }
+      setIsUploadOpen(false);
+      resetUploadForm();
+      await fetchResumes();
+      notifyCmsUpdate();
+      onResumeUpdated?.();
     } catch (err: any) {
       onTriggerToast(err.message || 'Error uploading file.', 'error');
     } finally {
@@ -523,65 +671,106 @@ export default function ResumePage({
         mode: replaceMode
       };
 
-      const res = await fetch(`/api/resume/${replaceTargetResume.id}/replace`, {
-        method: 'POST',
-        headers: getJsonHeaders(),
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        const savedData = await res.json();
-        setReplaceProgress(100);
-        
-        try {
-          const itemToCache: ResumeItem = {
-            ...savedData,
-            fileUrl: fileDataUrl,
-            fileName: replaceFile.name,
-            fileSize: replaceFile.size
-          };
-          const cachedStr = localStorage.getItem('cms_resumes_cache');
-          let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
-          cachedList = cachedList.filter(c => c.id !== itemToCache.id && c.version !== itemToCache.version);
-          if (itemToCache.isActive) {
-            cachedList.forEach(c => { c.isActive = false; });
-            localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
-          }
-          cachedList.unshift(itemToCache);
-          localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
-        } catch (e) {}
-
-        let cloudSynced = false;
-        if (replaceIsActive) {
-          const syncRes = await syncResumeToFirestore(fileDataUrl, replaceFile.name, replaceFile.size);
-          cloudSynced = syncRes.synced;
+      let savedData: any = null;
+      let apiOk = false;
+      try {
+        const res = await fetch(`/api/resume/${replaceTargetResume.id}/replace`, {
+          method: 'POST',
+          headers: getJsonHeaders(),
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          apiOk = true;
+          savedData = await res.json().catch(() => null);
         }
-
-        if (cloudSynced) {
-          onTriggerToast(
-            replaceMode === 'new_version'
-              ? `Published new revision v${replaceVersion} and synced live to Cloud!`
-              : `Replaced document for v${replaceTargetResume.version} and synced live to Cloud!`,
-            'success'
-          );
-        } else if (!replaceIsActive || replaceFile.size <= MAX_FIRESTORE_RESUME_PDF_BYTES) {
-          onTriggerToast(
-            replaceMode === 'new_version'
-              ? `Published new revision v${replaceVersion} replacing previous draft.`
-              : `Successfully replaced document for v${replaceTargetResume.version}.`,
-            'success'
-          );
-        }
-        setIsReplaceOpen(false);
-        setReplaceFile(null);
-        setReplaceTargetResume(null);
-        await fetchResumes();
-        notifyCmsUpdate();
-        onResumeUpdated?.();
-      } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || 'Failed to replace resume document.', 'error');
+      } catch {
+        // Proceed directly to Firestore cloud sync even if /api/resume hits serverless payload limits
       }
+
+      const nowIso = new Date().toISOString();
+      const itemToCache: ResumeItem = {
+        ...replaceTargetResume,
+        ...(savedData || {}),
+        id: savedData?.id || replaceTargetResume.id,
+        title: payload.title,
+        version: payload.version,
+        description: payload.description,
+        fileUrl: fileDataUrl,
+        fileName: replaceFile.name,
+        fileType: payload.fileType,
+        fileSize: replaceFile.size,
+        isActive: replaceIsActive,
+        isDownloadEnabled: replaceIsDownloadEnabled,
+        updatedAt: nowIso,
+      };
+
+      let cloudSynced = false;
+      let cloudErrorMessage: string | undefined;
+      let skippedLargePdf = false;
+      if (replaceIsActive) {
+        const syncRes = await syncResumeToFirestore(fileDataUrl, replaceFile.name, replaceFile.size, {
+          id: itemToCache.id,
+          title: itemToCache.title,
+          version: itemToCache.version,
+          description: itemToCache.description,
+          fileType: itemToCache.fileType,
+          isDownloadEnabled: itemToCache.isDownloadEnabled,
+        });
+        cloudSynced = syncRes.synced;
+        cloudErrorMessage = syncRes.errorMessage;
+        skippedLargePdf = Boolean(syncRes.skippedLargePdf);
+      }
+
+      if (!apiOk && !cloudSynced) {
+        if (!skippedLargePdf) {
+          onTriggerToast(
+            cloudErrorMessage || 'Failed to replace resume document. Sign in with Google above and try again.',
+            'error'
+          );
+        }
+        return;
+      }
+
+      setReplaceProgress(100);
+
+      try {
+        const cachedStr = localStorage.getItem('cms_resumes_cache');
+        let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
+        cachedList = cachedList.filter((c) => c.id !== itemToCache.id && c.version !== itemToCache.version);
+        if (itemToCache.isActive) {
+          cachedList.forEach((c) => { c.isActive = false; });
+          localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
+        }
+        cachedList.unshift(itemToCache);
+        localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
+      } catch (e) {}
+
+      if (cloudSynced) {
+        onTriggerToast(
+          replaceMode === 'new_version'
+            ? `Published new revision v${replaceVersion} and synced live to Cloud across Chrome & Edge!`
+            : `Replaced document for v${replaceTargetResume.version} and synced live to Cloud across Chrome & Edge!`,
+          'success'
+        );
+      } else if (!replaceIsActive) {
+        onTriggerToast(
+          replaceMode === 'new_version'
+            ? `Published draft revision v${replaceVersion}.`
+            : `Updated draft document for v${replaceTargetResume.version}.`,
+          'success'
+        );
+      } else if (!skippedLargePdf) {
+        onTriggerToast(
+          cloudErrorMessage || 'Saved locally in Chrome only — sign in with Google above so Edge receives this resume PDF.',
+          'error'
+        );
+      }
+      setIsReplaceOpen(false);
+      setReplaceFile(null);
+      setReplaceTargetResume(null);
+      await fetchResumes();
+      notifyCmsUpdate();
+      onResumeUpdated?.();
     } catch (err: any) {
       onTriggerToast(err.message || 'Error processing replacement document.', 'error');
     } finally {
@@ -629,55 +818,97 @@ export default function ResumePage({
         payload.fileType = detectedType;
       }
 
-      const res = await fetch(`/api/resume/${selectedResume.id}`, {
-        method: 'PUT',
-        headers: getJsonHeaders(),
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        const savedData = await res.json();
-        try {
-          const itemToCache: ResumeItem = {
-            ...savedData,
-            fileUrl: fileDataUrl || selectedResume.fileUrl,
-            fileName: detectedName || selectedResume.fileName,
-            fileSize: detectedSize || selectedResume.fileSize
-          };
-          const cachedStr = localStorage.getItem('cms_resumes_cache');
-          let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
-          cachedList = cachedList.map(c => (c.id === itemToCache.id ? itemToCache : c));
-          if (itemToCache.isActive) {
-            cachedList.forEach(c => { if (c.id !== itemToCache.id) c.isActive = false; });
-            localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
-          }
-          localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
-        } catch (e) {}
-
-        if (editIsActive && (fileDataUrl || selectedResume.fileUrl)) {
-          await syncResumeToFirestore(
-            fileDataUrl || selectedResume.fileUrl,
-            detectedName || selectedResume.fileName,
-            detectedSize ?? selectedResume.fileSize
-          );
+      let savedData: any = null;
+      let apiOk = false;
+      try {
+        const res = await fetch(`/api/resume/${selectedResume.id}`, {
+          method: 'PUT',
+          headers: getJsonHeaders(),
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          apiOk = true;
+          savedData = await res.json().catch(() => null);
         }
+      } catch {
+        // Proceed directly to Firestore cloud sync
+      }
 
+      const finalUrl = fileDataUrl || selectedResume.fileUrl;
+      const finalName = detectedName || selectedResume.fileName;
+      const finalSize = detectedSize ?? selectedResume.fileSize;
+      const finalType = detectedType || selectedResume.fileType || 'application/pdf';
+
+      let cloudSynced = false;
+      let cloudErrorMessage: string | undefined;
+      let skippedLargePdf = false;
+      if (editIsActive && finalUrl) {
+        const syncRes = await syncResumeToFirestore(finalUrl, finalName, finalSize, {
+          id: selectedResume.id,
+          title: editTitle.trim(),
+          version: editVersion.trim(),
+          description: editDescription.trim(),
+          fileType: finalType,
+          isDownloadEnabled: editIsDownloadEnabled,
+        });
+        cloudSynced = syncRes.synced;
+        cloudErrorMessage = syncRes.errorMessage;
+        skippedLargePdf = Boolean(syncRes.skippedLargePdf);
+      }
+
+      if (!apiOk && !cloudSynced) {
+        if (!skippedLargePdf) {
+          onTriggerToast(cloudErrorMessage || 'Failed to save resume edits.', 'error');
+        }
+        return;
+      }
+
+      try {
+        const itemToCache: ResumeItem = {
+          ...selectedResume,
+          ...(savedData || {}),
+          title: editTitle.trim(),
+          version: editVersion.trim(),
+          description: editDescription.trim(),
+          isDownloadEnabled: editIsDownloadEnabled,
+          isActive: editIsActive,
+          fileUrl: finalUrl,
+          fileName: finalName,
+          fileSize: finalSize,
+          fileType: finalType,
+          updatedAt: new Date().toISOString(),
+        };
+        const cachedStr = localStorage.getItem('cms_resumes_cache');
+        let cachedList: ResumeItem[] = cachedStr ? JSON.parse(cachedStr) : [];
+        cachedList = cachedList.map((c) => (c.id === itemToCache.id ? itemToCache : c));
+        if (itemToCache.isActive) {
+          cachedList.forEach((c) => { if (c.id !== itemToCache.id) c.isActive = false; });
+          localStorage.setItem('cms_custom_active_resume', JSON.stringify(itemToCache));
+        }
+        localStorage.setItem('cms_resumes_cache', JSON.stringify(cachedList));
+      } catch (e) {}
+
+      if (cloudSynced) {
         onTriggerToast(
-          editFile 
-            ? 'Updated resume details and replaced attached document successfully.' 
-            : 'Updated resume metadata successfully.',
+          editFile
+            ? 'Replaced resume PDF and synced live to Cloud across Chrome & Edge!'
+            : 'Updated resume metadata and synced live to Cloud!',
           'success'
         );
-        setIsEditOpen(false);
-        setSelectedResume(null);
-        setEditFile(null);
-        await fetchResumes();
-        notifyCmsUpdate();
-        onResumeUpdated?.();
-      } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || 'Failed to save edits.', 'error');
+      } else if (!editIsActive) {
+        onTriggerToast('Updated draft resume metadata.', 'success');
+      } else if (!skippedLargePdf) {
+        onTriggerToast(
+          cloudErrorMessage || 'Saved locally only — sign in with Google above to sync live to Edge.',
+          'error'
+        );
       }
+      setIsEditOpen(false);
+      setSelectedResume(null);
+      setEditFile(null);
+      await fetchResumes();
+      notifyCmsUpdate();
+      onResumeUpdated?.();
     } catch (e) {
       onTriggerToast('Error calling update API.', 'error');
     } finally {
@@ -722,9 +953,26 @@ export default function ResumePage({
         method: 'PATCH',
         headers: getJsonHeaders(),
         body: JSON.stringify({ isDownloadEnabled: nextStatus })
-      });
-      if (res.ok) {
-        onTriggerToast(`Visitor downloads are now ${nextStatus ? 'ENABLED' : 'DISABLED'} for v${resume.version}.`, 'success');
+      }).catch(() => null);
+
+      let cloudSynced = false;
+      if (resume.isActive && resume.fileUrl) {
+        const syncRes = await syncResumeToFirestore(resume.fileUrl, resume.fileName, resume.fileSize, {
+          id: resume.id,
+          title: resume.title,
+          version: resume.version,
+          description: resume.description,
+          fileType: resume.fileType,
+          isDownloadEnabled: nextStatus,
+        });
+        cloudSynced = syncRes.synced;
+      }
+
+      if (res?.ok || cloudSynced) {
+        onTriggerToast(
+          `Visitor downloads are now ${nextStatus ? 'ENABLED' : 'DISABLED'} for v${resume.version}${cloudSynced ? ' (Cloud Synced)' : ''}.`,
+          'success'
+        );
         await fetchResumes();
         notifyCmsUpdate();
         onResumeUpdated?.();
@@ -759,18 +1007,39 @@ export default function ResumePage({
       const res = await fetch(`/api/resume/${id}/activate`, {
         method: 'PATCH',
         headers: getJsonHeaders()
-      });
-      if (res.ok) {
-        const target = resumes.find((r) => r.id === id);
-        if (target?.fileUrl) {
-          await syncResumeToFirestore(target.fileUrl, target.fileName, target.fileSize);
-        }
-        onTriggerToast('Successfully activated resume version across all portfolio views.', 'success');
+      }).catch(() => null);
+
+      const target = resumes.find((r) => r.id === id);
+      let cloudSynced = false;
+      let cloudErrorMessage: string | undefined;
+      if (target?.fileUrl) {
+        const syncRes = await syncResumeToFirestore(target.fileUrl, target.fileName, target.fileSize, {
+          id: target.id,
+          title: target.title,
+          version: target.version,
+          description: target.description,
+          fileType: target.fileType,
+          isDownloadEnabled: target.isDownloadEnabled,
+        });
+        cloudSynced = syncRes.synced;
+        cloudErrorMessage = syncRes.errorMessage;
+      }
+
+      if (cloudSynced) {
+        onTriggerToast('Activated resume version and synced live across Chrome, Edge & all devices!', 'success');
+        await fetchResumes();
+        notifyCmsUpdate();
+        onResumeUpdated?.();
+      } else if (res?.ok) {
+        onTriggerToast(
+          cloudErrorMessage || 'Activated locally — sign in with Google above so Edge receives this resume.',
+          'error'
+        );
         await fetchResumes();
         notifyCmsUpdate();
         onResumeUpdated?.();
       } else {
-        onTriggerToast('Failed to activate resume.', 'error');
+        onTriggerToast(cloudErrorMessage || 'Failed to activate resume.', 'error');
       }
     } catch (e) {
       onTriggerToast('Network error during activation.', 'error');
@@ -863,24 +1132,49 @@ export default function ResumePage({
       const res = await fetch(`/api/resume/${id}/restore`, {
         method: 'POST',
         headers: getJsonHeaders()
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        const target = resumes.find((r) => r.id === id);
-        const restoredUrl = updated?.fileUrl || target?.fileUrl;
-        if (restoredUrl) {
-          await syncResumeToFirestore(
-            restoredUrl,
-            updated?.fileName || target?.fileName,
-            updated?.fileSize ?? target?.fileSize
-          );
-        }
-        onTriggerToast(`Restored version ${updated.version} as the active primary CV.`, 'success');
+      }).catch(() => null);
+
+      const updated = res?.ok ? await res.json().catch(() => null) : null;
+      const target = resumes.find((r) => r.id === id);
+      const restoredUrl = target?.fileUrl?.startsWith('data:')
+        ? target.fileUrl
+        : updated?.fileUrl || target?.fileUrl;
+
+      let cloudSynced = false;
+      let cloudErrorMessage: string | undefined;
+      if (restoredUrl) {
+        const syncRes = await syncResumeToFirestore(
+          restoredUrl,
+          updated?.fileName || target?.fileName,
+          updated?.fileSize ?? target?.fileSize,
+          {
+            id: updated?.id || target?.id || id,
+            title: updated?.title || target?.title,
+            version: updated?.version || target?.version,
+            description: updated?.description || target?.description,
+            fileType: updated?.fileType || target?.fileType,
+            isDownloadEnabled: (updated?.isDownloadEnabled ?? target?.isDownloadEnabled) !== false,
+          }
+        );
+        cloudSynced = syncRes.synced;
+        cloudErrorMessage = syncRes.errorMessage;
+      }
+
+      if (cloudSynced) {
+        onTriggerToast(`Restored version ${updated?.version || target?.version || ''} and synced live across Chrome & Edge!`, 'success');
+        await fetchResumes();
+        notifyCmsUpdate();
+        onResumeUpdated?.();
+      } else if (res?.ok) {
+        onTriggerToast(
+          cloudErrorMessage || `Restored locally — sign in with Google above to sync to Edge.`,
+          'error'
+        );
         await fetchResumes();
         notifyCmsUpdate();
         onResumeUpdated?.();
       } else {
-        onTriggerToast('Failed to restore previous version.', 'error');
+        onTriggerToast(cloudErrorMessage || 'Failed to restore previous version.', 'error');
       }
     } catch (e) {
       onTriggerToast('Network error during restoration.', 'error');
@@ -967,11 +1261,11 @@ export default function ResumePage({
               <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 Live Cloud Resume URL (Cross-Browser Sync)
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  portfolio_public/profile
+                  portfolio_public/resume
                 </span>
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Controls both &ldquo;Download CV&rdquo; and &ldquo;View Resume&rdquo; buttons live across Chrome, Edge, and all devices. Supports Google Drive share links, direct PDF URLs, or small PDFs (&le; 500 KB).
+                Controls both &ldquo;Download CV&rdquo; and &ldquo;View Resume&rdquo; buttons live across Chrome, Edge, and all devices. Uploaded PDFs up to 3.5 MB sync automatically via Firestore, or paste any Google Drive / direct PDF URL below.
               </p>
             </div>
           </div>
@@ -990,14 +1284,20 @@ export default function ResumePage({
             </label>
             <input
               type="text"
-              value={cloudResumeUrl.startsWith('data:') ? `[Embedded Cloud PDF • ${Math.round((cloudResumeUrl.length * 0.75) / 1024)} KB]` : cloudResumeUrl}
+              value={
+                cloudResumeUrl === CLOUD_RESUME_POINTER
+                  ? `[Cloud-Synced PDF • ${cloudResumeFileName}]`
+                  : cloudResumeUrl.startsWith('data:')
+                    ? `[Embedded Cloud PDF • ${Math.round((cloudResumeUrl.length * 0.75) / 1024)} KB]`
+                    : cloudResumeUrl
+              }
               onChange={(e) => {
                 hasEditedCloudUrlRef.current = true;
                 setCloudResumeWarning(null);
                 setCloudResumeUrl(e.target.value);
               }}
               onFocus={() => {
-                if (cloudResumeUrl.startsWith('data:')) {
+                if (cloudResumeUrl === CLOUD_RESUME_POINTER || cloudResumeUrl.startsWith('data:')) {
                   hasEditedCloudUrlRef.current = true;
                   setCloudResumeUrl('');
                 }
@@ -1670,11 +1970,11 @@ export default function ResumePage({
                         Change
                       </button>
                     </div>
-                    {replaceFile.size > MAX_FIRESTORE_RESUME_PDF_BYTES && (
+                    {replaceFile.size > MAX_CLOUD_RESUME_PDF_BYTES && (
                       <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200">
                         <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <span>
-                          This PDF ({formatBytes(replaceFile.size)}) is larger than 500 KB and cannot be embedded inline in Firestore (1 MiB doc limit). For cross-browser sync, host it on Google Drive or GitHub and paste the direct link in the Cloud Resume URL card.
+                          This PDF ({formatBytes(replaceFile.size)}) exceeds the 3.5 MB direct Firestore cloud limit. Compress the PDF under 3.5 MB or paste a Google Drive share link / direct PDF URL in the Cloud Resume URL card for cross-browser sync.
                         </span>
                       </div>
                     )}
@@ -1872,11 +2172,11 @@ export default function ResumePage({
                         Remove
                       </button>
                     </div>
-                    {uploadFile.size > MAX_FIRESTORE_RESUME_PDF_BYTES && (
+                    {uploadFile.size > MAX_CLOUD_RESUME_PDF_BYTES && (
                       <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-200">
                         <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <span>
-                          This PDF ({formatBytes(uploadFile.size)}) exceeds the 500 KB Firestore inline limit (1 MiB doc cap). To sync live across Chrome, Edge, and all devices, upload it to Google Drive or GitHub and paste the direct PDF link in the Cloud Resume URL card above.
+                          This PDF ({formatBytes(uploadFile.size)}) exceeds the 3.5 MB direct Firestore cloud limit. Compress the PDF under 3.5 MB or paste a Google Drive share link / direct PDF URL in the Cloud Resume URL card above for cross-browser sync.
                         </span>
                       </div>
                     )}
