@@ -257,13 +257,16 @@ const AboutHeroSection: React.FC<AboutHeroSectionProps> = ({
   liveCounts,
   topSkills = [],
 }) => {
-  const rawPortraitSrc =
-    profile?.heroPortraitUrl !== undefined
-      ? String(profile.heroPortraitUrl || '').trim()
-      : (profile?.heroAvatar && profile.heroAvatar.trim()) ||
-        (profile?.aboutImage && profile.aboutImage.trim()) ||
-        (profile?.profileImage && profile.profileImage.trim()) ||
-        '';
+  const heroPortraitIntentionallyCleared =
+    profile?.heroAvatar === '' &&
+    (profile?.heroPortraitUrl === '' || profile?.heroPortraitUrl === undefined);
+  const rawPortraitSrc = heroPortraitIntentionallyCleared
+    ? ''
+    : (profile?.heroAvatar && String(profile.heroAvatar).trim()) ||
+      (profile?.heroPortraitUrl && String(profile.heroPortraitUrl).trim()) ||
+      (profile?.profileImage && String(profile.profileImage).trim()) ||
+      (profile?.aboutImage && String(profile.aboutImage).trim()) ||
+      '';
   const isLocalCutoutPortrait =
     rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.png' ||
     rawPortraitSrc === '/assets/aistudio/chandru_portrait_cutout.webp';

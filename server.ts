@@ -1972,6 +1972,9 @@ app.get(["/health", "/api/health"], (req, res) => {
   app.patch("/api/profile/favicon", authenticateJWT, handleProfileImagePatch("faviconUrl"));
   app.delete("/api/profile/favicon", authenticateJWT, handleProfileImageDelete("faviconUrl"));
 
+  app.patch("/api/profile/footer-image", authenticateJWT, handleProfileImagePatch("footerImage"));
+  app.delete("/api/profile/footer-image", authenticateJWT, handleProfileImageDelete("footerImage"));
+
   // --- SEO CONFIGURATION ENDPOINTS ---
   app.get("/api/seo", (req, res) => {
     const db = loadDatabase();

@@ -1928,6 +1928,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   const navItems = [
     { name: 'Dashboard', icon: <Layout className="w-4 h-4" /> },
     { name: 'Profile', icon: <User className="w-4 h-4" /> },
+    { name: 'Hero Management', icon: <Sparkles className="w-4 h-4 text-emerald-400" /> },
     { name: 'Section Headings', icon: <Type className="w-4 h-4 text-emerald-400" /> },
     { name: 'Projects', icon: <BookOpen className="w-4 h-4" /> },
     { name: 'Articles & Blog', icon: <BookOpenCheck className="w-4 h-4 text-emerald-400" /> },
@@ -1951,9 +1952,9 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   ];
 
   const sidebarBrandAvatar =
+    profile?.profileImage ||
     profile?.websiteLogo ||
     profile?.logoUrl ||
-    profile?.profileImage ||
     profile?.heroAvatar ||
     profile?.aboutImage ||
     '';
@@ -1967,9 +1968,9 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
       <div className="flex md:hidden items-center justify-between p-4 border-b border-slate-900 bg-slate-950/90 sticky top-0 z-30 w-full">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center overflow-hidden shrink-0">
-            {profile?.profileImage ? (
+            {sidebarBrandAvatar ? (
               <img 
-                src={profile.profileImage} 
+                src={sidebarBrandAvatar} 
                 alt="Avatar" 
                 className="w-full h-full object-cover" 
                 referrerPolicy="no-referrer"

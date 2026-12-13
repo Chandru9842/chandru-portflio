@@ -30,6 +30,7 @@ import {
   computeRightArcAngles,
 } from '../../utils/heroConfig';
 import { saveProfilePatch } from '../../utils/profileSync';
+import { fetchProfileFromFirestoreDetailed } from '../../services/firestoreProfileSync';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { checkAndBlockDemoAction } from '../../utils/demoAuthUtils';
 
@@ -93,7 +94,8 @@ export default function HeroOrbitalLinksManager({
     if (Array.isArray(externalLinks)) return;
     let active = true;
     Promise.all([
-      fetch(`/api/profile?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
+      fetchProfileFromFirestoreDetailed().catch(() => ({ exists: false, profile: null })),
+      fetch(`/api/profile?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/social-links?t=${Date.now()}`)
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []),
@@ -101,8 +103,11 @@ export default function HeroOrbitalLinksManager({
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []),
     ])
-      .then(([profileData, socialData, codingData]) => {
+      .then(([cloudRes, apiProfileData, socialData, codingData]) => {
         if (!active) return;
+        const profileData = cloudRes?.exists && cloudRes.profile
+          ? { ...(apiProfileData || {}), ...cloudRes.profile }
+          : apiProfileData;
         const existing = Array.isArray(profileData?.heroSocialLinks)
           ? profileData.heroSocialLinks
           : Array.isArray(profileData?.heroOrbitalLinks)
@@ -154,10 +159,19 @@ export default function HeroOrbitalLinksManager({
         onLinksSaved?.(normalized);
         notifyCmsUpdate();
         setSavedNotice(true);
-        setTimeout(() => setSavedNotice(false), 1800);
-        onTriggerToast(successMsg, 'success');
+        setTimeout(() => setSavedNotice(false), 2200);
+        if (res.cloudSynced) {
+          onTriggerToast(`${successMsg} (Synced to Cloud)`, 'success');
+        } else if (res.errorMessage) {
+          onTriggerToast(`${successMsg} locally — ${res.errorMessage}`, 'error');
+        } else {
+          onTriggerToast(successMsg, 'success');
+        }
       } else {
-        onTriggerToast('Failed to save orbital social icons.', 'error');
+        onTriggerToast(
+          res.errorMessage || 'Failed to save orbital arc links.',
+          'error'
+        );
       }
     } finally {
       setSaving(false);

@@ -2637,6 +2637,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   // Filter/tab selection for skills and projects
   const [selectedSkillCategory, setSelectedSkillCategory] = useState<string>('All');
   const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+  const [footerLogoFailed, setFooterLogoFailed] = useState(false);
 
   // Professional Day & Night (Sun / Moon) theme mode: honors saved choice first, otherwise follows system theme
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() => {
@@ -2697,10 +2698,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   };
 
   const brandLogoSrc = useMemo(() => {
-    const customLogo = (profile?.websiteLogo || profile?.logoUrl || '').trim();
     const resolved =
-      customLogo ||
       (profile?.profileImage || '').trim() ||
+      (profile?.websiteLogo || profile?.logoUrl || '').trim() ||
       (profile?.heroAvatar || '').trim() ||
       (profile?.aboutImage || '').trim() ||
       '';
@@ -2711,9 +2711,22 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       return '/assets/aistudio/chandru_portrait_avatar.webp';
     }
     return resolved;
-  }, [profile?.websiteLogo, profile?.logoUrl, profile?.profileImage, profile?.heroAvatar, profile?.aboutImage]);
+  }, [profile?.profileImage, profile?.websiteLogo, profile?.logoUrl, profile?.heroAvatar, profile?.aboutImage]);
 
-  const isCustomBrandLogo = Boolean((profile?.websiteLogo || profile?.logoUrl || '').trim());
+  const isCustomBrandLogo = Boolean(
+    (profile?.profileImage || profile?.websiteLogo || profile?.logoUrl || '').trim()
+  );
+
+  const footerLogoSrc = useMemo(() => {
+    const dedicatedFooter =
+      (profile?.footerImage || '').trim() ||
+      (footer?.logoUrl || '').trim();
+    return dedicatedFooter || brandLogoSrc;
+  }, [profile?.footerImage, footer?.logoUrl, brandLogoSrc]);
+
+  const isDedicatedFooterLogo = Boolean(
+    (profile?.footerImage || '').trim() || (footer?.logoUrl || '').trim()
+  );
 
   const navbarBrandName = useMemo(() => {
     return (
@@ -2727,6 +2740,10 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   useEffect(() => {
     setBrandLogoFailed(false);
   }, [brandLogoSrc]);
+
+  useEffect(() => {
+    setFooterLogoFailed(false);
+  }, [footerLogoSrc]);
 
   const displayTools = useMemo(() => {
     return tools.length > 0 ? tools : initialTools;
@@ -4294,24 +4311,24 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       {/* Permanent Sticky Glassmorphic Navbar */}
       <header className="fixed top-0 left-0 right-0 z-50 w-full border-b border-white/[0.06] bg-[#030712]/94 backdrop-blur-sm translate-y-0 shadow-lg shadow-black/20">
 
-        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-3.5 flex items-center justify-between gap-3 sm:gap-4">
+        <div className="flex items-center justify-between gap-4 md:gap-8 px-4 md:px-8 py-3 w-full max-w-7xl mx-auto">
           
-          {/* Logo / Personal Branding (Fixed Left) */}
+          {/* Logo / Personal Branding (Fixed Left, Single Row) */}
           <a 
             href="#hero"
             onClick={(e) => handleNavLinkClick(e, 'hero')}
-            className="flex items-center gap-2.5 min-w-0 shrink-0 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg p-0.5"
+            className="flex items-center gap-3 shrink-0 whitespace-nowrap min-w-0 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg"
           >
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center overflow-hidden shrink-0 group-hover:border-emerald-500/60 transition-colors">
+            <div className="w-10 h-10 md:w-11 md:h-11 shrink-0 rounded-lg overflow-hidden border border-slate-800 bg-[#0B0F19] p-[2px] flex items-center justify-center group-hover:border-emerald-500/60 transition-colors">
               {brandLogoSrc && !brandLogoFailed ? (
                 <img
                   src={brandLogoSrc}
                   alt={navbarBrandName}
-                  width={36}
-                  height={36}
+                  width={44}
+                  height={44}
                   decoding="async"
                   onError={() => setBrandLogoFailed(true)}
-                  className={isCustomBrandLogo ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover object-top'}
+                  className="w-full h-full object-cover rounded-md"
                   referrerPolicy="no-referrer"
                 />
               ) : (
@@ -4320,18 +4337,18 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </span>
               )}
             </div>
-            <div className="min-w-0 flex-1 max-w-[210px] sm:max-w-[260px] md:max-w-none">
-              <h2 className="text-[11px] xs:text-xs sm:text-sm font-bold tracking-tight text-white uppercase font-display truncate group-hover:text-emerald-400 transition-colors">
+            <div className="flex flex-col justify-center min-w-0 truncate">
+              <h2 className="font-bold text-sm md:text-base leading-tight tracking-wide text-slate-100 uppercase font-display truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none group-hover:text-emerald-400 transition-colors">
                 {navbarBrandName}
               </h2>
-              <span className="text-[8px] xs:text-[9px] font-mono tracking-wider text-emerald-400/80 block uppercase font-bold truncate">
-                {profile?.title || "Principal Systems Architect"}
+              <span className="hidden xs:block text-[10px] md:text-xs leading-tight text-emerald-400 font-medium tracking-normal truncate mt-0.5 max-w-[140px] xs:max-w-[180px] sm:max-w-[240px] md:max-w-[220px] xl:max-w-none">
+                {(profile?.title || '').trim() || "Full Stack Developer"}
               </span>
             </div>
           </a>
 
           {/* Desktop Navigation Links (Large Desktop Screens xl+) */}
-          <nav className="hidden xl:flex items-center gap-1 xl:gap-3 2xl:gap-4 text-xs font-medium text-slate-400 shrink-0" aria-label="Desktop Navigation">
+          <nav className="hidden xl:flex items-center gap-2 2xl:gap-3 text-xs font-medium text-slate-400 min-w-0 overflow-x-auto no-scrollbar" aria-label="Desktop Navigation">
             {desktopNavItems.map((item) => {
               const isActive = isNavItemActive(item.id, activeSection);
               return (
@@ -4365,7 +4382,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             onMouseLeave={handleMouseLeave}
             onMouseUp={handleMouseUp}
             onMouseMove={handleMouseMove}
-            className="hidden md:flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap py-1 px-2 touch-pan-x min-w-0 flex-1 select-none cursor-grab active:cursor-grabbing border-x border-white/[0.04] mx-2"
+            className="hidden md:flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap py-1 px-2 touch-pan-x min-w-0 flex-1 select-none cursor-grab active:cursor-grabbing border-x border-white/[0.04]"
             aria-label="Tablet Swipeable Navigation"
           >
             {desktopNavItems.map((item) => {
@@ -4389,7 +4406,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           </div>
 
           {/* Action Buttons Area (Fixed Right) */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Header Navigation Social Links */}
             {socialLinks.filter(l => l.showInNavigation === true && l.isVisible !== false).map((link) => (
               <SocialLinkAnchor
@@ -4490,9 +4507,21 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
         </div>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden overflow-hidden border-t border-white/[0.06] bg-[#030712]/95 backdrop-blur-2xl px-4 sm:px-6 py-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        {/* Animated Mobile Navigation Drawer (< 768px) */}
+        <div
+          className={`md:hidden overflow-hidden transition-all duration-300 ease-out border-t bg-[#030712]/96 backdrop-blur-2xl ${
+            mobileMenuOpen
+              ? 'max-h-[82vh] opacity-100 border-white/[0.06] overflow-y-auto'
+              : 'max-h-0 opacity-0 border-transparent pointer-events-none'
+          }`}
+          aria-hidden={!mobileMenuOpen}
+        >
+          <div className="px-4 sm:px-6 py-5 space-y-4">
+            <div className="xs:hidden pb-2 border-b border-white/[0.06]">
+              <p className="text-[11px] font-medium text-emerald-400 truncate">
+                {(profile?.title || '').trim() || "Full Stack Developer"}
+              </p>
+            </div>
             <nav className="flex flex-col gap-1.5 font-medium text-slate-300" aria-label="Mobile Navigation">
               {mobileNavItems.map((item) => {
                 const isActive = isNavItemActive(item.id, activeSection);
@@ -4534,7 +4563,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               </button>
             </div>
           </div>
-        )}
+        </div>
       </header>
 
       {/* Main Landmark Container elevated above end-to-end animated background */}
@@ -5887,16 +5916,16 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 <div className="md:col-span-12 lg:col-span-5 flex flex-col items-start space-y-5">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 border border-white/[0.1] flex items-center justify-center font-luxury font-black text-emerald-400 text-lg shrink-0 overflow-hidden">
-                      {brandLogoSrc && !brandLogoFailed ? (
+                      {footerLogoSrc && !footerLogoFailed ? (
                         <img
-                          src={brandLogoSrc}
+                          src={footerLogoSrc}
                           alt={ownerName}
                           width={48}
                           height={48}
                           loading="lazy"
                           decoding="async"
-                          onError={() => setBrandLogoFailed(true)}
-                          className={isCustomBrandLogo ? 'w-full h-full object-contain p-1' : 'w-full h-full object-cover object-top'}
+                          onError={() => setFooterLogoFailed(true)}
+                          className={isDedicatedFooterLogo || isCustomBrandLogo ? 'w-full h-full object-contain p-1' : 'w-full h-full object-cover object-top'}
                           referrerPolicy="no-referrer"
                         />
                       ) : (

@@ -276,7 +276,7 @@ export function buildDefaultHeroPatch(
     heroDescriptionVisible: true,
     shortIntroduction: DEFAULT_HERO_DESCRIPTION,
     heroRingText: DEFAULT_HERO_RING_TEXT,
-    heroRingTextVisible: false,
+    heroRingTextVisible: true,
     heroPortraitUrl: DEFAULT_HERO_PORTRAIT_URL,
     heroAvatar: DEFAULT_HERO_PORTRAIT_URL,
     heroPortraitPositionX: 50,
@@ -342,17 +342,24 @@ export function resolveHeroSectionConfig(
   const heroRingText =
     profile?.heroRingText !== undefined ? String(profile.heroRingText) : DEFAULT_HERO_RING_TEXT;
   const heroRingTextVisible =
-    profile?.heroRingTextVisible !== undefined ? Boolean(profile.heroRingTextVisible) : false;
+    profile?.heroRingTextVisible !== undefined ? Boolean(profile.heroRingTextVisible) : true;
 
-  // Respect explicit empty string "" when portrait was intentionally deleted in Admin
-  const heroPortraitUrl =
-    profile?.heroPortraitUrl !== undefined
-      ? String(profile.heroPortraitUrl)
-      : profile?.heroAvatar !== undefined
-        ? String(profile.heroAvatar)
-        : profile?.aboutImage !== undefined
-          ? String(profile.aboutImage)
-          : DEFAULT_HERO_PORTRAIT_URL;
+  // Prioritize the unified Hero Section Image (heroAvatar / heroPortraitUrl) while respecting intentional deletion
+  const explicitHeroAvatar =
+    typeof profile?.heroAvatar === 'string' ? profile.heroAvatar.trim() : '';
+  const explicitHeroPortrait =
+    typeof profile?.heroPortraitUrl === 'string' ? profile.heroPortraitUrl.trim() : '';
+  const intentionallyCleared =
+    profile?.heroAvatar === '' &&
+    (profile?.heroPortraitUrl === '' || profile?.heroPortraitUrl === undefined);
+
+  const heroPortraitUrl = intentionallyCleared
+    ? ''
+    : explicitHeroAvatar ||
+      explicitHeroPortrait ||
+      (typeof profile?.profileImage === 'string' && profile.profileImage.trim()) ||
+      (typeof profile?.aboutImage === 'string' && profile.aboutImage.trim()) ||
+      DEFAULT_HERO_PORTRAIT_URL;
 
   const heroPortraitPositionX = clamp(profile?.heroPortraitPositionX, 0, 100, 50);
   const heroPortraitPositionY = clamp(profile?.heroPortraitPositionY, 0, 100, 16);

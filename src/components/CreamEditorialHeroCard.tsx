@@ -12,6 +12,7 @@ import {
   buildEqualSpacedOrbitSlots,
   renderOrbitalBadgeGlyph,
 } from '../utils/heroOrbitalLinks';
+import { usePortraitCutout } from '../utils/portraitCutout';
 
 function isLightHexColor(hex?: string): boolean {
   if (!hex || typeof hex !== 'string') return false;
@@ -248,7 +249,7 @@ const OrbitalBadgeRing: React.FC<OrbitalBadgeRingProps> = ({
     };
   }, [isActiveViewport, orbitDurationSec, slots.length]);
 
-  const startOffsetDeg = isCompactMobile ? -150 : -52;
+  const startOffsetDeg = isCompactMobile ? -150 : -54;
 
   return (
     <div
@@ -260,7 +261,7 @@ const OrbitalBadgeRing: React.FC<OrbitalBadgeRingProps> = ({
     >
       <div
         ref={ringRef}
-        className="absolute inset-[9.5%] rounded-full"
+        className="absolute inset-[8.5%] rounded-full"
         style={{
           transformOrigin: 'center center',
           willChange: 'transform',
@@ -369,15 +370,21 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
   const isLocalCutout =
     rawPortrait === '/assets/aistudio/chandru_portrait_cutout.png' ||
     rawPortrait === '/assets/aistudio/chandru_portrait_cutout.webp';
-  const desktopPortraitSrc = isLocalCutout
+  const baseDesktopPortraitSrc = isLocalCutout
     ? '/assets/aistudio/chandru_portrait_cutout.webp'
     : rawPortrait;
-  const mobilePortraitSrc = isLocalCutout
+  const baseMobilePortraitSrc = isLocalCutout
     ? '/assets/aistudio/chandru_portrait_cutout_sm.webp'
     : rawPortrait;
   const portraitSrcSet = isLocalCutout
     ? '/assets/aistudio/chandru_portrait_cutout_sm.webp 400w, /assets/aistudio/chandru_portrait_cutout.webp 560w'
     : undefined;
+
+  // Automatically remove uniform studio backgrounds on uploaded portraits so the warm peach circle & rings shine through
+  const processedPortrait = usePortraitCutout(baseDesktopPortraitSrc);
+  const desktopPortraitSrc = isLocalCutout ? baseDesktopPortraitSrc : processedPortrait.src;
+  const mobilePortraitSrc = isLocalCutout ? baseMobilePortraitSrc : processedPortrait.src;
+  const isCutoutPortrait = isLocalCutout || processedPortrait.hasTransparency;
 
   const [imgFailed, setImgFailed] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
@@ -429,13 +436,13 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     [config.heroSocialLinks]
   );
 
-  // Exact Pic-1 equal angular spacing (12 slots = 30° apart) around the right half-arc orbit
+  // Balanced 8-slot angular spacing (45° apart for 4 links) prevents duplicate badges on the visible right arc
   const halfArcOrbitSlots = useMemo(
-    () => buildEqualSpacedOrbitSlots(activeSocialLinks, 12),
+    () => buildEqualSpacedOrbitSlots(activeSocialLinks, 8),
     [activeSocialLinks]
   );
-  const desktopOrbitDurationSec = Math.max(34, halfArcOrbitSlots.length * 3);
-  const mobileOrbitDurationSec = Math.max(20, halfArcOrbitSlots.length * 1.75);
+  const desktopOrbitDurationSec = Math.max(36, halfArcOrbitSlots.length * 4.5);
+  const mobileOrbitDurationSec = Math.max(22, halfArcOrbitSlots.length * 2.5);
 
   const initials = useMemo(() => {
     const src = (config.heroName || 'CM').trim();
@@ -625,13 +632,13 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     );
   };
 
-  // Portrait framing controls: keep local transparent cutout 100% crisp & anchored flush at bottom (exact Pic 1 clarity)
+  // Portrait framing controls: keep transparent/studio cutouts crisp & anchored flush at bottom (exact Pic-1 clarity)
   const hasCustomOffset =
     config.heroPortraitPositionX !== 50 ||
     config.heroPortraitPositionY !== 16 ||
     config.heroPortraitScale !== 1;
 
-  const portraitImgStyle: React.CSSProperties = isLocalCutout
+  const portraitImgStyle: React.CSSProperties = isCutoutPortrait
     ? {
         objectPosition: hasCustomOffset
           ? `${config.heroPortraitPositionX}% ${config.heroPortraitPositionY}%`
@@ -645,16 +652,16 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     : {
         objectPosition: `${config.heroPortraitPositionX}% ${config.heroPortraitPositionY}%`,
         transform: `scale(${config.heroPortraitScale})`,
-        transformOrigin: '50% 40%',
+        transformOrigin: '50% 35%',
       };
 
-  // Right-half visibility mask & clip for desktop/tablet right-side concentric half-arc
-  const rightHalfArcClipStyle: React.CSSProperties = {
-    clipPath: 'inset(0px 0px 0px 49%)',
+  // Clean right-arc mask for orbital social badges ONLY (strictly clear of Chandru's hair, face & shoulders)
+  const rightOrbitalBadgeClipStyle: React.CSSProperties = {
+    clipPath: 'inset(0px 0px 0px 66%)',
     WebkitMaskImage:
-      'linear-gradient(to right, transparent 49%, rgba(0,0,0,0.45) 53%, #000 58%, #000 100%)',
+      'linear-gradient(to right, transparent 66%, rgba(0,0,0,0.45) 70%, #000 75%, #000 100%)',
     maskImage:
-      'linear-gradient(to right, transparent 49%, rgba(0,0,0,0.45) 53%, #000 58%, #000 100%)',
+      'linear-gradient(to right, transparent 66%, rgba(0,0,0,0.45) 70%, #000 75%, #000 100%)',
   };
 
   // Top-half visibility mask & clip for mobile shoulder-to-shoulder overhead arch above the head
@@ -672,49 +679,53 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
     const srcToUse = isCompactMobile ? mobilePortraitSrc : desktopPortraitSrc;
     const badgeSizeClass = isCompactMobile
       ? 'w-10 h-10 sm:w-11 sm:h-11'
-      : 'w-11 h-11 lg:w-[46px] lg:h-[46px]';
+      : 'w-11 h-11 lg:w-[44px] lg:h-[44px]';
 
-    const activeClipStyle = isCompactMobile ? topHalfArchClipStyle : rightHalfArcClipStyle;
+    const activeBadgeClipStyle = isCompactMobile
+      ? topHalfArchClipStyle
+      : rightOrbitalBadgeClipStyle;
+
+    // Symmetrical concentric editorial ring stage matching Pic-1 (warm peach disc + 3 rings share exact center)
     const ringContainerPositionClass = isCompactMobile
       ? 'left-1/2 top-[65%] sm:top-[64%] -translate-x-1/2 -translate-y-1/2 w-[386px] h-[386px] sm:w-[448px] sm:h-[448px]'
-      : 'left-[36%] lg:left-[40%] top-[56%] -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] lg:w-[605px] lg:h-[605px] xl:w-[655px] xl:h-[655px]';
+      : 'left-1/2 top-[59%] -translate-x-1/2 -translate-y-1/2 w-[455px] h-[455px] lg:w-[548px] lg:h-[548px] xl:w-[600px] xl:h-[600px]';
 
     return (
       <div
-        className={`relative flex items-end select-none overflow-hidden ${
+        className={`relative flex items-end justify-center select-none overflow-hidden ${
           isCompactMobile
-            ? 'w-full h-[385px] sm:h-[435px] justify-center pt-4'
-            : 'w-full h-full min-h-[485px] lg:min-h-[545px] xl:min-h-[575px] justify-start'
+            ? 'w-full h-[385px] sm:h-[435px] pt-4'
+            : 'w-full h-full min-h-[490px] lg:min-h-[550px] xl:min-h-[580px]'
         }`}
       >
-        {/* Concentric Arch Rings: Top Shoulder-to-Shoulder Overhead Arch on Mobile, Right Half-Arc on Desktop */}
+        {/* Full 360° Concentric Hairline Editorial Rings + Centered Warm Peach Disc (Exact Pic-1 Geometry) */}
         <div
           aria-hidden="true"
-          style={activeClipStyle}
+          style={isCompactMobile ? topHalfArchClipStyle : undefined}
           className={`pointer-events-none absolute z-10 ${ringContainerPositionClass}`}
         >
-          {/* Outer Fine Arch */}
+          {/* Outer Fine Concentric Ring (#3) */}
           <div
             className={`absolute inset-0 rounded-full border ${
-              isDarkSlate ? 'border-white/[0.06]' : 'border-[#E5D9CA]'
+              isDarkSlate ? 'border-white/[0.065]' : 'border-[#E6D9CB]'
             }`}
           />
 
-          {/* Middle Primary Orbital Track Arch */}
+          {/* Middle Primary Orbital Track Ring (#2 — matches OrbitalBadgeRing inset-[8.5%]) */}
           <div
-            className={`absolute inset-[9.5%] rounded-full border ${
-              isDarkSlate ? 'border-white/[0.11]' : 'border-[#D8CABB]'
+            className={`absolute inset-[8.5%] rounded-full border ${
+              isDarkSlate ? 'border-white/[0.11]' : 'border-[#DDD0C1]'
             }`}
           />
 
-          {/* Inner Subtle Architectural Arch */}
+          {/* Inner Architectural Ring (#1 — frames the warm peach disc with breathing halo for curved text) */}
           <div
-            className={`absolute inset-[21%] rounded-full border ${
-              isDarkSlate ? 'border-white/[0.07]' : 'border-[#E5D9CA]/90'
+            className={`absolute inset-[17.5%] rounded-full border ${
+              isDarkSlate ? 'border-white/[0.08]' : 'border-[#E2D4C5]'
             }`}
           />
 
-          {/* Optional Curved SVG Arc Text along Outer Arch when toggled ON in Admin */}
+          {/* Curved Editorial SVG Arc Text cleanly inside the halo between peach disc & inner ring (Exact Pic-1) */}
           {showRingText && (
             <svg
               viewBox="0 0 500 500"
@@ -726,15 +737,15 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
                   d={
                     isCompactMobile
                       ? 'M 64,250 A 186,186 0 0,1 436,250'
-                      : 'M 278,34 A 224,224 0 0,1 464,316'
+                      : 'M 103,289 A 152,152 0 0,1 203,105'
                   }
                 />
               </defs>
               <text
-                fill={isDarkSlate ? 'rgba(255,255,255,0.38)' : '#9A8877'}
-                fontSize={isCompactMobile ? '11' : '10'}
+                fill={isDarkSlate ? 'rgba(255,255,255,0.42)' : '#9C8B7A'}
+                fontSize={isCompactMobile ? '11' : '10.2'}
                 fontWeight="600"
-                letterSpacing="3.8"
+                letterSpacing="4.2"
                 className="font-mono uppercase"
               >
                 <textPath
@@ -749,52 +760,88 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
           )}
         </div>
 
-        {/* Crisp Full-Clarity Cutout Portrait Resting Flush at Bottom Edge with Warm Editorial Circle Backdrop */}
+        {/* Concentric Warm Peach / Sand Circular Backdrop Behind Cutout Portrait (Exact Pic-1 #E8D5C4 tone) */}
         <div
-          className={`pointer-events-none relative z-20 flex items-end justify-center ${
-            isCompactMobile
-              ? 'w-[244px] sm:w-[288px] h-[256px] sm:h-[302px] mx-auto'
-              : 'w-[310px] md:w-[345px] lg:w-[425px] xl:w-[465px] h-[450px] lg:h-[515px] xl:h-[545px] ml-0 md:-ml-2 lg:ml-4 xl:ml-6'
-          }`}
+          aria-hidden="true"
+          className={`pointer-events-none absolute z-10 ${ringContainerPositionClass}`}
         >
-          {/* Signature Warm Sand/Amber-Beige Circular Backdrop Behind Cutout Portrait (matches Pic 1 on both Mobile & Desktop/Laptop) */}
           <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full z-0 ${
-              isCompactMobile
-                ? 'bottom-[10px] sm:bottom-[14px] w-[224px] h-[224px] sm:w-[264px] sm:h-[264px]'
-                : 'bottom-[34px] lg:bottom-[42px] xl:bottom-[46px] w-[290px] h-[290px] md:w-[325px] md:h-[325px] lg:w-[392px] lg:h-[392px] xl:w-[426px] xl:h-[426px]'
-            } ${
+            className={`absolute inset-[22%] rounded-full ${
               isDarkSlate
                 ? 'bg-gradient-to-br from-amber-300/18 via-orange-300/10 to-slate-800/30 border border-white/[0.08]'
-                : 'bg-gradient-to-br from-[#EFE0CC] via-[#E6D4BC] to-[#DEC5A5] shadow-[inset_0_2px_18px_rgba(255,255,255,0.45)]'
+                : 'bg-gradient-to-br from-[#EFE0D2] via-[#E8D4C2] to-[#E1C8B3] shadow-[inset_0_2px_22px_rgba(255,255,255,0.45)]'
             }`}
           />
+        </div>
 
+        {/* Centered Cutout Portrait Resting Flush at Bottom Edge Over Signature Warm Peach Disc (Exact Pic-1) */}
+        <div
+          className={`pointer-events-none relative z-20 flex items-end justify-center mx-auto ${
+            isCompactMobile
+              ? 'w-[254px] sm:w-[298px] h-[274px] sm:h-[320px]'
+              : 'w-[345px] md:w-[385px] lg:w-[448px] xl:w-[488px] h-[452px] lg:h-[512px] xl:h-[548px]'
+          }`}
+        >
           {srcToUse && !imgFailed ? (
-            <img
-              src={srcToUse}
-              srcSet={isLocalCutout ? portraitSrcSet : undefined}
-              sizes={
-                isCompactMobile
-                  ? '(max-width: 640px) 260px, 310px'
-                  : '(max-width: 1280px) 430px, 475px'
-              }
-              width={isCompactMobile ? 400 : 560}
-              height={isCompactMobile ? 446 : 624}
-              alt={config.heroName || 'Chandru M'}
-              loading={isAdminPreview ? 'lazy' : 'eager'}
-              decoding={isAdminPreview ? 'async' : 'sync'}
-              fetchPriority={isAdminPreview ? undefined : 'high'}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              style={portraitImgStyle}
-              className={`relative z-10 w-full h-full ${
-                isLocalCutout
-                  ? 'object-contain object-bottom'
-                  : 'object-cover rounded-t-[200px]'
-              } transition-transform duration-200`}
-            />
+            isCutoutPortrait ? (
+              <div className="relative z-10 w-full h-full flex items-end justify-center">
+                <img
+                  src={srcToUse}
+                  srcSet={isLocalCutout ? portraitSrcSet : undefined}
+                  sizes={
+                    isCompactMobile
+                      ? '(max-width: 640px) 260px, 310px'
+                      : '(max-width: 1280px) 448px, 488px'
+                  }
+                  width={isCompactMobile ? 400 : 560}
+                  height={isCompactMobile ? 446 : 624}
+                  alt={config.heroName || 'Chandru M'}
+                  loading={isAdminPreview ? 'lazy' : 'eager'}
+                  decoding={isAdminPreview ? 'async' : 'sync'}
+                  fetchPriority={isAdminPreview ? undefined : 'high'}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  style={portraitImgStyle}
+                  className="w-full h-full object-contain object-bottom transition-transform duration-200 drop-shadow-[0_12px_24px_rgba(24,24,27,0.08)]"
+                />
+                {/* Soft bottom shoulder melt into the cream/dark hero card (Exact Pic-1 finish) */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-24 ${
+                    isDarkSlate
+                      ? 'bg-gradient-to-t from-[#1a1d2a] via-[#1a1d2a]/70 to-transparent'
+                      : 'bg-gradient-to-t from-[#F8F6F0] via-[#F8F6F0]/80 to-transparent'
+                  }`}
+                />
+              </div>
+            ) : (
+              /* Non-studio / complex-background photo: crisp circular medallion framed by the warm peach halo */
+              <div
+                className={`relative z-10 rounded-full overflow-hidden p-[7px] shadow-[0_16px_38px_rgba(24,24,27,0.12)] ${
+                  isCompactMobile
+                    ? 'mb-[26px] w-[214px] h-[214px] sm:w-[250px] sm:h-[250px]'
+                    : 'mb-[50px] lg:mb-[56px] xl:mb-[60px] w-[254px] h-[254px] md:w-[276px] md:h-[276px] lg:w-[308px] lg:h-[308px] xl:w-[336px] xl:h-[336px]'
+                } ${
+                  isDarkSlate
+                    ? 'bg-gradient-to-br from-amber-300/25 via-slate-800 to-slate-900'
+                    : 'bg-gradient-to-br from-[#EFE0D2] via-[#E8D4C2] to-[#DFC4AE]'
+                }`}
+              >
+                <div className="w-full h-full rounded-full overflow-hidden bg-[#EFE0D2]">
+                  <img
+                    src={srcToUse}
+                    alt={config.heroName || 'Chandru M'}
+                    loading={isAdminPreview ? 'lazy' : 'eager'}
+                    decoding={isAdminPreview ? 'async' : 'sync'}
+                    fetchPriority={isAdminPreview ? undefined : 'high'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    style={portraitImgStyle}
+                    className="w-full h-full object-cover transition-transform duration-200"
+                  />
+                </div>
+              </div>
+            )
           ) : (
             <div className="relative z-10 w-full h-full flex flex-col items-center justify-center pb-10">
               <span
@@ -809,13 +856,13 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
           )}
         </div>
 
-        {/* Rotating Equal-Spaced Social Icons: Left Shoulder → Above Head (LeetCode) → Right Shoulder on Mobile; Right Half-Arc on Desktop */}
+        {/* Rotating Equal-Spaced Social Icons: Clean Right Arc (Clear of Hair) on Desktop, Top Arch on Mobile */}
         {halfArcOrbitSlots.length > 0 && (
           <OrbitalBadgeRing
             slots={halfArcOrbitSlots}
             isCompactMobile={isCompactMobile}
             orbitDurationSec={isCompactMobile ? mobileOrbitDurationSec : desktopOrbitDurationSec}
-            activeClipStyle={activeClipStyle}
+            activeClipStyle={activeBadgeClipStyle}
             ringContainerPositionClass={ringContainerPositionClass}
             badgeSizeClass={badgeSizeClass}
             isAdminPreview={isAdminPreview}

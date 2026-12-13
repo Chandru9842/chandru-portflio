@@ -17,6 +17,7 @@ import { AnimatedProfileAvatar } from '../AnimatedProfileAvatar';
 export type MediaAssetKind =
   | 'profile'
   | 'hero-avatar'
+  | 'footer'
   | 'about'
   | 'favicon'
   | 'website-logo'
@@ -125,7 +126,7 @@ export default function MediaUploader({
           const maxDim =
             assetType === 'favicon'
               ? 128
-              : assetType === 'profile' || assetType === 'hero-avatar' || assetType === 'about' || assetType === 'website-logo'
+              : assetType === 'profile' || assetType === 'hero-avatar' || assetType === 'footer' || assetType === 'about' || assetType === 'website-logo'
               ? 640
               : 1440;
           let targetW = img.width || maxDim;
@@ -262,13 +263,15 @@ export default function MediaUploader({
   const defaultHelperText =
     helperText ||
     (assetType === 'favicon'
-      ? 'Browser tab icon (.svg, .png, .ico) — Strictly independent from Navbar Logo'
+      ? 'Browser tab icon (.svg, .png, .ico, .webp)'
       : assetType === 'profile'
-      ? 'Live animated cyber preview (Square 1:1 circular avatar)'
+      ? 'Main avatar & brand emblem (Navbar, Admin, About fallback)'
       : assetType === 'hero-avatar'
-      ? 'Independent Hero section portrait badge (1:1 circular)'
+      ? 'Hero section portrait photo (1:1 or portrait)'
+      : assetType === 'footer'
+      ? 'Footer brand logo or portrait badge (Square 1:1)'
       : assetType === 'about'
-      ? 'Independent About section portrait (Squircle Cyber Frame)'
+      ? 'About section portrait (Squircle Frame)'
       : assetType === 'website-logo'
       ? 'Transparent SVG / PNG recommended (400×400px)'
       : assetType === 'og-image'
@@ -281,8 +284,8 @@ export default function MediaUploader({
     urlPlaceholder ||
     (assetType === 'favicon'
       ? '/favicon.svg or https://example.com/favicon.png'
-      : assetType === 'website-logo'
-      ? 'https://example.com/logo.svg'
+      : assetType === 'website-logo' || assetType === 'footer'
+      ? 'https://example.com/logo.png'
       : `https://example.com/${assetType}-asset.jpg`);
 
   return (
@@ -455,15 +458,15 @@ export default function MediaUploader({
               </div>
             )}
 
-            {assetType === 'website-logo' && (
+            {(assetType === 'website-logo' || assetType === 'footer') && (
               <div className="pointer-events-none">
                 {value ? (
                   <div className="p-2.5 bg-slate-900/80 border border-emerald-500/30 rounded-2xl flex items-center justify-center min-w-[88px] min-h-[88px]">
                     <img
                       src={value}
-                      alt="Website Brand Logo"
+                      alt={assetType === 'footer' ? 'Footer Image Preview' : 'Website Brand Logo'}
                       referrerPolicy="no-referrer"
-                      className="max-h-16 max-w-[160px] object-contain"
+                      className="max-h-16 max-w-[160px] object-contain rounded-lg"
                     />
                   </div>
                 ) : (
@@ -472,7 +475,7 @@ export default function MediaUploader({
                       {fallbackName.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="text-[8px] font-mono text-slate-500 mt-1">
-                      Monogram
+                      {assetType === 'footer' ? 'Uses Main' : 'Monogram'}
                     </span>
                   </div>
                 )}

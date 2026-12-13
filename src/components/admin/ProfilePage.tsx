@@ -8,7 +8,10 @@ import { ResumeItem } from '../../data/cmsMockData';
 import MediaLibraryModal from './MediaLibraryModal';
 import MediaUploader from './MediaUploader';
 import TechStackPage from './TechStackPage';
+import HeroOrbitalLinksManager from './HeroOrbitalLinksManager';
 import { AnimatedProfileAvatar } from '../AnimatedProfileAvatar';
+import { resolveHeroSectionConfig } from '../../utils/heroConfig';
+import { HeroOrbitalLinkItem } from '../../utils/heroOrbitalLinks';
 import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { isDemoSessionActive, checkAndBlockDemoAction, DEMO_RESTRICTION_MESSAGE } from '../../utils/demoAuthUtils';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -36,10 +39,12 @@ import { saveProfilePatch } from '../../utils/profileSync';
 interface ProfileData {
   id: number;
   profileImage: string;
+  footerImage?: string;
   coverImage: string;
   aboutImage: string;
   heroBackground: string;
   heroAvatar?: string;
+  heroPortraitUrl?: string;
   heroBadge?: string;
   professionalLabel?: string;
   heroName?: string;
@@ -51,6 +56,8 @@ interface ProfileData {
   updateText?: string;
   highlightTags?: string;
   heroVisibility?: boolean;
+  heroSocialLinks?: HeroOrbitalLinkItem[];
+  heroOrbitalLinks?: HeroOrbitalLinkItem[];
   fullName: string;
   displayName: string;
   title: string;
@@ -122,7 +129,7 @@ interface ProfilePageProps {
 }
 
 export default function ProfilePage({ onTriggerToast, onProfileUpdated }: ProfilePageProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'basic' | 'hero' | 'techstack' | 'images' | 'resume' | 'bio' | 'career' | 'experience' | 'location' | 'availability' | 'buttons' | 'seo' | 'security'>('basic');
+  const [activeSubTab, setActiveSubTab] = useState<'basic' | 'hero' | 'techstack' | 'images' | 'resume' | 'bio' | 'career' | 'experience' | 'location' | 'availability' | 'buttons' | 'arc' | 'seo' | 'security'>('basic');
   
   // Loading & original database profiles
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -179,7 +186,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   const [cropModalConfig, setCropModalConfig] = useState<{
     isOpen: boolean;
     imageSrc: string;
-    imageType: 'profile' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon';
+    imageType: 'profile' | 'footer' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon';
     aspectRatio: number; // width / height
     originalFileName: string;
   } | null>(null);
@@ -193,7 +200,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
 
   // Draft vs Published flow states
   const [hasDraftChanges, setHasDraftChanges] = useState(false);
-  const [mediaModalField, setMediaModalField] = useState<'profileImage' | 'coverImage' | 'aboutImage' | 'heroBackground' | 'heroAvatar' | 'websiteLogo' | 'ogImage' | 'faviconUrl' | null>(null);
+  const [mediaModalField, setMediaModalField] = useState<'profileImage' | 'footerImage' | 'coverImage' | 'aboutImage' | 'heroBackground' | 'heroAvatar' | 'websiteLogo' | 'ogImage' | 'faviconUrl' | null>(null);
 
   // Firebase Cross-Device Cloud Sync State
   const [cloudUser, setCloudUser] = useState<FirebaseUser | null>(null);
@@ -427,10 +434,18 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
             if (deletedStr) {
               const deleted = JSON.parse(deletedStr);
               if (deleted.heroBackground) data.heroBackground = "";
-              if (deleted.heroAvatar) data.heroAvatar = "";
+              if (deleted.heroAvatar) {
+                data.heroAvatar = "";
+                data.heroPortraitUrl = "";
+              }
               if (deleted.aboutImage) data.aboutImage = "";
               if (deleted.coverImage) data.coverImage = "";
-              if (deleted.profileImage) data.profileImage = "";
+              if (deleted.profileImage) {
+                data.profileImage = "";
+                data.websiteLogo = "";
+                data.logoUrl = "";
+              }
+              if (deleted.footerImage) data.footerImage = "";
               if (deleted.websiteLogo) {
                 data.websiteLogo = "";
                 data.logoUrl = "";
@@ -985,16 +1000,24 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   };
 
   // Image deletion handler
-  const handleDeleteImageField = async (field: 'profileImage' | 'coverImage' | 'aboutImage' | 'heroBackground' | 'heroAvatar' | 'websiteLogo' | 'ogImage' | 'faviconUrl') => {
+  const handleDeleteImageField = async (field: 'profileImage' | 'footerImage' | 'coverImage' | 'aboutImage' | 'heroBackground' | 'heroAvatar' | 'websiteLogo' | 'ogImage' | 'faviconUrl') => {
     if (!profile) return;
     if (checkAndBlockDemoAction(onTriggerToast)) return;
 
     if (confirm(`Are you sure you want to delete this asset from your portfolio?`)) {
       const nowIso = new Date().toISOString();
+      const extraClear: Record<string, string> =
+        field === 'profileImage'
+          ? { websiteLogo: "", logoUrl: "" }
+          : field === 'websiteLogo'
+          ? { logoUrl: "" }
+          : field === 'heroAvatar'
+          ? { heroPortraitUrl: "" }
+          : {};
       const updated = { 
         ...profile, 
         [field]: "",
-        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+        ...extraClear,
         updatedAt: nowIso
       };
       updateProfileStateWithHistory(updated);
@@ -1005,6 +1028,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         try {
           const deleteRoute = `/api/profile/${
             field === 'profileImage' ? 'image' : 
+            field === 'footerImage' ? 'footer-image' :
             field === 'aboutImage' ? 'about-image' : 
             field === 'heroBackground' ? 'hero-background' : 
             field === 'heroAvatar' ? 'hero-avatar' : 
@@ -1024,17 +1048,17 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
               ...(data.profile || data),
               ...updated,
               [field]: "",
-              ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+              ...extraClear,
               updatedAt: nowIso,
             };
           }
         } catch (e) {}
       }
 
-      const clearKeys = [field, ...(field === 'websiteLogo' ? ['logoUrl'] : [])];
+      const clearKeys = [field, ...Object.keys(extraClear)];
       const targetedDeletePatch: Record<string, any> = {
         [field]: "",
-        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+        ...extraClear,
         updatedAt: nowIso,
       };
       const cloudResult = await saveProfileToFirestore(targetedDeletePatch, {
@@ -1046,7 +1070,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         ...latestProfile,
         ...(cloudResult.mergedProfile || {}),
         [field]: "",
-        ...(field === 'websiteLogo' ? { logoUrl: "" } : {}),
+        ...extraClear,
         __cloudSynced: cloudResult.synced,
         __unsyncedLocalEdit: !cloudResult.synced,
         ...(cloudResult.version ? { __cloudVersion: cloudResult.version } : {}),
@@ -1058,6 +1082,9 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         const deletedStr = localStorage.getItem('cms_deleted_hero_assets');
         const deleted = deletedStr ? JSON.parse(deletedStr) : {};
         deleted[field] = true;
+        for (const k of Object.keys(extraClear)) {
+          deleted[k] = true;
+        }
         localStorage.setItem('cms_deleted_hero_assets', JSON.stringify(deleted));
       } catch (e) {}
       if (onProfileUpdated) onProfileUpdated(finalProfile);
@@ -1076,7 +1103,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   };
 
   // Image Drag and Drop Handlers
-  const triggerImageFileBrowse = (type: 'profile' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
+  const triggerImageFileBrowse = (type: 'profile' | 'footer' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/png, image/jpeg, image/jpg, image/webp, image/svg+xml, image/x-icon';
@@ -1087,7 +1114,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     input.click();
   };
 
-  const handleImageFileSelected = (file: File, type: 'profile' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
+  const handleImageFileSelected = (file: File, type: 'profile' | 'footer' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
     // Validate file size limit 10MB
     const MAX_SIZE = 10 * 1024 * 1024; // 10MB
     if (file.size > MAX_SIZE) {
@@ -1118,7 +1145,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     e.preventDefault();
   };
 
-  const handleImageDrop = (e: React.DragEvent, type: 'profile' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
+  const handleImageDrop = (e: React.DragEvent, type: 'profile' | 'footer' | 'cover' | 'about' | 'hero' | 'hero-avatar' | 'website-logo' | 'og-image' | 'favicon', aspect: number) => {
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
     if (file) {
@@ -1173,9 +1200,9 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       targetWidth = 600;
       targetHeight = 600;
     } else if (cropModalConfig.imageType === 'hero-avatar') {
-      targetWidth = 400;
-      targetHeight = 400;
-    } else if (cropModalConfig.imageType === 'website-logo') {
+      targetWidth = 480;
+      targetHeight = 480;
+    } else if (cropModalConfig.imageType === 'website-logo' || cropModalConfig.imageType === 'footer') {
       targetWidth = 256;
       targetHeight = 256;
     } else if (cropModalConfig.imageType === 'og-image') {
@@ -1211,14 +1238,21 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       targetWidth, targetHeight
     );
 
-    // Apply JPEG/PNG/WebP compression to keep asset compact for Firestore cloud sync
-    const isPngOrSvg = cropModalConfig.originalFileName?.toLowerCase().endsWith('.png') || 
-                       cropModalConfig.originalFileName?.toLowerCase().endsWith('.svg') || 
-                       cropModalConfig.imageType === 'website-logo' || 
-                       cropModalConfig.imageType === 'favicon';
-    let compressedDataUrl = canvas.toDataURL(isPngOrSvg ? 'image/webp' : 'image/jpeg', isPngOrSvg ? 0.9 : 0.82);
+    // Apply JPEG/PNG/WebP compression to keep asset compact for Firestore cloud sync while preserving transparency
+    const lowerUploadName = (cropModalConfig.originalFileName || '').toLowerCase();
+    const isTransparentFormat =
+      lowerUploadName.endsWith('.png') ||
+      lowerUploadName.endsWith('.webp') ||
+      lowerUploadName.endsWith('.svg') ||
+      cropModalConfig.imageType === 'website-logo' ||
+      cropModalConfig.imageType === 'footer' ||
+      cropModalConfig.imageType === 'favicon';
+    let compressedDataUrl = canvas.toDataURL(
+      isTransparentFormat ? 'image/webp' : 'image/jpeg',
+      isTransparentFormat ? 0.9 : 0.82
+    );
     if (!compressedDataUrl || compressedDataUrl.length > 210000) {
-      compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      compressedDataUrl = canvas.toDataURL(isTransparentFormat ? 'image/webp' : 'image/jpeg', 0.72);
     }
     
     const originalSizeKb = Math.round((cropModalConfig.imageSrc.length * 0.75) / 1024);
@@ -1228,6 +1262,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     // Set on profile draft immediately so image preview renders instantly in UI
     const imageField: any = 
       cropModalConfig.imageType === 'profile' ? 'profileImage' : 
+      cropModalConfig.imageType === 'footer' ? 'footerImage' :
       cropModalConfig.imageType === 'cover' ? 'coverImage' : 
       cropModalConfig.imageType === 'about' ? 'aboutImage' : 
       cropModalConfig.imageType === 'hero-avatar' ? 'heroAvatar' : 
@@ -1238,8 +1273,13 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
 
     const nowIso = new Date().toISOString();
     const localUpdates: any = { [imageField]: compressedDataUrl };
-    if (cropModalConfig.imageType === 'website-logo') {
+    if (cropModalConfig.imageType === 'profile') {
+      localUpdates.websiteLogo = compressedDataUrl;
       localUpdates.logoUrl = compressedDataUrl;
+    } else if (cropModalConfig.imageType === 'website-logo') {
+      localUpdates.logoUrl = compressedDataUrl;
+    } else if (cropModalConfig.imageType === 'hero-avatar') {
+      localUpdates.heroPortraitUrl = compressedDataUrl;
     }
     const updatedDraft = { ...profile, ...localUpdates, updatedAt: nowIso };
     updateProfileStateWithHistory(updatedDraft);
@@ -1254,6 +1294,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     try {
       const patchRoute = `/api/profile/${
         cropModalConfig.imageType === 'profile' ? 'image' : 
+        cropModalConfig.imageType === 'footer' ? 'footer-image' :
         cropModalConfig.imageType === 'about' ? 'about-image' : 
         cropModalConfig.imageType === 'hero' ? 'hero-background' : 
         cropModalConfig.imageType === 'hero-avatar' ? 'hero-avatar' : 
@@ -1611,6 +1652,18 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
           <Sliders className="w-3.5 h-3.5 text-emerald-400/80" />
           <span>9. Hero Buttons</span>
         </button>
+
+        <button
+          onClick={() => setActiveSubTab('arc')}
+          className={`min-h-[40px] px-3.5 py-2 rounded-xl text-[11px] font-mono font-medium transition-all flex items-center gap-2 cursor-pointer ${
+            activeSubTab === 'arc'
+              ? 'bg-slate-800 text-emerald-400 font-bold border border-slate-700/50'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-950/20'
+          }`}
+        >
+          <Share2 className="w-3.5 h-3.5 text-emerald-400/80" />
+          <span>10. Hero Arc Links</span>
+        </button>
       </div>
 
       {/* Main Form Fields Areas */}
@@ -1751,31 +1804,19 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                 </div>
               </div>
 
-              {/* Visual Media Assets (Avatar & Landscape Background) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <MediaUploader
-                  title="Hero Avatar Photo (Pic-1)"
-                  subtitle="Floating portrait next to online status node (independent from Profile & About Image)"
-                  value={profile.heroAvatar || ""}
-                  assetType="hero-avatar"
-                  fallbackName={profile.heroName || profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'hero-avatar', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, heroAvatar: url })}
-                  onDelete={() => handleDeleteImageField('heroAvatar')}
-                  onOpenMediaLibrary={() => setMediaModalField('heroAvatar')}
-                />
-
-                <MediaUploader
-                  title="Hero Landscape Wallpaper"
-                  subtitle="Ambient backdrop visualizer for the Hero section"
-                  value={profile.heroBackground || ""}
-                  assetType="hero"
-                  fallbackName={profile.heroName || profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'hero', 16/9)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, heroBackground: url })}
-                  onDelete={() => handleDeleteImageField('heroBackground')}
-                  onOpenMediaLibrary={() => setMediaModalField('heroBackground')}
-                />
+              {/* Shortcut to the 4 Unified Portfolio Images */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
+                <div className="flex items-center gap-2.5 text-xs font-mono text-slate-300">
+                  <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Manage your Hero Section Image and all 4 portfolio images in one place.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('images')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-bold transition cursor-pointer"
+                >
+                  Open 2. Logo &amp; Portrait Photos →
+                </button>
               </div>
 
               {/* Highlight Tags */}
@@ -2134,18 +2175,20 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                 </div>
               </div>
 
-              {/* Dedicated About Section Portrait Image Control (Strictly Separate from Profile Image & Hero Avatar) */}
-              <MediaUploader
-                title="About Section Portrait Image (Independent Link)"
-                subtitle="Dedicated portrait shown ONLY in the About Me section (not linked to Profile Avatar or Hero Pic-1)"
-                value={profile.aboutImage || ""}
-                assetType="about"
-                fallbackName={profile.fullName || "Chandru Mohan"}
-                onFileSelected={(file) => handleImageFileSelected(file, 'about', 1)}
-                onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, aboutImage: url })}
-                onDelete={() => handleDeleteImageField('aboutImage')}
-                onOpenMediaLibrary={() => setMediaModalField('aboutImage')}
-              />
+              {/* Unified Images Shortcut */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950/50 px-4 py-3">
+                <div className="flex items-center gap-2.5 text-xs font-mono text-slate-300">
+                  <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Hero &amp; Main portrait photos are managed cleanly in Tab 2.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab('images')}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-bold transition cursor-pointer"
+                >
+                  Open 2. Logo &amp; Portrait Photos →
+                </button>
+              </div>
 
               <div className="grid grid-cols-1 gap-4">
                 {/* About Section Heading */}
@@ -2738,6 +2781,31 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
             </div>
           )}
 
+          {/* 10. HERO ARC / ORBITAL LINKS CRUD (Add, Edit, Delete, Reorder) */}
+          {activeSubTab === 'arc' && (
+            <div className="space-y-4">
+              <HeroOrbitalLinksManager
+                externalLinks={resolveHeroSectionConfig(profile).heroSocialLinks}
+                onTriggerToast={onTriggerToast}
+                onLinksSaved={(savedLinks) => {
+                  const nowIso = new Date().toISOString();
+                  const updated: ProfileData = {
+                    ...profile,
+                    heroSocialLinks: savedLinks,
+                    heroOrbitalLinks: savedLinks,
+                    updatedAt: nowIso,
+                  };
+                  setProfile(updated);
+                  setOriginalProfile(JSON.parse(JSON.stringify(updated)));
+                  setLastCloudSyncIso(nowIso);
+                  if (onProfileUpdated) {
+                    onProfileUpdated(updated);
+                  }
+                }}
+              />
+            </div>
+          )}
+
           {/* 8. SEO METADATA & WEBSITE LOGO / BRANDING */}
           {activeSubTab === 'seo' && (
             <div className="space-y-8">
@@ -3059,7 +3127,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
               <div className="flex items-center justify-between border-b border-slate-900 pb-3">
                 <div className="flex items-center gap-2">
                   <ImageIcon className="w-4.5 h-4.5 text-emerald-400" />
-                  <h3 className="text-sm font-bold text-slate-100 font-mono">Navbar Branding &amp; Portrait Assets</h3>
+                  <h3 className="text-sm font-bold text-slate-100 font-mono">Portfolio Images (4 Simple Slots)</h3>
                 </div>
                 <span className="text-[9px] font-mono text-slate-500">Synced live to portfolio_public/profile</span>
               </div>
@@ -3083,9 +3151,9 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
                 </div>
                 <div className="rounded-xl border border-slate-800/80 bg-slate-900/40 px-3.5 py-2.5 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center overflow-hidden shrink-0">
-                    {profile.websiteLogo || profile.logoUrl ? (
+                    {profile.profileImage || profile.websiteLogo || profile.logoUrl ? (
                       <img
-                        src={profile.websiteLogo || profile.logoUrl}
+                        src={profile.profileImage || profile.websiteLogo || profile.logoUrl}
                         alt={(profile.logoText || "").trim() || (profile.displayName || "").trim() || (profile.fullName || "").trim() || "Chandru M"}
                         className="w-full h-full object-contain p-0.5"
                         referrerPolicy="no-referrer"
@@ -3108,108 +3176,79 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* 1. Primary Profile Image */}
+                {/* 1. Main Image */}
                 <MediaUploader
-                  title="1. Primary Profile Image"
-                  subtitle="Independent profile avatar (not linked to About or Hero)"
-                  value={profile.profileImage || ""}
+                  title="1. Main Image"
+                  subtitle="Navbar brand logo, Admin profile avatar & main portfolio image"
+                  value={profile.profileImage || profile.websiteLogo || profile.logoUrl || ""}
                   assetType="profile"
                   fallbackName={profile.fullName || "Chandru Mohan"}
                   onFileSelected={(file) => handleImageFileSelected(file, 'profile', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, profileImage: url })}
+                  onUrlChange={(url) =>
+                    updateProfileStateWithHistory({
+                      ...profile,
+                      profileImage: url,
+                      websiteLogo: url,
+                      logoUrl: url,
+                    })
+                  }
                   onDelete={() => handleDeleteImageField('profileImage')}
                   onOpenMediaLibrary={() => setMediaModalField('profileImage')}
                 />
 
-                {/* 2. Hero Avatar (Pic-1) */}
+                {/* 2. Hero Section Image */}
                 <MediaUploader
-                  title="2. Hero Avatar Photo (Pic-1)"
-                  subtitle="Independent Hero section portrait badge"
-                  value={profile.heroAvatar || ""}
+                  title="2. Hero Section Image"
+                  subtitle="Main portrait displayed in the Hero section"
+                  value={profile.heroAvatar || profile.heroPortraitUrl || ""}
                   assetType="hero-avatar"
                   fallbackName={profile.heroName || profile.fullName || "Chandru Mohan"}
                   onFileSelected={(file) => handleImageFileSelected(file, 'hero-avatar', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, heroAvatar: url })}
+                  onUrlChange={(url) =>
+                    updateProfileStateWithHistory({
+                      ...profile,
+                      heroAvatar: url,
+                      heroPortraitUrl: url,
+                    })
+                  }
                   onDelete={() => handleDeleteImageField('heroAvatar')}
                   onOpenMediaLibrary={() => setMediaModalField('heroAvatar')}
                 />
 
-                {/* 3. About Section Portrait Photo */}
+                {/* 3. Footer Image */}
                 <MediaUploader
-                  title="3. About Section Portrait Photo"
-                  subtitle="Independent portrait in the About section (not linked to Profile Image)"
-                  value={profile.aboutImage || ""}
-                  assetType="about"
-                  fallbackName={profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'about', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, aboutImage: url })}
-                  onDelete={() => handleDeleteImageField('aboutImage')}
-                  onOpenMediaLibrary={() => setMediaModalField('aboutImage')}
+                  title="3. Footer Image"
+                  subtitle="Logo or avatar displayed in the website Footer (uses Main Image if empty)"
+                  value={profile.footerImage || ""}
+                  assetType="footer"
+                  fallbackName={profile.logoText || profile.fullName || "Chandru Mohan"}
+                  onFileSelected={(file) => handleImageFileSelected(file, 'footer', 1)}
+                  onUrlChange={(url) =>
+                    updateProfileStateWithHistory({
+                      ...profile,
+                      footerImage: url,
+                    })
+                  }
+                  onDelete={() => handleDeleteImageField('footerImage')}
+                  onOpenMediaLibrary={() => setMediaModalField('footerImage')}
                 />
 
-                {/* 4. Browser Tab Favicon Icon */}
+                {/* 4. Browser Tab Image */}
                 <MediaUploader
-                  title="4. Browser Tab Favicon Icon"
-                  subtitle="Independent browser tab icon (.svg / .png / .ico)"
+                  title="4. Browser Tab Image"
+                  subtitle="Browser tab favicon icon (.svg / .png / .ico / .webp)"
                   value={profile.faviconUrl || ""}
                   assetType="favicon"
                   fallbackName={profile.fullName || "Chandru Mohan"}
                   onFileSelected={(file) => handleImageFileSelected(file, 'favicon', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, faviconUrl: url })}
+                  onUrlChange={(url) =>
+                    updateProfileStateWithHistory({
+                      ...profile,
+                      faviconUrl: url,
+                    })
+                  }
                   onDelete={() => handleDeleteImageField('faviconUrl')}
                   onOpenMediaLibrary={() => setMediaModalField('faviconUrl')}
-                />
-
-                {/* 5. Website Branding Logo */}
-                <MediaUploader
-                  title="5. Website Branding Logo"
-                  subtitle="Independent Navbar brand emblem"
-                  value={profile.websiteLogo || profile.logoUrl || ""}
-                  assetType="website-logo"
-                  fallbackName={profile.logoText || profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'website-logo', 1)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, websiteLogo: url, logoUrl: url })}
-                  onDelete={() => handleDeleteImageField('websiteLogo')}
-                  onOpenMediaLibrary={() => setMediaModalField('websiteLogo')}
-                />
-
-                {/* 6. Social Share (OG) Image */}
-                <MediaUploader
-                  title="6. Social Share (OG) Image"
-                  subtitle="Independent 1200×630 link preview thumbnail"
-                  value={profile.ogImage || ""}
-                  assetType="og-image"
-                  fallbackName={profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'og-image', 1.91)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, ogImage: url })}
-                  onDelete={() => handleDeleteImageField('ogImage')}
-                  onOpenMediaLibrary={() => setMediaModalField('ogImage')}
-                />
-
-                {/* 7. Cover Banner Image */}
-                <MediaUploader
-                  title="7. Cover Banner Image"
-                  subtitle="Top panoramic panel background (3:1 widescreen)"
-                  value={profile.coverImage || ""}
-                  assetType="cover"
-                  fallbackName={profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'cover', 3)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, coverImage: url })}
-                  onDelete={() => handleDeleteImageField('coverImage')}
-                  onOpenMediaLibrary={() => setMediaModalField('coverImage')}
-                />
-
-                {/* 8. Hero Section Wallpaper */}
-                <MediaUploader
-                  title="8. Hero Section Wallpaper"
-                  subtitle="Cosmic canvas overlay in portfolio header (16:9)"
-                  value={profile.heroBackground || ""}
-                  assetType="hero"
-                  fallbackName={profile.fullName || "Chandru Mohan"}
-                  onFileSelected={(file) => handleImageFileSelected(file, 'hero', 16/9)}
-                  onUrlChange={(url) => updateProfileStateWithHistory({ ...profile, heroBackground: url })}
-                  onDelete={() => handleDeleteImageField('heroBackground')}
-                  onOpenMediaLibrary={() => setMediaModalField('heroBackground')}
                 />
               </div>
             </div>
@@ -3552,8 +3591,13 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         onSelectMedia={(media) => {
           if (mediaModalField) {
             const updates: any = { [mediaModalField]: media.url };
-            if (mediaModalField === 'websiteLogo') {
+            if (mediaModalField === 'profileImage') {
+              updates.websiteLogo = media.url;
               updates.logoUrl = media.url;
+            } else if (mediaModalField === 'websiteLogo') {
+              updates.logoUrl = media.url;
+            } else if (mediaModalField === 'heroAvatar') {
+              updates.heroPortraitUrl = media.url;
             }
             const updated = { ...profile, ...updates, updatedAt: new Date().toISOString() };
             updateProfileStateWithHistory(updated);

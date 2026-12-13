@@ -776,6 +776,7 @@ export interface ProfileItem {
   portfolioUrl?: string;
   websiteLogo?: string;
   logoUrl?: string;
+  footerImage?: string;
   faviconUrl?: string;
   ogImage?: string;
   logoText?: string;

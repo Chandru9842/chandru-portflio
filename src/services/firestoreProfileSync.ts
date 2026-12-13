@@ -109,6 +109,7 @@ const HERO_KEYS = [
 
 const MEDIA_KEYS = [
   'profileImage',
+  'footerImage',
   'coverImage',
   'heroBackground',
   'websiteLogo',
@@ -184,7 +185,9 @@ const STRING_MAX_LENGTHS: Record<string, number> = {
   aboutHeading: 400,
   aboutImage: 320000,
   profileImage: 220000,
+  footerImage: 220000,
   heroAvatar: 220000,
+  heroPortraitUrl: 220000,
   websiteLogo: 220000,
   logoUrl: 220000,
   faviconUrl: 120000,
@@ -414,11 +417,18 @@ export function deserializeFirestoreProfile(
     }
   }
 
-  // Keep websiteLogo and logoUrl mirrored when deserializing from Firestore
+  // Keep websiteLogo, logoUrl, and deduplicated profileImage / heroPortraitUrl mirrored when deserializing
   if (typeof flat.websiteLogo === 'string' && flat.websiteLogo && !flat.logoUrl) {
     flat.logoUrl = flat.websiteLogo;
   } else if (typeof flat.logoUrl === 'string' && flat.logoUrl && !flat.websiteLogo) {
     flat.websiteLogo = flat.logoUrl;
+  }
+  if (typeof flat.profileImage === 'string' && flat.profileImage && flat.websiteLogo === undefined) {
+    flat.websiteLogo = flat.profileImage;
+    flat.logoUrl = flat.profileImage;
+  }
+  if (typeof flat.heroAvatar === 'string' && flat.heroAvatar && flat.heroPortraitUrl === undefined) {
+    flat.heroPortraitUrl = flat.heroAvatar;
   }
 
   let updatedAtIso = typeof docData.updatedAtIso === 'string' ? docData.updatedAtIso : '';
@@ -735,7 +745,27 @@ export async function saveProfileToFirestore(
       };
     }
 
+    const heroGroup = pickGroup(resolvedFlat, HERO_KEYS);
+    if (
+      typeof heroGroup.heroAvatar === 'string' &&
+      heroGroup.heroAvatar.startsWith('data:') &&
+      heroGroup.heroPortraitUrl === heroGroup.heroAvatar
+    ) {
+      delete heroGroup.heroPortraitUrl;
+    }
+
     const mediaGroup = pickGroup(resolvedFlat, MEDIA_KEYS);
+    if (
+      typeof mediaGroup.profileImage === 'string' &&
+      mediaGroup.profileImage.startsWith('data:')
+    ) {
+      if (mediaGroup.websiteLogo === mediaGroup.profileImage) {
+        delete mediaGroup.websiteLogo;
+      }
+      if (mediaGroup.logoUrl === mediaGroup.profileImage) {
+        delete mediaGroup.logoUrl;
+      }
+    }
     if (
       typeof mediaGroup.websiteLogo === 'string' &&
       mediaGroup.websiteLogo.startsWith('data:') &&
@@ -751,7 +781,7 @@ export async function saveProfileToFirestore(
       version: nextVersion,
       identity: pickGroup(resolvedFlat, IDENTITY_KEYS),
       about: pickGroup(resolvedFlat, ABOUT_KEYS),
-      hero: pickGroup(resolvedFlat, HERO_KEYS),
+      hero: heroGroup,
       media: mediaGroup,
       seo: pickGroup(resolvedFlat, SEO_KEYS),
       layout: pickGroup(resolvedFlat, LAYOUT_KEYS),
