@@ -1,42 +1,94 @@
 /**
  * Dynamic Favicon and SEO Head Synchronizer
  * Updates the browser tab favicon and document title dynamically
- * based on CMS settings (Profile Favicon, SEO Logo, Website Logo).
+ * based on CMS settings (Profile Favicon, SEO Logo, Website Logo),
+ * and caches the active favicon URL in localStorage so page refreshes
+ * render the custom tab icon synchronously at 0ms with zero default flash.
  */
 
-export function updateFavicon(iconUrl?: string) {
-  if (!iconUrl) return;
+export const CACHED_FAVICON_STORAGE_KEY = 'portfolio_cached_favicon_v1';
 
-  // Find or create primary icon link
-  let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+function detectFaviconMimeType(iconUrl: string): string {
+  const lower = iconUrl.toLowerCase();
+  if (lower.startsWith('data:image/svg') || /\.svg(\?|$)/.test(lower)) return 'image/svg+xml';
+  if (lower.startsWith('data:image/png') || /\.png(\?|$)/.test(lower)) return 'image/png';
+  if (lower.startsWith('data:image/webp') || /\.webp(\?|$)/.test(lower)) return 'image/webp';
+  if (lower.startsWith('data:image/jpeg') || /\.jpe?g(\?|$)/.test(lower)) return 'image/jpeg';
+  if (/\.ico(\?|$)/.test(lower)) return 'image/x-icon';
+  return '';
+}
+
+export function updateFavicon(iconUrl?: string) {
+  const cleanUrl = (iconUrl || '').trim();
+  if (!cleanUrl) return;
+
+  try {
+    if (cleanUrl === '/favicon.svg') {
+      localStorage.removeItem(CACHED_FAVICON_STORAGE_KEY);
+    } else {
+      localStorage.setItem(CACHED_FAVICON_STORAGE_KEY, cleanUrl);
+    }
+  } catch {
+    // ignore private browsing storage quota errors
+  }
+
+  const head = document.head || document.getElementsByTagName('head')[0];
+  if (!head) return;
+
+  const mimeType = detectFaviconMimeType(cleanUrl);
+
+  // Update or create primary icon link
+  let link =
+    document.getElementById('app-favicon') as HTMLLinkElement | null ||
+    document.querySelector<HTMLLinkElement>("link[rel='icon']") ||
+    document.querySelector<HTMLLinkElement>("link[rel~='icon']");
   if (!link) {
     link = document.createElement('link');
+    link.id = 'app-favicon';
     link.rel = 'icon';
-    document.getElementsByTagName('head')[0].appendChild(link);
+    head.appendChild(link);
   }
-  link.href = iconUrl;
-  if (iconUrl.startsWith('data:image/svg') || iconUrl.endsWith('.svg')) {
-    link.type = 'image/svg+xml';
-  } else if (iconUrl.startsWith('data:image/png') || iconUrl.endsWith('.png')) {
-    link.type = 'image/png';
+  if (mimeType) {
+    link.type = mimeType;
+  } else {
+    link.removeAttribute('type');
+  }
+  if (link.getAttribute('href') !== cleanUrl) {
+    link.href = cleanUrl;
   }
 
-  // Also update shortcut icon and apple touch icon for full compatibility
-  let shortcut = document.querySelector<HTMLLinkElement>("link[rel='shortcut icon']");
+  // Update shortcut icon
+  let shortcut =
+    document.getElementById('app-favicon-shortcut') as HTMLLinkElement | null ||
+    document.querySelector<HTMLLinkElement>("link[rel='shortcut icon']");
   if (!shortcut) {
     shortcut = document.createElement('link');
+    shortcut.id = 'app-favicon-shortcut';
     shortcut.rel = 'shortcut icon';
-    document.getElementsByTagName('head')[0].appendChild(shortcut);
+    head.appendChild(shortcut);
   }
-  shortcut.href = iconUrl;
+  if (mimeType) {
+    shortcut.type = mimeType;
+  } else {
+    shortcut.removeAttribute('type');
+  }
+  if (shortcut.getAttribute('href') !== cleanUrl) {
+    shortcut.href = cleanUrl;
+  }
 
-  let appleIcon = document.querySelector<HTMLLinkElement>("link[rel='apple-touch-icon']");
+  // Update apple-touch-icon
+  let appleIcon =
+    document.getElementById('app-apple-touch-icon') as HTMLLinkElement | null ||
+    document.querySelector<HTMLLinkElement>("link[rel='apple-touch-icon']");
   if (!appleIcon) {
     appleIcon = document.createElement('link');
+    appleIcon.id = 'app-apple-touch-icon';
     appleIcon.rel = 'apple-touch-icon';
-    document.getElementsByTagName('head')[0].appendChild(appleIcon);
+    head.appendChild(appleIcon);
   }
-  appleIcon.href = iconUrl;
+  if (appleIcon.getAttribute('href') !== cleanUrl) {
+    appleIcon.href = cleanUrl;
+  }
 }
 
 export function updateMetaTags(seoData?: {

@@ -30,6 +30,7 @@ const WelcomeOverlay = lazyWithRetry(() => import('./WelcomeOverlay'));
 const ProjectFullCaseStudyModal = lazyWithRetry(() => import('./ProjectFullCaseStudyModal'));
 import { soundFx } from '../utils/soundEffects';
 import { notifyCmsUpdate } from '../utils/notifyCmsSync';
+import { updateFavicon } from '../utils/dynamicFavicon';
 import { sanitizeSectionLayoutsConfig } from '../utils/sectionLayoutsConfig';
 import { resolveEngineeringStackConfig } from '../utils/engineeringStackConfig';
 import {
@@ -2745,6 +2746,14 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     setFooterLogoFailed(false);
   }, [footerLogoSrc]);
 
+  // Keep browser tab favicon synchronized & cached in localStorage on every profile/cloud update
+  useEffect(() => {
+    const activeFav = typeof profile?.faviconUrl === 'string' ? profile.faviconUrl.trim() : '';
+    if (activeFav) {
+      updateFavicon(activeFav);
+    }
+  }, [profile?.faviconUrl]);
+
   const displayTools = useMemo(() => {
     return tools.length > 0 ? tools : initialTools;
   }, [tools]);
@@ -3586,29 +3595,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
       const dynamicFavicon = finalProfile.faviconUrl || "/favicon.svg";
       if (dynamicFavicon) {
-        let linkFavicon = document.querySelector('link[rel~="icon"]') as HTMLLinkElement;
-        if (!linkFavicon) {
-          linkFavicon = document.createElement('link');
-          linkFavicon.rel = 'icon';
-          document.head.appendChild(linkFavicon);
-        }
-        linkFavicon.href = dynamicFavicon;
-
-        let linkShortcut = document.querySelector('link[rel="shortcut icon"]') as HTMLLinkElement;
-        if (!linkShortcut) {
-          linkShortcut = document.createElement('link');
-          linkShortcut.rel = 'shortcut icon';
-          document.head.appendChild(linkShortcut);
-        }
-        linkShortcut.href = dynamicFavicon;
-
-        let linkApple = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement;
-        if (!linkApple) {
-          linkApple = document.createElement('link');
-          linkApple.rel = 'apple-touch-icon';
-          document.head.appendChild(linkApple);
-        }
-        linkApple.href = dynamicFavicon;
+        updateFavicon(dynamicFavicon);
       }
 
       // Read URL Query Params for theme mode or section jump
@@ -4311,24 +4298,24 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       {/* Permanent Sticky Glassmorphic Navbar */}
       <header className="fixed top-0 left-0 right-0 z-50 w-full border-b border-white/[0.06] bg-[#030712]/94 backdrop-blur-sm translate-y-0 shadow-lg shadow-black/20">
 
-        <div className="flex items-center justify-between gap-4 md:gap-8 px-4 md:px-8 py-3 w-full max-w-7xl mx-auto">
+        <div className="flex items-center justify-between gap-2 lg:gap-4 px-3 sm:px-5 lg:px-6 py-2.5 w-full max-w-[1680px] mx-auto">
           
           {/* Logo / Personal Branding (Fixed Left, Single Row) */}
           <a 
             href="#hero"
             onClick={(e) => handleNavLinkClick(e, 'hero')}
-            className="flex items-center gap-3 shrink-0 whitespace-nowrap min-w-0 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg"
+            className="flex items-center gap-2.5 shrink-0 whitespace-nowrap min-w-0 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-lg"
           >
-            <div className="w-10 h-10 md:w-11 md:h-11 shrink-0 rounded-lg overflow-hidden border border-slate-800 bg-[#0B0F19] p-[2px] flex items-center justify-center group-hover:border-emerald-500/60 transition-colors">
+            <div className="w-9 h-9 md:w-10 md:h-10 shrink-0 rounded-xl overflow-hidden border border-slate-800 bg-[#0B0F19] flex items-center justify-center group-hover:border-emerald-500/60 transition-colors">
               {brandLogoSrc && !brandLogoFailed ? (
                 <img
                   src={brandLogoSrc}
                   alt={navbarBrandName}
-                  width={44}
-                  height={44}
+                  width={40}
+                  height={40}
                   decoding="async"
                   onError={() => setBrandLogoFailed(true)}
-                  className="w-full h-full object-cover rounded-md"
+                  className="w-full h-full object-cover object-top"
                   referrerPolicy="no-referrer"
                 />
               ) : (
@@ -4338,17 +4325,17 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               )}
             </div>
             <div className="flex flex-col justify-center min-w-0 truncate">
-              <h2 className="font-bold text-sm md:text-base leading-tight tracking-wide text-slate-100 uppercase font-display truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none group-hover:text-emerald-400 transition-colors">
+              <h2 className="font-bold text-sm md:text-[15px] leading-tight tracking-wide text-slate-100 uppercase font-display truncate max-w-[130px] xs:max-w-[165px] lg:max-w-[155px] xl:max-w-none group-hover:text-emerald-400 transition-colors">
                 {navbarBrandName}
               </h2>
-              <span className="hidden xs:block text-[10px] md:text-xs leading-tight text-emerald-400 font-medium tracking-normal truncate mt-0.5 max-w-[140px] xs:max-w-[180px] sm:max-w-[240px] md:max-w-[220px] xl:max-w-none">
+              <span className="hidden xs:block text-[10px] md:text-[11px] leading-tight text-emerald-400 font-medium tracking-normal truncate mt-0.5 max-w-[130px] xs:max-w-[165px] lg:max-w-[155px] xl:max-w-[190px]">
                 {(profile?.title || '').trim() || "Full Stack Developer"}
               </span>
             </div>
           </a>
 
-          {/* Desktop Navigation Links (Large Desktop Screens xl+) */}
-          <nav className="hidden xl:flex items-center gap-2 2xl:gap-3 text-xs font-medium text-slate-400 min-w-0 overflow-x-auto no-scrollbar" aria-label="Desktop Navigation">
+          {/* Single-Row Full Desktop Navigation Links (All Sections Visible in Line Order, Zero Horizontal Scroll) */}
+          <nav className="hidden lg:flex items-center justify-center flex-nowrap gap-0.5 xl:gap-1 2xl:gap-1.5 text-[11.5px] xl:text-[12.5px] font-medium text-slate-400 min-w-0" aria-label="Desktop Navigation">
             {desktopNavItems.map((item) => {
               const isActive = isNavItemActive(item.id, activeSection);
               return (
@@ -4356,7 +4343,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   key={item.id}
                   href={`#${item.id}`}
                   onClick={(e) => handleNavLinkClick(e, item.id)}
-                  className={`relative py-1.5 px-2.5 rounded-lg transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 whitespace-nowrap ${
+                  className={`relative py-1.5 px-1.5 xl:px-2.5 rounded-lg transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 whitespace-nowrap shrink-0 ${
                     isActive 
                       ? "text-emerald-400 font-bold drop-shadow-[0_0_8px_rgba(52,211,153,0.3)] bg-emerald-500/5 border border-emerald-500/20" 
                       : "text-slate-400 hover:text-emerald-300 hover:bg-white/[0.02]"
@@ -4366,7 +4353,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   {isActive && (
                     <div
                       aria-hidden="true"
-                      className="absolute bottom-0 left-2 right-2 h-0.5 bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full shadow-[0_0_8px_rgba(52,211,153,0.8)] transition-all duration-300"
+                      className="absolute bottom-0 left-1.5 right-1.5 h-0.5 bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full shadow-[0_0_8px_rgba(52,211,153,0.8)] transition-all duration-300"
                     />
                   )}
                 </a>
@@ -4374,51 +4361,20 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             })}
           </nav>
 
-          {/* Tablet Navigation Container (Horizontally Swipeable/Scrollable, md to xl) */}
-          <div 
-            role="navigation"
-            ref={tabletNavRef}
-            onMouseDown={handleMouseDown}
-            onMouseLeave={handleMouseLeave}
-            onMouseUp={handleMouseUp}
-            onMouseMove={handleMouseMove}
-            className="hidden md:flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap py-1 px-2 touch-pan-x min-w-0 flex-1 select-none cursor-grab active:cursor-grabbing border-x border-white/[0.04]"
-            aria-label="Tablet Swipeable Navigation"
-          >
-            {desktopNavItems.map((item) => {
-              const isActive = isNavItemActive(item.id, activeSection);
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  data-active={isActive ? "true" : "false"}
-                  onClick={(e) => handleNavLinkClick(e, item.id)}
-                  className={`shrink-0 py-1.5 px-3 rounded-lg text-xs font-mono uppercase tracking-wider transition-all duration-200 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
-                    isActive
-                      ? "text-emerald-400 font-bold bg-emerald-500/10 border-emerald-500/30 shadow-md shadow-emerald-500/10"
-                      : "text-slate-400 hover:text-slate-200 border-transparent hover:bg-white/[0.03]"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                </a>
-              );
-            })}
-          </div>
-
-          {/* Action Buttons Area (Fixed Right) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Action Buttons Area (Compact Icon-Only Controls, Fixed Right) */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Header Navigation Social Links */}
             {socialLinks.filter(l => l.showInNavigation === true && l.isVisible !== false).map((link) => (
               <SocialLinkAnchor
                 key={link.id}
                 link={link}
                 onClick={() => trackClick('social_nav_' + link.platform.toLowerCase(), link.platform)}
-                className="hidden lg:flex p-2 rounded-lg border border-white/[0.06] bg-white/[0.01] text-slate-400 hover:text-emerald-400 hover:border-emerald-500/30 hover:bg-emerald-500/5 transition-all duration-300 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="hidden xl:flex w-9 h-9 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.01] text-slate-400 hover:text-emerald-400 hover:border-emerald-500/30 hover:bg-emerald-500/5 transition-all duration-300 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 childrenClassName="w-4 h-4 object-contain"
               />
             ))}
 
-            {/* Professional Day / Night (Sun & Moon) Theme Toggle */}
+            {/* Icon-Only Day / Night Theme Toggle */}
             <button
               type="button"
               onClick={handleToggleThemeMode}
@@ -4427,7 +4383,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
               aria-label={themeMode === 'dark' ? 'Switch to Day Mode' : 'Switch to Night Mode'}
               id="btn-theme-toggle-header"
               data-theme-toggle="true"
-              className={`btn-unstyled group relative px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0 inline-flex items-center gap-1.5 ${
+              className={`btn-unstyled group relative w-9 h-9 rounded-lg border transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0 inline-flex items-center justify-center ${
                 themeMode === 'light'
                   ? 'border-amber-500/40 bg-amber-50 text-amber-700 hover:bg-amber-100/90 hover:border-amber-500/60 shadow-[0_2px_10px_rgba(217,119,6,0.12)]'
                   : 'border-white/[0.1] bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/40 hover:bg-slate-800/80'
@@ -4443,61 +4399,46 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   <Moon className="w-4 h-4 text-indigo-300 group-hover:text-amber-300 transition-colors shrink-0" />
                 )}
               </span>
-              <span className="hidden xl:inline text-[11px] font-mono font-semibold tracking-wide">
-                {themeMode === 'light' ? 'Day' : 'Night'}
-              </span>
             </button>
 
-            {/* Ambient Space Audio Loop & Sound FX Mute/Unmute Toggle */}
+            {/* Icon-Only Ambient Audio Toggle */}
             <button
               onClick={handleToggleSound}
               aria-pressed={isAmbientPlaying}
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0 inline-flex items-center gap-1.5 ${
+              className={`w-9 h-9 rounded-lg border transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0 inline-flex items-center justify-center relative ${
                 isAmbientPlaying
                   ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.28)] hover:bg-emerald-500/25 hover:border-emerald-400/70'
                   : 'border-white/[0.08] bg-slate-900/60 text-slate-400 hover:text-emerald-300 hover:border-emerald-500/35'
               }`}
-              title={isAmbientPlaying ? 'Ambient Space Audio Active (Click to Mute)' : 'Unmute Ambient Space Audio Loop'}
+              title={isAmbientPlaying ? 'Ambient Audio Active (Click to Mute)' : 'Play Ambient Audio'}
               aria-label={isAmbientPlaying ? 'Mute Ambient Space Audio' : 'Unmute Ambient Space Audio'}
               id="btn-sound-toggle-header"
             >
               {isAmbientPlaying ? (
-                <>
-                  <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="flex items-end gap-[2px] h-3" aria-hidden="true">
-                    <span className="w-[2px] h-full bg-emerald-400 rounded-full origin-bottom animate-eq-bar-1" />
-                    <span className="w-[2px] h-full bg-teal-300 rounded-full origin-bottom animate-eq-bar-2" />
-                    <span className="w-[2px] h-full bg-emerald-400 rounded-full origin-bottom animate-eq-bar-3" />
-                  </span>
-                  <span className="hidden xl:inline text-[11px] font-mono font-semibold text-emerald-300">Ambient</span>
-                </>
+                <Volume2 className="w-4 h-4 text-emerald-400 shrink-0" />
               ) : (
-                <>
-                  <VolumeX className="w-4 h-4 shrink-0" />
-                  <span className="hidden xl:inline text-[11px] font-mono font-semibold">Ambient</span>
-                </>
+                <VolumeX className="w-4 h-4 shrink-0" />
               )}
             </button>
 
-            {/* Desktop Dashboard Access Button */}
+            {/* Icon-Only Recruiter Portal Access Button */}
             <button
               onClick={onEnterCMS}
-              className="group relative hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all duration-300 hover:shadow-[0_0_12px_rgba(16,185,129,0.25)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
+              className="group relative hidden lg:inline-flex w-9 h-9 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 transition-all duration-300 hover:shadow-[0_0_12px_rgba(16,185,129,0.25)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
               title="Recruiter Portal"
               aria-label="Recruiter Portal"
               id="btn-access-cms-terminal"
             >
-              <Lock className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-[11px] font-mono font-semibold tracking-wide">Portal</span>
+              <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="absolute top-full right-0 mt-2 scale-0 group-hover:scale-100 transition-all duration-200 bg-slate-900 border border-slate-800 text-slate-200 text-[10px] font-mono py-1 px-2.5 rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none">
                 Recruiter Portal
               </span>
             </button>
 
-            {/* Mobile Menu Toggle Button */}
+            {/* Mobile & Tablet Menu Toggle Button (< 1024px) */}
             <button 
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-400 hover:text-emerald-400 bg-slate-900/60 rounded-lg border border-slate-800 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
+              className="lg:hidden w-9 h-9 inline-flex items-center justify-center text-slate-400 hover:text-emerald-400 bg-slate-900/60 rounded-lg border border-slate-800 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 shrink-0"
               aria-label="Toggle Navigation Menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -4507,9 +4448,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
 
         </div>
 
-        {/* Animated Mobile Navigation Drawer (< 768px) */}
+        {/* Animated Mobile & Tablet Navigation Drawer (< 1024px) */}
         <div
-          className={`md:hidden overflow-hidden transition-all duration-300 ease-out border-t bg-[#030712]/96 backdrop-blur-2xl ${
+          className={`lg:hidden overflow-hidden transition-all duration-300 ease-out border-t bg-[#030712]/96 backdrop-blur-2xl ${
             mobileMenuOpen
               ? 'max-h-[82vh] opacity-100 border-white/[0.06] overflow-y-auto'
               : 'max-h-0 opacity-0 border-transparent pointer-events-none'
@@ -5925,7 +5866,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                           loading="lazy"
                           decoding="async"
                           onError={() => setFooterLogoFailed(true)}
-                          className={isDedicatedFooterLogo || isCustomBrandLogo ? 'w-full h-full object-contain p-1' : 'w-full h-full object-cover object-top'}
+                          className="w-full h-full object-cover object-top"
                           referrerPolicy="no-referrer"
                         />
                       ) : (

@@ -655,9 +655,9 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
         transformOrigin: '50% 35%',
       };
 
-  // Clean right-arc mask for orbital social badges ONLY (strictly clear of Chandru's hair, face & shoulders)
+  // Clean right-arc mask for orbital social badges ONLY (strictly clear of Chandru's hair, face, shoulders & bottom edge)
   const rightOrbitalBadgeClipStyle: React.CSSProperties = {
-    clipPath: 'inset(0px 0px 0px 66%)',
+    clipPath: 'inset(0px 0px 8% 66%)',
     WebkitMaskImage:
       'linear-gradient(to right, transparent 66%, rgba(0,0,0,0.45) 70%, #000 75%, #000 100%)',
     maskImage:
@@ -725,7 +725,7 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
             }`}
           />
 
-          {/* Curved Editorial SVG Arc Text cleanly inside the halo between peach disc & inner ring (Exact Pic-1) */}
+          {/* Curved Editorial SVG Arc Text along open left arc strictly clear of hair & shoulders */}
           {showRingText && (
             <svg
               viewBox="0 0 500 500"
@@ -737,20 +737,20 @@ const CreamEditorialHeroCard: React.FC<CreamEditorialHeroCardProps> = ({
                   d={
                     isCompactMobile
                       ? 'M 64,250 A 186,186 0 0,1 436,250'
-                      : 'M 103,289 A 152,152 0 0,1 203,105'
+                      : 'M 91,314 A 171,171 0 0,1 140,119'
                   }
                 />
               </defs>
               <text
-                fill={isDarkSlate ? 'rgba(255,255,255,0.42)' : '#9C8B7A'}
-                fontSize={isCompactMobile ? '11' : '10.2'}
+                fill={isDarkSlate ? 'rgba(255,255,255,0.45)' : '#948270'}
+                fontSize={isCompactMobile ? '11' : '9.2'}
                 fontWeight="600"
-                letterSpacing="4.2"
+                letterSpacing={isCompactMobile ? '4.2' : '2.8'}
                 className="font-mono uppercase"
               >
                 <textPath
                   href={`#${arcId}`}
-                  startOffset={isCompactMobile ? '50%' : '8%'}
+                  startOffset={isCompactMobile ? '50%' : '4%'}
                   textAnchor={isCompactMobile ? 'middle' : 'start'}
                 >
                   {config.heroRingText}

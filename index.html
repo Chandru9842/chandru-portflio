@@ -8,9 +8,47 @@
     <meta name="author" content="Chandru (Chandru M / Chandru Mohan)" />
     <meta name="description" content="Official portfolio of Chandru M (Chandru Mohan), Full-Stack, MERN, Java/Spring Boot &amp; AI Software Engineer building scalable web and AI systems." />
     <meta name="keywords" content="Chandru, Chandru M, Chandru Mohan, Chandru9842, Chandrum06, Full-Stack Software Engineer, MERN Stack Developer, AI Software Engineer, Java, Spring Boot, Python, FastAPI, MongoDB, Express.js, React.js, Node.js, Google Cloud, Docker, LLMs, RAG, Agentic AI, CodeTrack, PhishShield, OrderFlow Sentinel, Career-Ops, e-Governance Portal, SRM TRP Engineering College, Tirupattur, Tiruchirappalli" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" id="app-favicon" />
-    <link rel="shortcut icon" href="/favicon.svg" id="app-favicon-shortcut" />
-    <link rel="apple-touch-icon" href="/favicon.svg" id="app-apple-touch-icon" />
+    <script>
+      (function () {
+        try {
+          var fav = localStorage.getItem('portfolio_cached_favicon_v1') || '';
+          if (!fav) {
+            var rawCache = localStorage.getItem('cms_portfolio_combined_cache');
+            if (rawCache) {
+              var parsed = JSON.parse(rawCache);
+              if (parsed && parsed.profile && typeof parsed.profile.faviconUrl === 'string' && parsed.profile.faviconUrl.trim()) {
+                fav = parsed.profile.faviconUrl.trim();
+              }
+            }
+          }
+          var href = fav || '/favicon.svg';
+          var mime = '';
+          if (href.indexOf('data:image/svg') === 0 || /\.svg(\?|$)/i.test(href)) mime = 'image/svg+xml';
+          else if (href.indexOf('data:image/png') === 0 || /\.png(\?|$)/i.test(href)) mime = 'image/png';
+          else if (href.indexOf('data:image/webp') === 0 || /\.webp(\?|$)/i.test(href)) mime = 'image/webp';
+          else if (href.indexOf('data:image/jpeg') === 0 || /\.jpe?g(\?|$)/i.test(href)) mime = 'image/jpeg';
+          else if (/\.ico(\?|$)/i.test(href)) mime = 'image/x-icon';
+
+          var head = document.head || document.getElementsByTagName('head')[0];
+          var defs = [
+            { id: 'app-favicon', rel: 'icon' },
+            { id: 'app-favicon-shortcut', rel: 'shortcut icon' },
+            { id: 'app-apple-touch-icon', rel: 'apple-touch-icon' }
+          ];
+          for (var i = 0; i < defs.length; i++) {
+            var el = document.createElement('link');
+            el.id = defs[i].id;
+            el.rel = defs[i].rel;
+            if (mime && defs[i].rel !== 'apple-touch-icon') el.type = mime;
+            el.href = href;
+            head.appendChild(el);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <noscript>
+      <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    </noscript>
     <meta name="theme-color" content="#020617" />
     <script>
       (function () {
