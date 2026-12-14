@@ -229,6 +229,108 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidContactConfig(data) {
+      return data.keys().hasAll([
+          'recipientEmail',
+          'formsubmitEndpoint',
+          'allowedOrigins',
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso'
+        ])
+        && data.keys().hasOnly([
+          'recipientEmail',
+          'formsubmitEndpoint',
+          'allowedOrigins',
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerUid == request.auth.uid
+        && data.recipientEmail is string
+        && data.recipientEmail.size() >= 5
+        && data.recipientEmail.size() <= 254
+        && data.formsubmitEndpoint is string
+        && data.formsubmitEndpoint.size() >= 3
+        && data.formsubmitEndpoint.size() <= 254
+        && data.allowedOrigins is list
+        && data.allowedOrigins.size() <= 40
+        && (data.allowedOrigins.size() == 0 || (
+          data.allowedOrigins[0] is string && data.allowedOrigins[0].size() <= 200
+        ))
+        && data.updatedAt == request.time
+        && data.updatedAtIso is string
+        && data.updatedAtIso.size() >= 10
+        && data.updatedAtIso.size() <= 64;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'name',
+          'email',
+          'subject',
+          'message',
+          'company',
+          'targetRole',
+          'source',
+          'recipientEmail',
+          'origin',
+          'status',
+          'createdAt',
+          'createdAtIso'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'email',
+          'subject',
+          'message',
+          'company',
+          'targetRole',
+          'source',
+          'recipientEmail',
+          'origin',
+          'status',
+          'createdAt',
+          'createdAtIso'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 254
+        && data.subject is string
+        && data.subject.size() >= 1
+        && data.subject.size() <= 200
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 5000
+        && data.company is string
+        && data.company.size() <= 160
+        && data.targetRole is string
+        && data.targetRole.size() <= 160
+        && data.source is string
+        && data.source.size() <= 24
+        && data.source in ['contact', 'hire-me', 'terminal', 'test']
+        && data.recipientEmail is string
+        && data.recipientEmail.size() >= 5
+        && data.recipientEmail.size() <= 254
+        && data.origin is string
+        && data.origin.size() >= 1
+        && data.origin.size() <= 200
+        && data.status is string
+        && data.status.size() <= 24
+        && data.status in ['new', 'read', 'archived']
+        && data.createdAt is timestamp
+        && data.createdAtIso is string
+        && data.createdAtIso.size() >= 10
+        && data.createdAtIso.size() <= 64;
+    }
+
     // =========================================================================
     // COLLECTION 1: /portfolio_public/{docId}
     // Public get access for all portfolio section docs; verified admin-only writes
@@ -309,7 +411,69 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // COLLECTION 3: /test/{docId}
+    // COLLECTION 3: /settings/{docId}
+    // Public get for contactConfig only; verified admin-only create/update
+    // =========================================================================
+    match /settings/{docId} {
+      allow get: if isValidId(docId) && docId == 'contactConfig';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(docId)
+        && docId == 'contactConfig'
+        && isValidContactConfig(incoming())
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(docId)
+        && docId == 'contactConfig'
+        && isValidContactConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'recipientEmail',
+          'formsubmitEndpoint',
+          'allowedOrigins',
+          'ownerUid',
+          'updatedAt',
+          'updatedAtIso'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // COLLECTION 4: /inquiries/{inquiryId}
+    // Publicly creatable inbound inquiries; strict admin-only PII reads/updates
+    // =========================================================================
+    match /inquiries/{inquiryId} {
+      allow get: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isAdmin();
+
+      allow list: if isVerifiedUser()
+        && resource.data.status in ['new', 'read', 'archived']
+        && isAdmin();
+
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtIso == existing().createdAtIso
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION 5: /test/{docId}
     // Read-only startup connectivity probe
     // =========================================================================
     match /test/{docId} {

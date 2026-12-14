@@ -247,35 +247,47 @@ function TerminalHireForm({ onClose }: { onClose: () => void }) {
 
       if (!backendSmtpSent) {
         try {
-          const relayRes = await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify({
-              name: recruiterName,
-              email: recruiterEmail,
-              _replyto: recruiterEmail,
-              company: companyName || 'Direct Recruiter Outreach',
-              role: roleTitle || 'Full-Stack / Backend Architect',
-              _subject: subjectLine,
-              message: message,
-              _template: 'table',
-              _captcha: 'false'
-            })
-          });
+          const { getCachedContactConfig, isOriginAllowed, getCurrentOrigin } = await import('../services/contactRoutingService');
+          const routingConfig = getCachedContactConfig();
+          const relayTarget = routingConfig.formsubmitEndpoint || targetEmail;
+          if (isOriginAllowed(getCurrentOrigin(), routingConfig.allowedOrigins)) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 6000);
+            try {
+              const relayRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(relayTarget)}`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/json'
+                },
+                signal: controller.signal,
+                body: JSON.stringify({
+                  name: recruiterName,
+                  email: recruiterEmail,
+                  _replyto: recruiterEmail,
+                  company: companyName || 'Direct Recruiter Outreach',
+                  role: roleTitle || 'Full-Stack / Backend Architect',
+                  _subject: subjectLine,
+                  message: message,
+                  _template: 'table',
+                  _captcha: 'false'
+                })
+              });
 
-          const relayData = await relayRes.json().catch(() => ({}));
-          const relayMsg = String(relayData?.message || '').toLowerCase();
+              const relayData = await relayRes.json().catch(() => ({}));
+              const relayMsg = String(relayData?.message || '').toLowerCase();
 
-          if (relayRes.ok && (relayData?.success === 'true' || relayData?.success === true)) {
-            relaySent = true;
-          } else if (relayMsg.includes('activate') || relayMsg.includes('confirm') || relayMsg.includes('activation')) {
-            relayNeedsActivation = true;
+              if (relayRes.ok && (relayData?.success === 'true' || relayData?.success === true)) {
+                relaySent = true;
+              } else if (relayMsg.includes('activate') || relayMsg.includes('confirm') || relayMsg.includes('activation')) {
+                relayNeedsActivation = true;
+              }
+            } finally {
+              clearTimeout(timer);
+            }
           }
         } catch {
-          // Ignore external relay network errors
+          // Ignore external relay network/timeout errors
         }
       }
 

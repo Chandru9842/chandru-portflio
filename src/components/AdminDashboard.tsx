@@ -2732,6 +2732,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           <SettingsPage 
             settings={settings || initialSettings}
             onSave={handleSaveSettings}
+            triggerToast={triggerToast}
           />
         )}
 

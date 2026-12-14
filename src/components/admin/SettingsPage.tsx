@@ -12,15 +12,17 @@ import {
 } from 'lucide-react';
 import { SettingsConfig, initialSettings } from '../../data/cmsMockData';
 import WelcomeOverlay from '../WelcomeOverlay';
+import ContactRoutingManagerCard from './ContactRoutingManagerCard';
 
 interface SettingsPageProps {
   settings: SettingsConfig;
   onSave: (settings: SettingsConfig) => Promise<void>;
+  triggerToast?: (msg: string, type: 'success' | 'error') => void;
 }
 
 const DURATION_PRESETS = [800, 1000, 1500, 2500];
 
-export default function SettingsPage({ settings, onSave }: SettingsPageProps) {
+export default function SettingsPage({ settings, onSave, triggerToast }: SettingsPageProps) {
   // System Form states
   const [siteName, setSiteName] = useState(settings.siteName);
   const [siteDescription, setSiteDescription] = useState(settings.siteDescription);
@@ -524,6 +526,9 @@ export default function SettingsPage({ settings, onSave }: SettingsPageProps) {
           </div>
         </div>
       </form>
+
+      {/* Live Firestore Contact, Email Routing & Allowed Origins Manager */}
+      <ContactRoutingManagerCard triggerToast={triggerToast} />
     </div>
   );
 }

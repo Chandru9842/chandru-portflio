@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Mail, Send, Save, Check, RefreshCw, Key, ShieldCheck, Server, FileText, ToggleLeft, ToggleRight, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import ContactRoutingManagerCard from './ContactRoutingManagerCard';
 
 export default function EmailSettingsPage({ triggerToast }: { triggerToast: (msg: string, type: 'success' | 'error') => void }) {
   const [loading, setLoading] = useState(false);
@@ -90,6 +91,9 @@ export default function EmailSettingsPage({ triggerToast }: { triggerToast: (msg
 
   return (
     <div className="space-y-6">
+      {/* Live Firestore Contact, Email Routing & Allowed Origins Manager */}
+      <ContactRoutingManagerCard triggerToast={triggerToast} />
+
       {/* Header Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">

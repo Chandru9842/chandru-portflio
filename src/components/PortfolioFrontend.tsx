@@ -58,6 +58,15 @@ import {
   SectionSkeleton,
   SectionSkeletonVariant,
 } from './SkeletonUI';
+import HireMeSection from './HireMeSection';
+import {
+  buildMailtoUrl,
+  ContactRoutingConfig,
+  DEFAULT_RECIPIENT_EMAIL,
+  dispatchPortfolioInquiry,
+  getCachedContactConfig,
+  subscribeContactConfig,
+} from '../services/contactRoutingService';
 const AIPortfolioChat = lazyWithRetry(() => import('./AIPortfolioChat'));
 const DeveloperTerminalModal = lazyWithRetry(() => import('./DeveloperTerminalModal'));
 
@@ -1853,6 +1862,24 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
   // Inbound Message Quick Topic Selector & Typing Animation States
   const [contactSubjectPreset, setContactSubjectPreset] = useState<string>('');
   const [copiedEmailSuccess, setCopiedEmailSuccess] = useState<boolean>(false);
+  const [contactConfig, setContactConfig] = useState<ContactRoutingConfig>(() => getCachedContactConfig());
+  const [lastDispatchedEmail, setLastDispatchedEmail] = useState<string | null>(null);
+
+  const activeContactEmail = useMemo(() => {
+    const configured = contactConfig?.recipientEmail?.trim();
+    if (configured && configured.includes('@')) return configured;
+    const profileMail = profile?.email?.trim();
+    if (profileMail && profileMail.includes('@')) return profileMail;
+    return DEFAULT_RECIPIENT_EMAIL;
+  }, [contactConfig?.recipientEmail, profile?.email]);
+
+  const effectiveProfile = useMemo(() => {
+    if (!profile) return profile;
+    return {
+      ...profile,
+      email: activeContactEmail,
+    };
+  }, [profile, activeContactEmail]);
   
   const hasInitialAutoScrolledRef = React.useRef(false);
   const hasLoadedOnceRef = React.useRef(false);
@@ -2529,6 +2556,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         (normalizedId === 'achievements' ? document.getElementById('achievements') : null) ||
         (normalizedId === 'about' ? document.getElementById('about') : null) ||
         (normalizedId === 'projects' ? document.getElementById('projects') : null) ||
+        (normalizedId === 'hire-me' ? document.getElementById('hire-me') : null) ||
         (normalizedId === 'contact' ? document.getElementById('contact') : null)
       );
     };
@@ -2545,7 +2573,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
         const offsetPosition = Math.max(0, elementTop - headerOffset);
         const distance = Math.abs(offsetPosition - window.scrollY);
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const isInstant = prefersReducedMotion || distance > 800;
+        const isInstant = prefersReducedMotion || (normalizedId !== 'hire-me' && distance > 800);
 
         isProgrammaticScrollRef.current = true;
         if (programmaticScrollTimerRef.current) {
@@ -2565,7 +2593,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
           }
         }
 
-        // Instant jump for long-distance navigation (>800px) so clicking any section is immediate
+        // Smooth scroll for Hire Me & nearby sections; instant jump for long-distance navigation
         window.scrollTo({
           top: offsetPosition,
           behavior: isInstant ? 'auto' : 'smooth'
@@ -3865,6 +3893,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       },
     });
 
+    // Real-time Firestore listener for dynamic Contact Email Routing & Allowed Origins config
+    const unsubscribeContactConfig = subscribeContactConfig((nextConfig) => {
+      setContactConfig(nextConfig);
+    });
+
     // Real-time polling when iframe live preview mode is active
     let pollInterval: any = null;
     try {
@@ -3883,14 +3916,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       unsubscribeCloudProfile();
       unsubscribeCloudResume();
       unsubscribeCloudSections();
+      unsubscribeContactConfig();
       if (pollInterval) clearInterval(pollInterval);
     };
   }, []);
 
-  // Form Submission
+  // Fast, non-blocking Contact Form Submission (instant Firestore + optimistic UI + 6s FormSubmit timeout)
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName || !formEmail || !formSubject || !formMessage) {
+    if (!formName.trim() || !formEmail.trim() || !formSubject.trim() || !formMessage.trim()) {
       setFormError('All fields are required.');
       return;
     }
@@ -3900,72 +3934,43 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     setFormSuccess(false);
 
     try {
-      const response = await fetch('/api/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderName: formName,
-          name: formName,
-          senderEmail: formEmail,
-          email: formEmail,
-          subject: formSubject,
-          messageContent: formMessage,
-          message: formMessage
-        })
-      });
-
-      if (response.ok) {
-        const resData = await response.json().catch(() => ({}));
-        if (!resData.emailDelivered) {
-          try {
-            const targetEmail = profile?.email || 'chandrumohan550@gmail.com';
-            await fetch(`https://formsubmit.co/ajax/${targetEmail}`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-              },
-              body: JSON.stringify({
-                name: formName,
-                email: formEmail,
-                _replyto: formEmail,
-                _subject: `🚀 [Portfolio Contact] ${formSubject} - from ${formName}`,
-                subject: formSubject,
-                message: formMessage,
-                _template: 'table',
-                _captcha: 'false'
-              })
-            });
-          } catch (relayErr) {}
+      const result = await dispatchPortfolioInquiry(
+        {
+          name: formName.trim(),
+          email: formEmail.trim(),
+          subject: formSubject.trim(),
+          message: formMessage.trim(),
+          source: 'contact',
+        },
+        {
+          ...contactConfig,
+          recipientEmail: activeContactEmail,
         }
+      );
 
-        setFormSuccess(true);
-        setFormName('');
-        setFormEmail('');
-        setFormSubject('');
-        setFormMessage('');
-        
-        // Notify admin panel & open tabs immediately
-        notifyCmsUpdate();
+      setLastDispatchedEmail(result.dispatchedTo);
+      setFormSuccess(true);
+      setFormName('');
+      setFormEmail('');
+      setFormSubject('');
+      setFormMessage('');
 
-        // Refresh analytics stats as form sending increments contact conversion rate
-        try {
-          const analyticsRes = await fetch('/api/analytics');
-          if (analyticsRes.ok) {
-            const analyticsData = await analyticsRes.json();
-            setAnalytics(analyticsData);
-          }
-        } catch (e) {}
+      // Notify admin panel & open tabs immediately
+      notifyCmsUpdate();
+      soundFx.playSuccess();
 
-        // Auto trigger a brief visual success alert
-        setFeedbackToast("✓ Your message has been sent successfully and delivered to Chandru's Admin Inbox!");
-        setTimeout(() => setFeedbackToast(null), 6000);
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        setFormError(errorData.error || 'Endpoint rejected transaction. Please verify backend state.');
-      }
+      // Best-effort non-blocking analytics refresh
+      fetch('/api/analytics')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((analyticsData) => {
+          if (analyticsData) setAnalytics(analyticsData);
+        })
+        .catch(() => {});
+
+      setFeedbackToast(`✓ Dispatched to ${result.dispatchedTo}`);
+      setTimeout(() => setFeedbackToast(null), 5000);
     } catch (err) {
-      setFormError('API timeout or connection failure. Please try again.');
+      setFormError('Unable to dispatch message right now. Use Direct Email above or try again.');
     } finally {
       setFormLoading(false);
     }
@@ -4359,6 +4364,17 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 </a>
               );
             })}
+
+            {/* Prominent Compact "Hire Me" CTA Pill right next to Contact */}
+            <a
+              href="#hire-me"
+              data-nav-cta="hire-me"
+              onClick={(e) => handleNavLinkClick(e, 'hire-me')}
+              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] xl:text-xs px-3 py-1.5 shadow-sm shadow-emerald-600/25 transition-all duration-200 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0" aria-hidden="true" />
+              <span>Hire Me</span>
+            </a>
           </nav>
 
           {/* Action Buttons Area (Compact Icon-Only Controls, Fixed Right) */}
@@ -4488,6 +4504,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   </a>
                 );
               })}
+              <a
+                href="#hire-me"
+                data-nav-cta="hire-me"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleNavLinkClick(e, 'hire-me');
+                }}
+                className="mt-1 py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs tracking-wide transition-all flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20"
+              >
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" aria-hidden="true" />
+                <span>Hire Me — Direct Interview Desk</span>
+              </a>
             </nav>
             <div className="pt-2 border-t border-white/[0.04] flex flex-wrap items-center justify-end gap-2">
               <button
@@ -4513,7 +4542,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       {/* Unified First Page: Editorial About & Portrait (100% Admin-Controlled) -> Directly into Projects */}
       {profile?.heroVisibility !== false && (
         <AboutHeroSection
-          profile={profile}
+          profile={effectiveProfile}
           activeResume={activeResume}
           socialLinks={socialLinks}
           codingProfiles={codingProfiles}
@@ -5445,7 +5474,19 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             </section>
           )}
 
-          {/* Space between sections */}
+          {/* Dedicated "Hire Me — Direct Recruiter & Interview Desk" Section */}
+          <HireMeSection
+            contactConfig={contactConfig}
+            activeContactEmail={activeContactEmail}
+            onSuccessToast={(msg) => {
+              soundFx.playSuccess();
+              setFeedbackToast(`✓ ${msg}`);
+              setTimeout(() => setFeedbackToast(null), 5000);
+            }}
+            onInquirySubmitted={() => {
+              notifyCmsUpdate();
+            }}
+          />
 
           <section 
             id="contact" 
@@ -5469,7 +5510,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                 <div className="space-y-4 pt-4 border-t border-white/[0.05] text-xs font-mono">
                   <div className="flex items-center gap-3 text-slate-300">
                     <Mail className="w-4 h-4 text-emerald-400" />
-                    <span>{profile?.email || "chandrumohan550@gmail.com"}</span>
+                    <a
+                      href={buildMailtoUrl(activeContactEmail, 'Portfolio Inquiry for Chandru M')}
+                      className="hover:text-emerald-400 transition-colors"
+                    >
+                      {activeContactEmail}
+                    </a>
                   </div>
                   {profile?.phone && (
                     <div className="flex items-center gap-3 text-slate-300">
@@ -5537,14 +5583,13 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-slate-300 truncate">
                       <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span className="truncate">{profile?.email || 'chandrumohan550@gmail.com'}</span>
+                      <span className="truncate">{activeContactEmail}</span>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => {
-                        const email = profile?.email || 'chandrumohan550@gmail.com';
-                        navigator.clipboard.writeText(email);
+                        navigator.clipboard.writeText(activeContactEmail);
                         setCopiedEmailSuccess(true);
                         soundFx.playSuccess();
                         setTimeout(() => setCopiedEmailSuccess(false), 2500);
@@ -5630,6 +5675,34 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                         <Calendar className="w-3.5 h-3.5 text-cyan-400" />
                         <span>Book 15-Min Call</span>
                       </button>
+                      <div className="inline-flex items-center gap-1">
+                        <a
+                          href={buildMailtoUrl(activeContactEmail, 'Portfolio Inquiry for Chandru M')}
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold transition flex items-center gap-1.5"
+                          title={`Send direct email to ${activeContactEmail}`}
+                        >
+                          <Mail className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Direct Email</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(activeContactEmail);
+                            setCopiedEmailSuccess(true);
+                            soundFx.playSuccess();
+                            setTimeout(() => setCopiedEmailSuccess(false), 2500);
+                          }}
+                          className="min-h-[44px] w-10 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/[0.12] hover:border-emerald-500/45 text-slate-300 hover:text-emerald-400 transition inline-flex items-center justify-center cursor-pointer"
+                          title={`Copy ${activeContactEmail}`}
+                          aria-label={`Copy ${activeContactEmail}`}
+                        >
+                          {copiedEmailSuccess ? (
+                            <Check className="w-4 h-4 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -5742,9 +5815,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                     <div className="p-4 bg-emerald-950/50 border border-emerald-500/40 rounded-2xl text-emerald-300 text-xs flex items-start gap-3 shadow-xl shadow-emerald-500/10">
                       <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-400 mt-0.5" />
                       <div className="space-y-1">
-                        <span className="font-bold block text-sm text-white">Message Transmitted Successfully!</span>
+                        <span className="font-bold block text-sm text-white">
+                          Dispatched to {lastDispatchedEmail || activeContactEmail}
+                        </span>
                         <p className="text-slate-300 leading-relaxed font-sans">
-                          Your message has been received and indexed into Chandru's Admin Management Console. A response will be dispatched to your email shortly.
+                          Your message has been logged immediately and routed to Chandru&apos;s inbox. A reply will follow shortly.
                         </p>
                       </div>
                     </div>
@@ -5894,11 +5969,11 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                       <span>{ownerLocation}</span>
                     </div>
                     <a
-                      href={`mailto:${profile?.email || 'chandrumohan550@gmail.com'}`}
+                      href={buildMailtoUrl(activeContactEmail, 'Portfolio Inquiry for Chandru M')}
                       className="inline-flex items-center gap-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
                     >
                       <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{profile?.email || 'chandrumohan550@gmail.com'}</span>
+                      <span>{activeContactEmail}</span>
                     </a>
                   </div>
                 </div>
@@ -5941,6 +6016,9 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                     </a>
                     <a href="#testimonials" onClick={(e) => handleNavLinkClick(e, 'testimonials')} className="hover:text-white transition-colors cursor-pointer py-0.5">
                       Testimonials
+                    </a>
+                    <a href="#hire-me" onClick={(e) => handleNavLinkClick(e, 'hire-me')} className="hover:text-emerald-400 text-emerald-400/90 font-semibold transition-colors cursor-pointer py-0.5">
+                      Hire Me
                     </a>
                     <a href="#contact" onClick={(e) => handleNavLinkClick(e, 'contact')} className="hover:text-white transition-colors cursor-pointer py-0.5">
                       Contact

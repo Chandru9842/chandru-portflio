@@ -106,8 +106,8 @@ html[data-theme="light"] .portfolio-root header .bg-\[\#0b0f19\] {
 }
 
 /* Clean slate/emerald navigation links */
-html[data-theme="light"] .portfolio-root header nav a,
-html[data-theme="light"] .portfolio-root header [role="navigation"] a {
+html[data-theme="light"] .portfolio-root header nav a:not([data-nav-cta="hire-me"]),
+html[data-theme="light"] .portfolio-root header [role="navigation"] a:not([data-nav-cta="hire-me"]) {
   color: #334155 !important;
   background-color: transparent !important;
   border-color: transparent !important;
@@ -116,14 +116,14 @@ html[data-theme="light"] .portfolio-root header [role="navigation"] a {
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease;
 }
 
-html[data-theme="light"] .portfolio-root header nav a:hover,
-html[data-theme="light"] .portfolio-root header [role="navigation"] a:hover {
+html[data-theme="light"] .portfolio-root header nav a:not([data-nav-cta="hire-me"]):hover,
+html[data-theme="light"] .portfolio-root header [role="navigation"] a:not([data-nav-cta="hire-me"]):hover {
   color: #0f172a !important;
   background-color: #f1f5f9 !important;
 }
 
-html[data-theme="light"] .portfolio-root header nav a.font-bold,
-html[data-theme="light"] .portfolio-root header [role="navigation"] a[data-active="true"] {
+html[data-theme="light"] .portfolio-root header nav a:not([data-nav-cta="hire-me"]).font-bold,
+html[data-theme="light"] .portfolio-root header [role="navigation"] a:not([data-nav-cta="hire-me"])[data-active="true"] {
   color: #065f46 !important;
   background-color: #ecfdf5 !important;
   border-color: #a7f3d0 !important;
@@ -131,8 +131,29 @@ html[data-theme="light"] .portfolio-root header [role="navigation"] a[data-activ
   box-shadow: none !important;
 }
 
+/* Prominent Emerald "Hire Me" Navbar CTA Pill in Daylight */
+html[data-theme="light"] .portfolio-root header a[data-nav-cta="hire-me"],
+html[data-theme="light"] .portfolio-root button[data-hire-primary-cta="true"] {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.22) !important;
+}
+
+html[data-theme="light"] .portfolio-root header a[data-nav-cta="hire-me"] *,
+html[data-theme="light"] .portfolio-root button[data-hire-primary-cta="true"] * {
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .portfolio-root header a[data-nav-cta="hire-me"]:hover,
+html[data-theme="light"] .portfolio-root button[data-hire-primary-cta="true"]:hover {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+
 /* Crisp Executive Emerald Active Underline Indicator inside Navbar */
-html[data-theme="light"] .portfolio-root header nav a.font-bold > div[aria-hidden="true"] {
+html[data-theme="light"] .portfolio-root header nav a:not([data-nav-cta="hire-me"]).font-bold > div[aria-hidden="true"] {
   background-image: none !important;
   background-color: #059669 !important;
   box-shadow: none !important;
@@ -188,7 +209,7 @@ html[data-theme="light"] .portfolio-root #btn-access-cms-terminal > span {
  * 2. EDITORIAL SECTION RHYTHM & ELEVATED CARD SYSTEM (.glass-card)
  * ============================================================================ */
 html[data-theme="light"] .portfolio-root main section:where(
-  #projects, #skills, #experience, #articles, #contact,
+  #projects, #skills, #experience, #articles, #hire-me, #contact,
   #coding-profiles, #tools, #credentials, #achievements, #testimonials
 ) {
   scroll-margin-top: 84px;
