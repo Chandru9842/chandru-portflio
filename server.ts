@@ -4926,23 +4926,58 @@ app.get(["/health", "/api/health"], (req, res) => {
             forceRefresh,
           });
 
-          if (stats && (stats.syncStatus === "live" || stats.syncStatus === "cached")) {
+          const hasLiveSolved = typeof stats?.solvedCount === "number" && stats.solvedCount > 0;
+          const hasLiveRating = typeof stats?.rating === "number" && stats.rating > 0;
+          const isUsableLive = Boolean(
+            stats &&
+              (stats.syncStatus === "live" || stats.syncStatus === "cached") &&
+              (hasLiveSolved || hasLiveRating || (stats.rankLabel && stats.rankLabel !== "Unrated"))
+          );
+
+          if (isUsableLive && stats) {
             const idx = db.codingProfiles.findIndex((x: any) => x.id === prof.id);
             if (idx !== -1) {
+              const existing = db.codingProfiles[idx];
+              const existingSolvedNum =
+                (typeof existing.verifiedSolved === "number" && existing.verifiedSolved > 0
+                  ? existing.verifiedSolved
+                  : 0) ||
+                (typeof existing.liveStats?.solvedCount === "number" && existing.liveStats.solvedCount > 0
+                  ? existing.liveStats.solvedCount
+                  : 0);
+              const safeSolvedCount = hasLiveSolved ? stats.solvedCount : existingSolvedNum > 0 ? existingSolvedNum : stats.solvedCount;
+              const safeSolvedLabel =
+                hasLiveSolved && stats.problemsSolvedLabel
+                  ? stats.problemsSolvedLabel
+                  : existing.problemsSolved || stats.problemsSolvedLabel;
+              const safeRankLabel =
+                stats.rankLabel && stats.rankLabel !== "Unrated"
+                  ? stats.rankLabel
+                  : existing.verifiedRating || existing.ratingOrRank || stats.rankLabel;
+              const mergedStats = {
+                ...stats,
+                solvedCount: safeSolvedCount,
+                problemsSolvedLabel: safeSolvedLabel || stats.problemsSolvedLabel,
+                rankLabel: safeRankLabel || stats.rankLabel,
+              };
               const updatedProfile = {
-                ...db.codingProfiles[idx],
-                ratingOrRank: stats.rankLabel || db.codingProfiles[idx].ratingOrRank,
-                problemsSolved: stats.problemsSolvedLabel || db.codingProfiles[idx].problemsSolved,
-                streakOrPercentile: stats.streakOrPercentile || db.codingProfiles[idx].streakOrPercentile,
-                primaryLanguage: stats.primaryLanguage || db.codingProfiles[idx].primaryLanguage,
-                badgeLabel: stats.badgeLabel || db.codingProfiles[idx].badgeLabel,
-                liveStats: stats,
+                ...existing,
+                ratingOrRank: safeRankLabel || existing.ratingOrRank,
+                problemsSolved: safeSolvedLabel || existing.problemsSolved,
+                streakOrPercentile: stats.streakOrPercentile || existing.streakOrPercentile,
+                primaryLanguage: stats.primaryLanguage || existing.primaryLanguage,
+                badgeLabel: stats.badgeLabel || existing.badgeLabel,
+                liveStats: mergedStats,
                 lastSyncedAt: stats.syncedAt,
               };
               db.codingProfiles[idx] = updatedProfile;
               if (stats.syncStatus === "live") {
                 dbMutated = true;
               }
+              return {
+                id: prof.id,
+                liveStats: mergedStats,
+              };
             }
             return {
               id: prof.id,
@@ -4953,7 +4988,7 @@ app.get(["/health", "/api/health"], (req, res) => {
           return {
             id: prof.id,
             liveStats: prof.liveStats
-              ? { ...prof.liveStats, syncStatus: "cached" }
+              ? { ...prof.liveStats, syncStatus: "verified" }
               : stats,
           };
         })
@@ -5051,15 +5086,19 @@ app.get(["/health", "/api/health"], (req, res) => {
             hintUsername: prof.username,
             forceRefresh: true,
           });
-          if (stats && stats.syncStatus === "live") {
+          const hasLiveSolved = typeof stats?.solvedCount === "number" && stats.solvedCount > 0;
+          if (stats && stats.syncStatus === "live" && (hasLiveSolved || (typeof stats.rating === "number" && stats.rating > 0))) {
             return {
               ...prof,
-              ratingOrRank: stats.rankLabel || prof.ratingOrRank,
-              problemsSolved: stats.problemsSolvedLabel || prof.problemsSolved,
+              ratingOrRank: (stats.rankLabel && stats.rankLabel !== "Unrated" ? stats.rankLabel : "") || prof.verifiedRating || prof.ratingOrRank,
+              problemsSolved: (hasLiveSolved ? stats.problemsSolvedLabel : "") || prof.problemsSolved,
               streakOrPercentile: stats.streakOrPercentile || prof.streakOrPercentile,
               primaryLanguage: stats.primaryLanguage || prof.primaryLanguage,
               badgeLabel: stats.badgeLabel || prof.badgeLabel,
-              liveStats: stats,
+              liveStats: {
+                ...stats,
+                solvedCount: hasLiveSolved ? stats.solvedCount : (prof.verifiedSolved || prof.liveStats?.solvedCount || stats.solvedCount),
+              },
               lastSyncedAt: stats.syncedAt,
               updatedAt: new Date().toISOString(),
             };
@@ -5105,6 +5144,8 @@ app.get(["/health", "/api/health"], (req, res) => {
       openInNewTab,
       ratingOrRank,
       problemsSolved,
+      verifiedSolved,
+      verifiedRating,
       streakOrPercentile,
       primaryLanguage,
       badgeLabel,
@@ -5160,6 +5201,14 @@ app.get(["/health", "/api/health"], (req, res) => {
       forceRefresh: true,
     }).catch(() => null);
 
+    const parsedVerifiedSolved =
+      typeof verifiedSolved === "number" && Number.isFinite(verifiedSolved) && verifiedSolved >= 0
+        ? Math.round(verifiedSolved)
+        : undefined;
+    const parsedVerifiedRating =
+      typeof verifiedRating === "string" && verifiedRating.trim() ? verifiedRating.trim() : undefined;
+    const liveHasSolved = typeof liveStats?.solvedCount === "number" && liveStats.solvedCount > 0;
+
     const newId = db.codingProfiles.length > 0 ? Math.max(...db.codingProfiles.map((p: any) => p.id)) + 1 : 1;
 
     const created = {
@@ -5175,8 +5224,20 @@ app.get(["/health", "/api/health"], (req, res) => {
       visible: visible !== false,
       featured: !!featured,
       openInNewTab: openInNewTab !== false,
-      ratingOrRank: (liveStats?.syncStatus === "live" && liveStats.rankLabel) || (ratingOrRank ? String(ratingOrRank).trim() : ""),
-      problemsSolved: (liveStats?.syncStatus === "live" && liveStats.problemsSolvedLabel) || (problemsSolved ? String(problemsSolved).trim() : ""),
+      verifiedSolved: parsedVerifiedSolved,
+      verifiedRating: parsedVerifiedRating,
+      ratingOrRank:
+        (liveStats?.syncStatus === "live" && liveStats.rankLabel && liveStats.rankLabel !== "Unrated"
+          ? liveStats.rankLabel
+          : "") ||
+        parsedVerifiedRating ||
+        (ratingOrRank ? String(ratingOrRank).trim() : ""),
+      problemsSolved:
+        (liveStats?.syncStatus === "live" && liveHasSolved && liveStats.problemsSolvedLabel
+          ? liveStats.problemsSolvedLabel
+          : "") ||
+        (problemsSolved ? String(problemsSolved).trim() : "") ||
+        (parsedVerifiedSolved && parsedVerifiedSolved > 0 ? `${parsedVerifiedSolved} Solved` : ""),
       streakOrPercentile: (liveStats?.syncStatus === "live" && liveStats.streakOrPercentile) || (streakOrPercentile ? String(streakOrPercentile).trim() : ""),
       primaryLanguage: (liveStats?.syncStatus === "live" && liveStats.primaryLanguage) || (primaryLanguage ? String(primaryLanguage).trim() : ""),
       badgeLabel: (liveStats?.syncStatus === "live" && liveStats.badgeLabel) || (badgeLabel ? String(badgeLabel).trim() : ""),
@@ -5225,6 +5286,8 @@ app.get(["/health", "/api/health"], (req, res) => {
       openInNewTab,
       ratingOrRank,
       problemsSolved,
+      verifiedSolved,
+      verifiedRating,
       streakOrPercentile,
       primaryLanguage,
       badgeLabel,
@@ -5293,6 +5356,19 @@ app.get(["/health", "/api/health"], (req, res) => {
       }
     }
 
+    const parsedVerifiedSolved =
+      verifiedSolved !== undefined
+        ? typeof verifiedSolved === "number" && Number.isFinite(verifiedSolved) && verifiedSolved >= 0
+          ? Math.round(verifiedSolved)
+          : undefined
+        : db.codingProfiles[index].verifiedSolved;
+    const parsedVerifiedRating =
+      verifiedRating !== undefined
+        ? typeof verifiedRating === "string" && verifiedRating.trim()
+          ? verifiedRating.trim()
+          : undefined
+        : db.codingProfiles[index].verifiedRating;
+
     const oldValue = { ...db.codingProfiles[index] };
     const updated = {
       ...db.codingProfiles[index],
@@ -5307,7 +5383,9 @@ app.get(["/health", "/api/health"], (req, res) => {
       visible: visible !== undefined ? !!visible : db.codingProfiles[index].visible,
       featured: featured !== undefined ? !!featured : !!db.codingProfiles[index].featured,
       openInNewTab: openInNewTab !== undefined ? !!openInNewTab : db.codingProfiles[index].openInNewTab !== false,
-      ratingOrRank: ratingOrRank !== undefined ? String(ratingOrRank).trim() : (refreshedStats?.rankLabel || db.codingProfiles[index].ratingOrRank || ""),
+      verifiedSolved: parsedVerifiedSolved,
+      verifiedRating: parsedVerifiedRating,
+      ratingOrRank: ratingOrRank !== undefined ? String(ratingOrRank).trim() : (parsedVerifiedRating || refreshedStats?.rankLabel || db.codingProfiles[index].ratingOrRank || ""),
       problemsSolved: problemsSolved !== undefined ? String(problemsSolved).trim() : (refreshedStats?.problemsSolvedLabel || db.codingProfiles[index].problemsSolved || ""),
       streakOrPercentile: streakOrPercentile !== undefined ? String(streakOrPercentile).trim() : (refreshedStats?.streakOrPercentile || db.codingProfiles[index].streakOrPercentile || ""),
       primaryLanguage: primaryLanguage !== undefined ? String(primaryLanguage).trim() : (refreshedStats?.primaryLanguage || db.codingProfiles[index].primaryLanguage || ""),

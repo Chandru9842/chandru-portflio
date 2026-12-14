@@ -27,8 +27,11 @@ import {
   ExternalLink,
   Medal,
   Upload,
+  Layers,
+  Loader2,
 } from 'lucide-react';
 import { CertificateItem, AchievementItem } from '../../data/cmsMockData';
+import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 import CertificatesPage from './CertificatesPage';
 import AchievementsPage from './AchievementsPage';
 
@@ -39,12 +42,16 @@ interface CertificationsAchievementsManagerPageProps {
   onUpdateCertificate: (cert: CertificateItem) => Promise<void>;
   onDeleteCertificate: (id: number) => Promise<void>;
   onReorderCertificates?: (reordered: CertificateItem[]) => Promise<void>;
+  onCleanDuplicateCertificates?: () => Promise<void>;
+  duplicateCertificateCount?: number;
   onAddAchievement: (ach: Omit<AchievementItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdateAchievement: (ach: AchievementItem) => Promise<void>;
   onDeleteAchievement: (id: number) => Promise<void>;
   onToggleAchievementVisibility: (id: number, visibility: boolean) => Promise<void>;
   onToggleAchievementFeatured: (id: number, featured: boolean) => Promise<void>;
   onReorderAchievements: (reordered: AchievementItem[]) => Promise<void>;
+  onCleanDuplicateAchievements?: () => Promise<void>;
+  duplicateAchievementCount?: number;
 }
 
 const ACHIEVEMENT_CATEGORIES: AchievementItem['category'][] = [
@@ -111,12 +118,16 @@ export default function CertificationsAchievementsManagerPage({
   onUpdateCertificate,
   onDeleteCertificate,
   onReorderCertificates,
+  onCleanDuplicateCertificates,
+  duplicateCertificateCount = 0,
   onAddAchievement,
   onUpdateAchievement,
   onDeleteAchievement,
   onToggleAchievementVisibility,
   onToggleAchievementFeatured,
   onReorderAchievements,
+  onCleanDuplicateAchievements,
+  duplicateAchievementCount = 0,
 }: CertificationsAchievementsManagerPageProps) {
   const [activeSubTab, setActiveSubTab] = useState<'unified' | 'certificates' | 'achievements'>('unified');
   const [streamFilter, setStreamFilter] = useState<'all' | 'certificate' | 'achievement'>('all');
@@ -128,6 +139,8 @@ export default function CertificationsAchievementsManagerPage({
     return initial;
   });
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [isCleaningAllDuplicates, setIsCleaningAllDuplicates] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Quick Modal Editor State for Unified View
@@ -292,10 +305,11 @@ export default function CertificationsAchievementsManagerPage({
     };
 
     if (editingCert) {
-      await onUpdateCertificate({ ...editingCert, ...payload });
+      await onUpdateCertificate({ ...editingCert, ...payload, id: editingCert.id });
     } else {
       await onAddCertificate(payload);
     }
+    setEditingCert(null);
     setQuickModalType(null);
   };
 
@@ -337,11 +351,13 @@ export default function CertificationsAchievementsManagerPage({
       await onUpdateAchievement({
         ...editingAch,
         ...payload,
+        id: editingAch.id,
         updatedAt: new Date().toISOString(),
       });
     } else {
       await onAddAchievement(payload);
     }
+    setEditingAch(null);
     setQuickModalType(null);
   };
 
@@ -368,18 +384,28 @@ export default function CertificationsAchievementsManagerPage({
     );
   };
 
+  const uniqueCertificates = useMemo(
+    () => deduplicateSectionItems<CertificateItem>('certificates', certificates, { dedupeByContent: false }).items,
+    [certificates]
+  );
+
+  const uniqueAchievements = useMemo(
+    () => deduplicateSectionItems<AchievementItem>('achievements', achievements, { dedupeByContent: false }).items,
+    [achievements]
+  );
+
   // Unified chronological / priority stream combining Certificates + Achievements
   const unifiedStreamItems = useMemo(() => {
-    const certNodes = certificates.map((cert, index) => ({
-      key: `cert-${cert.id}`,
+    const certNodes = uniqueCertificates.map((cert, index) => ({
+      key: `cert-${String(cert.id)}`,
       type: 'certificate' as const,
       sortYear: parseInt(String(cert.issueDate || '2024').slice(0, 4), 10) || 2024,
       index,
       cert,
     }));
 
-    const achNodes = achievements.map((ach, index) => ({
-      key: `ach-${ach.id}`,
+    const achNodes = uniqueAchievements.map((ach, index) => ({
+      key: `ach-${String(ach.id)}`,
       type: 'achievement' as const,
       sortYear: parseInt(String(ach.achievementDate || '2024').slice(0, 4), 10) || 2024,
       index,
@@ -409,7 +435,7 @@ export default function CertificationsAchievementsManagerPage({
         );
       }
     });
-  }, [certificates, achievements, streamFilter, searchQuery]);
+  }, [uniqueCertificates, uniqueAchievements, streamFilter, searchQuery]);
 
   const featuredAchievementsCount = useMemo(
     () => achievements.filter((a) => a.featured).length,
@@ -451,6 +477,48 @@ export default function CertificationsAchievementsManagerPage({
 
           {/* Quick-Create Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {(onCleanDuplicateCertificates || onCleanDuplicateAchievements) && (
+              <button
+                type="button"
+                disabled={isCleaningAllDuplicates}
+                onClick={async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (isCleaningAllDuplicates) return;
+                  setIsCleaningAllDuplicates(true);
+                  try {
+                    if (onCleanDuplicateCertificates) {
+                      await onCleanDuplicateCertificates();
+                    }
+                    if (onCleanDuplicateAchievements) {
+                      await onCleanDuplicateAchievements();
+                    }
+                    setConfirmDeleteKey(null);
+                  } finally {
+                    setIsCleaningAllDuplicates(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl border font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                  duplicateCertificateCount + duplicateAchievementCount > 0
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    : 'bg-slate-950/80 border-white/[0.1] text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                }`}
+                title="Scan Firestore and remove duplicate Certificates and Achievements"
+              >
+                {isCleaningAllDuplicates ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                ) : (
+                  <Layers className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>{isCleaningAllDuplicates ? 'Cleaning...' : 'Clean Duplicates'}</span>
+                {duplicateCertificateCount + duplicateAchievementCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">
+                    {duplicateCertificateCount + duplicateAchievementCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={openAddCertificateModal}
@@ -794,30 +862,51 @@ export default function CertificationsAchievementsManagerPage({
                         </button>
 
                         {confirmDeleteKey === item.key ? (
-                          <div className="flex items-center gap-1 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1">
-                            <span className="text-[10px] font-mono text-rose-200 font-bold">Delete?</span>
+                          <div
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1"
+                          >
                             <button
                               type="button"
-                              onClick={() => {
-                                onDeleteCertificate(cert.id);
-                                setConfirmDeleteKey(null);
+                              disabled={deletingKey === item.key}
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (deletingKey === item.key) return;
+                                setDeletingKey(item.key);
+                                try {
+                                  await onDeleteCertificate(cert.id);
+                                } finally {
+                                  setDeletingKey(null);
+                                  setConfirmDeleteKey(null);
+                                }
                               }}
-                              className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                             >
-                              Yes
+                              {deletingKey === item.key ? 'Deleting...' : 'Confirm Delete'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteKey(null)}
-                              className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                              disabled={deletingKey === item.key}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteKey(null);
+                              }}
+                              className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                             >
-                              <X className="w-3 h-3" />
+                              Cancel
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteKey(item.key)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteKey(item.key);
+                            }}
                             title="Delete Certification"
                             className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/[0.06] cursor-pointer"
                           >
@@ -1045,30 +1134,51 @@ export default function CertificationsAchievementsManagerPage({
                         </button>
 
                         {confirmDeleteKey === item.key ? (
-                          <div className="flex items-center gap-1 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1">
-                            <span className="text-[10px] font-mono text-rose-200 font-bold">Delete?</span>
+                          <div
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1"
+                          >
                             <button
                               type="button"
-                              onClick={() => {
-                                onDeleteAchievement(ach.id);
-                                setConfirmDeleteKey(null);
+                              disabled={deletingKey === item.key}
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (deletingKey === item.key) return;
+                                setDeletingKey(item.key);
+                                try {
+                                  await onDeleteAchievement(ach.id);
+                                } finally {
+                                  setDeletingKey(null);
+                                  setConfirmDeleteKey(null);
+                                }
                               }}
-                              className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                             >
-                              Yes
+                              {deletingKey === item.key ? 'Deleting...' : 'Confirm Delete'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteKey(null)}
-                              className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                              disabled={deletingKey === item.key}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteKey(null);
+                              }}
+                              className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                             >
-                              <X className="w-3 h-3" />
+                              Cancel
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteKey(item.key)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteKey(item.key);
+                            }}
                             title="Delete Achievement"
                             className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/[0.06] cursor-pointer"
                           >
@@ -1163,6 +1273,8 @@ export default function CertificationsAchievementsManagerPage({
           onUpdate={onUpdateCertificate}
           onDelete={onDeleteCertificate}
           onReorder={onReorderCertificates}
+          onCleanDuplicates={onCleanDuplicateCertificates}
+          duplicateCount={duplicateCertificateCount}
         />
       )}
 
@@ -1176,6 +1288,8 @@ export default function CertificationsAchievementsManagerPage({
           onToggleVisibility={onToggleAchievementVisibility}
           onToggleFeatured={onToggleAchievementFeatured}
           onReorder={onReorderAchievements}
+          onCleanDuplicates={onCleanDuplicateAchievements}
+          duplicateCount={duplicateAchievementCount}
         />
       )}
 

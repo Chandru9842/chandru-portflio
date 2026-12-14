@@ -42,7 +42,7 @@ export interface LiveCodingStatsSnapshot {
   platform: string;
   username: string;
   profileUrl: string;
-  syncStatus: 'live' | 'cached' | 'unavailable';
+  syncStatus: 'live' | 'cached' | 'verified' | 'unavailable';
   syncedAt: string;
   solvedCount: number | null;
   rating: number | null;
@@ -100,6 +100,8 @@ export interface CodingProfileItem {
   description?: string;
   ratingOrRank?: string;
   problemsSolved?: string;
+  verifiedSolved?: number;
+  verifiedRating?: string;
   streakOrPercentile?: string;
   primaryLanguage?: string;
   badgeLabel?: string;

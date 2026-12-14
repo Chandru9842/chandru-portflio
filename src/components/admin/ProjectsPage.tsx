@@ -4,9 +4,10 @@ import {
   ArrowRight, Sparkles, AlertCircle, Check, Loader2, Image as ImageIcon,
   Film, Eye, EyeOff, Calendar, Clock, ArrowUp, ArrowDown,
   ChevronLeft, ChevronRight, UploadCloud, X, Folder, GripVertical, ChevronUp, ChevronDown,
-  Copy, Sliders, Save
+  Copy, Sliders, Save, Layers
 } from 'lucide-react';
 import { ProjectItem } from '../../data/cmsMockData';
+import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 import ImageUploader from '../ImageUploader';
 import MediaLibraryModal from './MediaLibraryModal';
 import { readLocalProfileOverrides, saveProfilePatch } from '../../utils/profileSync';
@@ -35,6 +36,8 @@ interface ProjectsPageProps {
   onUpdate: (project: ProjectItem) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
   onReorder?: (reorderedList: ProjectItem[]) => Promise<void>;
+  onCleanDuplicates?: () => Promise<void>;
+  duplicateCount?: number;
 }
 
 function isValidUrl(urlStr: string): boolean {
@@ -56,11 +59,15 @@ export default function ProjectsPage({
   onUpdate,
   onDelete,
   onReorder,
+  onCleanDuplicates,
+  duplicateCount = 0,
 }: ProjectsPageProps) {
   // Navigation & edit states
   const [isEditing, setIsEditing] = useState(false);
   const [currentProject, setCurrentProject] = useState<ProjectItem | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
 
   // Section Header Customization State (Synced with /api/profile)
   const [showSectionHeaderConfig, setShowSectionHeaderConfig] = useState(false);
@@ -247,9 +254,14 @@ export default function ProjectsPage({
   }, [projects]);
   const statuses = ['Concept', 'In Development', 'Completed', 'Maintained', 'Archived'];
 
+  // Deduplicate defensively by canonical id so two cards never share the same React key or selection state
+  const uniqueProjects = useMemo(() => {
+    return deduplicateSectionItems<ProjectItem>('projects', projects, { dedupeByContent: false }).items;
+  }, [projects]);
+
   // Filter projects dynamically
   const filteredProjects = useMemo(() => {
-    let result = [...projects];
+    let result = [...uniqueProjects];
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -291,7 +303,7 @@ export default function ProjectsPage({
     });
 
     return result;
-  }, [projects, searchQuery, filterCategory, filterStatus, filterFeatured, sortBy, sortDirection]);
+  }, [uniqueProjects, searchQuery, filterCategory, filterStatus, filterFeatured, sortBy, sortDirection]);
 
   const paginatedProjects = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
@@ -617,6 +629,7 @@ export default function ProjectsPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -665,17 +678,32 @@ export default function ProjectsPage({
 
       if (currentProject) {
         await onUpdate({
+          ...currentProject,
           ...payload,
           id: currentProject.id,
         });
       } else {
         await onAdd(payload);
       }
+      setCurrentProject(null);
       setIsEditing(false);
     } catch (err) {
       console.error(err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRunCleanDuplicates = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onCleanDuplicates || isCleaningDuplicates) return;
+    setIsCleaningDuplicates(true);
+    try {
+      await onCleanDuplicates();
+      setConfirmDeleteId(null);
+    } finally {
+      setIsCleaningDuplicates(false);
     }
   };
 
@@ -703,7 +731,10 @@ export default function ProjectsPage({
             </div>
             <button
               type="button"
-              onClick={() => setIsEditing(false)}
+              onClick={() => {
+                setCurrentProject(null);
+                setIsEditing(false);
+              }}
               className="px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
             >
               Cancel Edit
@@ -1675,6 +1706,32 @@ export default function ProjectsPage({
                   </button>
                 )}
 
+                {onCleanDuplicates && (
+                  <button
+                    type="button"
+                    onClick={handleRunCleanDuplicates}
+                    disabled={isCleaningDuplicates}
+                    className={`px-3 py-2 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                      duplicateCount > 0
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                    }`}
+                    title="Scan Firestore, keep the most recently updated entry per slug/title, and purge duplicates"
+                  >
+                    {isCleaningDuplicates ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                    ) : (
+                      <Layers className="w-3.5 h-3.5 text-amber-400" />
+                    )}
+                    <span>{isCleaningDuplicates ? 'Cleaning...' : 'Clean Duplicates'}</span>
+                    {duplicateCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">
+                        {duplicateCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={openAddForm}
@@ -1984,15 +2041,19 @@ export default function ProjectsPage({
             ) : (
               <div className="divide-y divide-slate-800/60">
                 {paginatedProjects.map((project) => {
-                  const absoluteIndex = projects.findIndex((p) => p.id === project.id);
+                  const rowId = String(project.id);
+                  const absoluteIndex = uniqueProjects.findIndex((p) => String(p.id) === rowId);
                   const isDragging = draggedId === project.id;
                   const isOver = dragOverId === project.id;
                   const projVisible = project.isVisible !== false;
+                  const isConfirmingDelete = confirmDeleteId === rowId;
+                  const isDeletingRow = deletingId === rowId;
 
                   return (
                     <div
-                      key={project.id}
+                      key={rowId}
                       draggable={
+                        !isConfirmingDelete &&
                         !searchQuery.trim() &&
                         filterCategory === 'All' &&
                         filterStatus === 'All' &&
@@ -2110,11 +2171,20 @@ export default function ProjectsPage({
                       </div>
 
                       {/* Right One-Click Action Controls */}
-                      <div className="flex items-center gap-2 shrink-0 w-full lg:w-auto justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-800/60 flex-wrap">
+                      <div
+                        draggable={false}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-2 shrink-0 w-full lg:w-auto justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-800/60 flex-wrap"
+                      >
                         {/* Quick Toggle Featured */}
                         <button
                           type="button"
-                          onClick={() => handleQuickToggleFeatured(project)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleQuickToggleFeatured(project);
+                          }}
                           className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
                             project.isFeatured
                               ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
@@ -2129,7 +2199,11 @@ export default function ProjectsPage({
                         {/* Quick Toggle Visible / Hidden */}
                         <button
                           type="button"
-                          onClick={() => handleQuickToggleVisible(project)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleQuickToggleVisible(project);
+                          }}
                           className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
                             projVisible
                               ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
@@ -2177,7 +2251,11 @@ export default function ProjectsPage({
                         {/* Duplicate Project */}
                         <button
                           type="button"
-                          onClick={() => handleDuplicateProject(project)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleDuplicateProject(project);
+                          }}
                           className="p-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-cyan-500/30 hover:text-cyan-400 text-slate-400 transition-all cursor-pointer"
                           title="Duplicate Project"
                         >
@@ -2187,7 +2265,12 @@ export default function ProjectsPage({
                         {/* Edit Project */}
                         <button
                           type="button"
-                          onClick={() => openEditForm(project)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setConfirmDeleteId(null);
+                            openEditForm(project);
+                          }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-300 text-xs font-mono font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                           title="Edit Project"
                         >
@@ -2196,21 +2279,40 @@ export default function ProjectsPage({
                         </button>
 
                         {/* Inline Reliable Delete Confirmation */}
-                        {confirmDeleteId === project.id ? (
-                          <div className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1">
+                        {isConfirmingDelete ? (
+                          <div
+                            draggable={false}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1"
+                          >
                             <button
                               type="button"
-                              onClick={async () => {
-                                await onDelete(project.id);
-                                setConfirmDeleteId(null);
+                              disabled={isDeletingRow}
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (isDeletingRow) return;
+                                setDeletingId(rowId);
+                                try {
+                                  await onDelete(project.id);
+                                } finally {
+                                  setDeletingId(null);
+                                  setConfirmDeleteId(null);
+                                }
                               }}
-                              className="px-2 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold hover:bg-rose-400 cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold hover:bg-rose-400 disabled:opacity-60 cursor-pointer"
                             >
-                              Confirm Delete
+                              {isDeletingRow ? 'Deleting...' : 'Confirm Delete'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(null)}
+                              disabled={isDeletingRow}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteId(null);
+                              }}
                               className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                             >
                               Cancel
@@ -2219,7 +2321,11 @@ export default function ProjectsPage({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(project.id)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteId(rowId);
+                            }}
                             className="p-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/40 hover:text-rose-400 text-slate-400 transition-all cursor-pointer"
                             title="Delete Project"
                           >

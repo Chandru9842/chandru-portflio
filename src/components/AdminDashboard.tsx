@@ -22,7 +22,11 @@ import {
 } from '../services/firestoreProfileSync';
 import { mergeProfileObjects } from '../utils/profileSync';
 import {
+  cleanDuplicateSectionItemsInFirestore,
   ContactSectionData,
+  DEDUPLICATED_LIST_SECTIONS,
+  DeduplicatableSectionDocId,
+  deduplicateSectionItems,
   fetchAllPortfolioSectionsFromFirestore,
   PortfolioListSectionDocId,
   saveContactSectionToFirestore,
@@ -136,6 +140,14 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   const [cloudError, setCloudError] = useState<CloudSyncAlert | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [isSeedingAll, setIsSeedingAll] = useState(false);
+  const [cloudDuplicateCounts, setCloudDuplicateCounts] = useState<
+    Record<DeduplicatableSectionDocId, number>
+  >({
+    projects: 0,
+    experience: 0,
+    certificates: 0,
+    achievements: 0,
+  });
   const hydratedCloudDocsRef = React.useRef<Set<string>>(new Set());
 
   // Detect Recruiter / Guest Demo Mode session
@@ -318,13 +330,34 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         const snap = cloudSections?.lists?.[docId];
         if (snap?.exists) {
           hydratedCloudDocsRef.current.add(docId);
-          setter(sortByOrder<T>(snap.items));
+          const deduped = deduplicateSectionItems<T>(docId, snap.items as T[], {
+            dedupeByContent: DEDUPLICATED_LIST_SECTIONS.has(docId),
+          });
+          if (DEDUPLICATED_LIST_SECTIONS.has(docId)) {
+            const key = docId as DeduplicatableSectionDocId;
+            setCloudDuplicateCounts((prev) => ({
+              ...prev,
+              [key]: Math.max(snap.duplicateCount ?? 0, deduped.removedCount),
+            }));
+          }
+          setter(sortByOrder<T>(deduped.items));
           return;
         }
         if (hydratedCloudDocsRef.current.has(docId) || snap?.errorCode) {
           return;
         }
-        setter(sortByOrder<T>(apiFallback));
+        const rawFallback = Array.isArray(apiFallback) ? (apiFallback as T[]) : [];
+        const dedupedFallback = deduplicateSectionItems<T>(docId, rawFallback, {
+          dedupeByContent: DEDUPLICATED_LIST_SECTIONS.has(docId),
+        });
+        if (DEDUPLICATED_LIST_SECTIONS.has(docId)) {
+          const key = docId as DeduplicatableSectionDocId;
+          setCloudDuplicateCounts((prev) => ({
+            ...prev,
+            [key]: dedupedFallback.removedCount,
+          }));
+        }
+        setter(sortByOrder<T>(dedupedFallback.items));
       };
 
       applyList<ProjectItem>('projects', projectsData, setProjects);
@@ -570,7 +603,17 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     const unsubSections = subscribeAllPortfolioSections({
       onListSection: (docId, items, meta) => {
         hydratedCloudDocsRef.current.add(docId);
-        const sorted = sortSectionItems(items);
+        const deduped = deduplicateSectionItems(docId, items, {
+          dedupeByContent: DEDUPLICATED_LIST_SECTIONS.has(docId),
+        });
+        if (DEDUPLICATED_LIST_SECTIONS.has(docId)) {
+          const key = docId as DeduplicatableSectionDocId;
+          setCloudDuplicateCounts((prev) => ({
+            ...prev,
+            [key]: Math.max(meta.duplicateCount ?? 0, deduped.removedCount),
+          }));
+        }
+        const sorted = sortSectionItems(deduped.items);
         switch (docId) {
           case 'projects': setProjects(sorted as ProjectItem[]); break;
           case 'articles': setArticles(sorted as ArticleItem[]); break;
@@ -679,16 +722,126 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     }
   };
 
-  // Helper to generate unique numeric IDs safely when creating items offline or on serverless
-  const nextItemId = (list: { id?: number }[]) => {
-    const maxId = list.reduce((acc, item) => Math.max(acc, Number(item?.id || 0)), 0);
-    return Math.max(maxId + 1, Date.now());
+  // Helper to generate guaranteed-unique numeric IDs that never collide with existing items
+  const nextItemId = (list: { id?: number | string }[]) => {
+    const existingKeys = new Set(list.map((item) => String(item?.id ?? '').trim()));
+    const maxId = list.reduce((acc, item) => {
+      const n = Number(item?.id || 0);
+      return Number.isFinite(n) && n > acc ? n : acc;
+    }, 0);
+    let candidate = Math.max(maxId + 1, Date.now());
+    while (existingKeys.has(String(candidate))) {
+      candidate += 1;
+    }
+    return candidate;
+  };
+
+  // Unified Firestore + local duplicate cleanup utility for Projects, Experience, Certificates, Achievements
+  const handleCleanDuplicates = async (docId: DeduplicatableSectionDocId) => {
+    const metaByDoc: Record<
+      DeduplicatableSectionDocId,
+      { label: string; singular: string; apiBase: string; items: any[]; setter: (next: any[]) => void }
+    > = {
+      projects: {
+        label: 'Projects',
+        singular: 'project',
+        apiBase: '/api/projects',
+        items: projects,
+        setter: (next) => setProjects(next as ProjectItem[]),
+      },
+      experience: {
+        label: 'Experience',
+        singular: 'experience entry',
+        apiBase: '/api/experiences',
+        items: experiences,
+        setter: (next) => setExperiences(next as ExperienceItem[]),
+      },
+      certificates: {
+        label: 'Certificates',
+        singular: 'certificate',
+        apiBase: '/api/certificates',
+        items: certificates,
+        setter: (next) => setCertificates(next as CertificateItem[]),
+      },
+      achievements: {
+        label: 'Achievements',
+        singular: 'achievement',
+        apiBase: '/api/achievements',
+        items: achievements,
+        setter: (next) => setAchievements(next as AchievementItem[]),
+      },
+    };
+
+    const config = metaByDoc[docId];
+    if (checkDemoRestriction(`Clean Duplicate ${config.label}`)) return;
+
+    setIsSyncingCloud(true);
+    try {
+      const result = await cleanDuplicateSectionItemsInFirestore(docId, config.items);
+
+      // Best-effort cleanup of duplicate IDs from local Express db.json
+      if (result.removedIds.length > 0) {
+        await Promise.allSettled(
+          result.removedIds.map((dupId) =>
+            fetch(`${config.apiBase}/${dupId}`, {
+              method: 'DELETE',
+              headers: getAuthHeader(),
+            })
+          )
+        );
+      }
+
+      config.setter(result.cleanedItems);
+      setCloudDuplicateCounts((prev) => ({ ...prev, [docId]: 0 }));
+      notifyCmsUpdated();
+
+      if (result.removedCount === 0) {
+        triggerToast(
+          `No duplicate ${config.label.toLowerCase()} found — all ${result.cleanedItems.length} record(s) are unique.`,
+          'success'
+        );
+        return;
+      }
+
+      if (result.syncResult?.synced) {
+        hydratedCloudDocsRef.current.add(docId);
+        setCloudError(null);
+        setLastCloudSyncIso(result.syncResult.updatedAtIso || new Date().toISOString());
+        setLastCloudSyncLabel(`${config.label} Cleaned`);
+        triggerToast(
+          `Removed ${result.removedCount} duplicate ${config.singular}${result.removedCount === 1 ? '' : 's'} & synced to Cloud!`,
+          'success'
+        );
+      } else if (result.syncResult?.reason === 'not_signed_in') {
+        triggerToast(
+          `Removed ${result.removedCount} duplicate ${config.singular}${result.removedCount === 1 ? '' : 's'} locally — sign in with Google in the Cloud Sync bar to sync cleanup.`,
+          'success'
+        );
+      } else if (result.syncResult) {
+        const errCode = result.syncResult.errorCode || 'unknown';
+        const errMsg = result.syncResult.errorMessage || `Failed to sync cleaned ${config.label} to Firestore.`;
+        setCloudError({ code: errCode, message: errMsg, section: config.label });
+        triggerToast(`[${errCode}] ${errMsg}`, 'error');
+      }
+    } catch (error: any) {
+      triggerToast(error?.message || `Failed to clean duplicate ${config.label.toLowerCase()}.`, 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   // Project CRUD
   const handleAddProject = async (proj: Omit<ProjectItem, 'id'>) => {
     if (checkDemoRestriction('Add Project')) return;
-    let created: ProjectItem = { ...proj, id: nextItemId(projects), displayOrder: projects.length + 1 } as ProjectItem;
+    const nowIso = new Date().toISOString();
+    const safeNextId = nextItemId(projects);
+    let created: ProjectItem = {
+      ...proj,
+      id: safeNextId,
+      displayOrder: proj.displayOrder ?? projects.length + 1,
+      createdAt: (proj as any).createdAt || nowIso,
+      updatedAt: nowIso,
+    } as ProjectItem;
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -696,39 +849,67 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(proj)
       });
       if (res.ok) {
-        created = await res.json();
+        const apiCreated = await res.json();
+        const collides = projects.some((p) => String(p.id) === String(apiCreated?.id));
+        const hasValidApiId =
+          apiCreated?.id !== undefined &&
+          apiCreated?.id !== null &&
+          String(apiCreated.id).trim() !== '';
+        created = {
+          ...apiCreated,
+          ...proj,
+          id: collides || !hasValidApiId ? safeNextId : apiCreated.id,
+          displayOrder: proj.displayOrder ?? apiCreated?.displayOrder ?? projects.length + 1,
+          createdAt: apiCreated?.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
       }
     } catch {}
-    const nextList = [...projects, created];
+    const nextList = deduplicateSectionItems<ProjectItem>('projects', [...projects, created], {
+      dedupeByContent: false,
+    }).items;
     setProjects(nextList);
     await publishListSection('projects', nextList, 'Projects', `Added project "${proj.title}"`);
   };
 
   const handleUpdateProject = async (proj: ProjectItem) => {
     if (checkDemoRestriction('Update Project')) return;
+    const nowIso = new Date().toISOString();
+    const updatedProj: ProjectItem = {
+      ...proj,
+      id: proj.id,
+      updatedAt: nowIso,
+    } as ProjectItem;
     try {
-      await fetch(`/api/projects/${proj.id}`, {
+      await fetch(`/api/projects/${updatedProj.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
-        body: JSON.stringify(proj)
+        body: JSON.stringify(updatedProj)
       });
     } catch {}
-    const nextList = projects.map(p => p.id === proj.id ? proj : p);
+    const targetKey = String(updatedProj.id);
+    const updatedList = projects.map((p) =>
+      String(p.id) === targetKey ? { ...p, ...updatedProj, id: p.id } : p
+    );
+    const nextList = deduplicateSectionItems<ProjectItem>('projects', updatedList, {
+      dedupeByContent: false,
+    }).items;
     setProjects(nextList);
-    await publishListSection('projects', nextList, 'Projects', `Updated project "${proj.title}"`);
+    await publishListSection('projects', nextList, 'Projects', `Updated project "${updatedProj.title}"`);
   };
 
   const handleDeleteProject = async (id: number) => {
-    const target = projects.find(p => p.id === id);
+    const targetKey = String(id);
+    const target = projects.find((p) => String(p.id) === targetKey);
     if (checkDemoRestriction('Delete Project')) return;
+    const nextList = projects.filter((p) => String(p.id) !== targetKey);
+    setProjects(nextList);
     try {
-      await fetch(`/api/projects/${id}`, { 
+      await fetch(`/api/projects/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
     } catch {}
-    const nextList = projects.filter(p => p.id !== id);
-    setProjects(nextList);
     await publishListSection('projects', nextList, 'Projects', `Deleted project "${target?.title || id}"`);
   };
 
@@ -818,7 +999,15 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Certificates CRUD
   const handleAddCertificate = async (cert: Omit<CertificateItem, 'id'>) => {
     if (checkDemoRestriction('Add Certificate')) return;
-    let created: CertificateItem = { ...cert, id: nextItemId(certificates), displayOrder: certificates.length + 1 } as CertificateItem;
+    const nowIso = new Date().toISOString();
+    const safeNextId = nextItemId(certificates);
+    let created: CertificateItem = {
+      ...cert,
+      id: safeNextId,
+      displayOrder: cert.displayOrder ?? certificates.length + 1,
+      createdAt: (cert as any).createdAt || nowIso,
+      updatedAt: nowIso,
+    } as CertificateItem;
     try {
       const res = await fetch('/api/certificates', {
         method: 'POST',
@@ -826,39 +1015,67 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(cert)
       });
       if (res.ok) {
-        created = await res.json();
+        const apiCreated = await res.json();
+        const collides = certificates.some((c) => String(c.id) === String(apiCreated?.id));
+        const hasValidApiId =
+          apiCreated?.id !== undefined &&
+          apiCreated?.id !== null &&
+          String(apiCreated.id).trim() !== '';
+        created = {
+          ...apiCreated,
+          ...cert,
+          id: collides || !hasValidApiId ? safeNextId : apiCreated.id,
+          displayOrder: cert.displayOrder ?? apiCreated?.displayOrder ?? certificates.length + 1,
+          createdAt: apiCreated?.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
       }
     } catch {}
-    const nextList = [...certificates, created];
+    const nextList = deduplicateSectionItems<CertificateItem>('certificates', [...certificates, created], {
+      dedupeByContent: false,
+    }).items;
     setCertificates(nextList);
     await publishListSection('certificates', nextList, 'Certificates', `Added certification "${cert.name}"`);
   };
 
   const handleUpdateCertificate = async (cert: CertificateItem) => {
     if (checkDemoRestriction('Update Certificate')) return;
+    const nowIso = new Date().toISOString();
+    const updatedCert: CertificateItem = {
+      ...cert,
+      id: cert.id,
+      updatedAt: nowIso,
+    } as CertificateItem;
     try {
-      await fetch(`/api/certificates/${cert.id}`, {
+      await fetch(`/api/certificates/${updatedCert.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
-        body: JSON.stringify(cert)
+        body: JSON.stringify(updatedCert)
       });
     } catch {}
-    const nextList = certificates.map(c => c.id === cert.id ? cert : c);
+    const targetKey = String(updatedCert.id);
+    const updatedList = certificates.map((c) =>
+      String(c.id) === targetKey ? { ...c, ...updatedCert, id: c.id } : c
+    );
+    const nextList = deduplicateSectionItems<CertificateItem>('certificates', updatedList, {
+      dedupeByContent: false,
+    }).items;
     setCertificates(nextList);
-    await publishListSection('certificates', nextList, 'Certificates', `Updated certificate "${cert.name}"`);
+    await publishListSection('certificates', nextList, 'Certificates', `Updated certificate "${updatedCert.name}"`);
   };
 
   const handleDeleteCertificate = async (id: number) => {
-    const target = certificates.find(c => c.id === id);
+    const targetKey = String(id);
+    const target = certificates.find((c) => String(c.id) === targetKey);
     if (checkDemoRestriction('Delete Certificate')) return;
+    const nextList = certificates.filter((c) => String(c.id) !== targetKey);
+    setCertificates(nextList);
     try {
-      await fetch(`/api/certificates/${id}`, { 
+      await fetch(`/api/certificates/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
     } catch {}
-    const nextList = certificates.filter(c => c.id !== id);
-    setCertificates(nextList);
     await publishListSection('certificates', nextList, 'Certificates', `Removed certificate "${target?.name || id}"`);
   };
 
@@ -974,7 +1191,14 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   const handleAddAchievement = async (achievement: Omit<AchievementItem, 'id' | 'createdAt' | 'updatedAt'>) => {
     if (checkDemoRestriction('Add Achievement')) return;
     const nowIso = new Date().toISOString();
-    let created: AchievementItem = { ...achievement, id: nextItemId(achievements), displayOrder: achievements.length + 1, createdAt: nowIso, updatedAt: nowIso } as AchievementItem;
+    const safeNextId = nextItemId(achievements);
+    let created: AchievementItem = {
+      ...achievement,
+      id: safeNextId,
+      displayOrder: achievement.displayOrder ?? achievements.length + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    } as AchievementItem;
     try {
       const res = await fetch('/api/achievements', {
         method: 'POST',
@@ -982,39 +1206,67 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(achievement)
       });
       if (res.ok) {
-        created = await res.json();
+        const apiCreated = await res.json();
+        const collides = achievements.some((a) => String(a.id) === String(apiCreated?.id));
+        const hasValidApiId =
+          apiCreated?.id !== undefined &&
+          apiCreated?.id !== null &&
+          String(apiCreated.id).trim() !== '';
+        created = {
+          ...apiCreated,
+          ...achievement,
+          id: collides || !hasValidApiId ? safeNextId : apiCreated.id,
+          displayOrder: achievement.displayOrder ?? apiCreated?.displayOrder ?? achievements.length + 1,
+          createdAt: apiCreated?.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
       }
     } catch {}
-    const nextList = [...achievements, created].sort((a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999));
+    const nextList = deduplicateSectionItems<AchievementItem>('achievements', [...achievements, created], {
+      dedupeByContent: false,
+    }).items.sort((a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999));
     setAchievements(nextList);
     await publishListSection('achievements', nextList, 'Achievements', `Added achievement "${achievement.title}"`);
   };
 
   const handleUpdateAchievement = async (achievement: AchievementItem) => {
     if (checkDemoRestriction('Update Achievement')) return;
+    const nowIso = new Date().toISOString();
+    const updatedAchievement: AchievementItem = {
+      ...achievement,
+      id: achievement.id,
+      updatedAt: nowIso,
+    };
     try {
-      await fetch(`/api/achievements/${achievement.id}`, {
+      await fetch(`/api/achievements/${updatedAchievement.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
-        body: JSON.stringify(achievement)
+        body: JSON.stringify(updatedAchievement)
       });
     } catch {}
-    const nextList = achievements.map(a => a.id === achievement.id ? achievement : a);
+    const targetKey = String(updatedAchievement.id);
+    const updatedList = achievements.map((a) =>
+      String(a.id) === targetKey ? { ...a, ...updatedAchievement, id: a.id } : a
+    );
+    const nextList = deduplicateSectionItems<AchievementItem>('achievements', updatedList, {
+      dedupeByContent: false,
+    }).items;
     setAchievements(nextList);
-    await publishListSection('achievements', nextList, 'Achievements', `Updated achievement "${achievement.title}"`);
+    await publishListSection('achievements', nextList, 'Achievements', `Updated achievement "${updatedAchievement.title}"`);
   };
 
   const handleDeleteAchievement = async (id: number) => {
-    const target = achievements.find(a => a.id === id);
+    const targetKey = String(id);
+    const target = achievements.find((a) => String(a.id) === targetKey);
     if (checkDemoRestriction('Delete Achievement')) return;
+    const nextList = achievements.filter((a) => String(a.id) !== targetKey);
+    setAchievements(nextList);
     try {
-      await fetch(`/api/achievements/${id}`, { 
+      await fetch(`/api/achievements/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
     } catch {}
-    const nextList = achievements.filter(a => a.id !== id);
-    setAchievements(nextList);
     await publishListSection('achievements', nextList, 'Achievements', `Deleted achievement "${target?.title || id}"`);
   };
 
@@ -1068,8 +1320,15 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
   // Experience CRUD
   const handleAddExperience = async (exp: Omit<ExperienceItem, 'id'>) => {
     if (checkDemoRestriction('Add Experience')) return;
+    const nowIso = new Date().toISOString();
     const safeNextId = nextItemId(experiences);
-    let created: ExperienceItem = { ...exp, id: safeNextId, displayOrder: exp.displayOrder ?? experiences.length + 1 } as ExperienceItem;
+    let created: ExperienceItem = {
+      ...exp,
+      id: safeNextId,
+      displayOrder: exp.displayOrder ?? experiences.length + 1,
+      createdAt: (exp as any).createdAt || nowIso,
+      updatedAt: nowIso,
+    } as ExperienceItem;
     try {
       const res = await fetch('/api/experiences', {
         method: 'POST',
@@ -1078,45 +1337,66 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
       });
       if (res.ok) {
         const apiCreated = await res.json();
-        const collides = experiences.some((e) => e.id === apiCreated?.id);
+        const collides = experiences.some((e) => String(e.id) === String(apiCreated?.id));
+        const hasValidApiId =
+          apiCreated?.id !== undefined &&
+          apiCreated?.id !== null &&
+          String(apiCreated.id).trim() !== '';
         created = {
           ...apiCreated,
           ...exp,
-          id: collides || typeof apiCreated?.id !== 'number' ? safeNextId : apiCreated.id,
+          id: collides || !hasValidApiId ? safeNextId : apiCreated.id,
           displayOrder: exp.displayOrder ?? apiCreated?.displayOrder ?? experiences.length + 1,
+          createdAt: apiCreated?.createdAt || nowIso,
+          updatedAt: nowIso,
         };
       }
     } catch {}
-    const nextList = [...experiences, created];
+    const nextList = deduplicateSectionItems<ExperienceItem>('experience', [...experiences, created], {
+      dedupeByContent: false,
+    }).items;
     setExperiences(nextList);
     await publishListSection('experience', nextList, 'Experience', `Saved work experience at "${exp.company}"`);
   };
 
   const handleUpdateExperience = async (exp: ExperienceItem) => {
     if (checkDemoRestriction('Update Experience')) return;
+    const nowIso = new Date().toISOString();
+    const updatedExp: ExperienceItem = {
+      ...exp,
+      id: exp.id,
+      updatedAt: nowIso,
+    } as ExperienceItem;
     try {
-      await fetch(`/api/experiences/${exp.id}`, {
+      await fetch(`/api/experiences/${updatedExp.id}`, {
         method: 'PUT',
         headers: getJsonHeaders(),
-        body: JSON.stringify(exp)
+        body: JSON.stringify(updatedExp)
       });
     } catch {}
-    const nextList = experiences.map(e => e.id === exp.id ? exp : e);
+    const targetKey = String(updatedExp.id);
+    const updatedList = experiences.map((e) =>
+      String(e.id) === targetKey ? { ...e, ...updatedExp, id: e.id } : e
+    );
+    const nextList = deduplicateSectionItems<ExperienceItem>('experience', updatedList, {
+      dedupeByContent: false,
+    }).items;
     setExperiences(nextList);
-    await publishListSection('experience', nextList, 'Experience', `Updated experience at "${exp.company}"`);
+    await publishListSection('experience', nextList, 'Experience', `Updated experience at "${updatedExp.company}"`);
   };
 
   const handleDeleteExperience = async (id: number) => {
-    const target = experiences.find(e => e.id === id);
+    const targetKey = String(id);
+    const target = experiences.find((e) => String(e.id) === targetKey);
     if (checkDemoRestriction('Delete Experience')) return;
+    const nextList = experiences.filter((e) => String(e.id) !== targetKey);
+    setExperiences(nextList);
     try {
-      await fetch(`/api/experiences/${id}`, { 
+      await fetch(`/api/experiences/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader()
       });
     } catch {}
-    const nextList = experiences.filter(e => e.id !== id);
-    setExperiences(nextList);
     await publishListSection('experience', nextList, 'Experience', `Deleted experience at "${target?.company || id}"`);
   };
 
@@ -1369,8 +1649,10 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         const apiCreated = await res.json();
         const collides = codingProfiles.some((p) => p.id === apiCreated?.id);
         created = {
-          ...profileItem,
           ...apiCreated,
+          ...profileItem,
+          verifiedSolved: profileItem.verifiedSolved ?? apiCreated?.verifiedSolved,
+          verifiedRating: profileItem.verifiedRating ?? apiCreated?.verifiedRating,
           liveStats: apiCreated?.liveStats || profileItem.liveStats,
           id: collides || typeof apiCreated?.id !== 'number' ? safeNextId : apiCreated.id,
         };
@@ -1391,7 +1673,16 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         body: JSON.stringify(profileItem)
       });
       if (res.ok) {
-        updated = await res.json();
+        const apiUpdated = await res.json();
+        updated = {
+          ...apiUpdated,
+          ...profileItem,
+          id: profileItem.id,
+          verifiedSolved: profileItem.verifiedSolved ?? apiUpdated?.verifiedSolved,
+          verifiedRating: profileItem.verifiedRating ?? apiUpdated?.verifiedRating,
+          liveStats: profileItem.liveStats || apiUpdated?.liveStats,
+          updatedAt: new Date().toISOString(),
+        };
       }
     } catch {}
     const nextList = codingProfiles
@@ -2394,6 +2685,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             onUpdate={handleUpdateProject}
             onDelete={handleDeleteProject}
             onReorder={handleReorderProjects}
+            onCleanDuplicates={() => handleCleanDuplicates('projects')}
+            duplicateCount={cloudDuplicateCounts.projects}
           />
         )}
 
@@ -2487,12 +2780,16 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               onUpdateCertificate={handleUpdateCertificate}
               onDeleteCertificate={handleDeleteCertificate}
               onReorderCertificates={handleReorderCertificates}
+              onCleanDuplicateCertificates={() => handleCleanDuplicates('certificates')}
+              duplicateCertificateCount={cloudDuplicateCounts.certificates}
               onAddAchievement={handleAddAchievement}
               onUpdateAchievement={handleUpdateAchievement}
               onDeleteAchievement={handleDeleteAchievement}
               onToggleAchievementVisibility={handleToggleAchievementVisibility}
               onToggleAchievementFeatured={handleToggleAchievementFeatured}
               onReorderAchievements={handleReorderAchievements}
+              onCleanDuplicateAchievements={() => handleCleanDuplicates('achievements')}
+              duplicateAchievementCount={cloudDuplicateCounts.achievements}
             />
           </div>
         )}
@@ -2518,6 +2815,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               onUpdate={handleUpdateCertificate}
               onDelete={handleDeleteCertificate}
               onReorder={handleReorderCertificates}
+              onCleanDuplicates={() => handleCleanDuplicates('certificates')}
+              duplicateCount={cloudDuplicateCounts.certificates}
             />
           </div>
         )}
@@ -2546,6 +2845,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               onToggleVisibility={handleToggleAchievementVisibility}
               onToggleFeatured={handleToggleAchievementFeatured}
               onReorder={handleReorderAchievements}
+              onCleanDuplicates={() => handleCleanDuplicates('achievements')}
+              duplicateCount={cloudDuplicateCounts.achievements}
             />
           </div>
         )}
@@ -2572,6 +2873,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               onUpdateExperience={handleUpdateExperience}
               onDeleteExperience={handleDeleteExperience}
               onReorderExperiences={handleReorderExperiences}
+              onCleanDuplicateExperiences={() => handleCleanDuplicates('experience')}
+              duplicateExperienceCount={cloudDuplicateCounts.experience}
               onAddEducation={handleAddEducation}
               onUpdateEducation={handleUpdateEducation}
               onDeleteEducation={handleDeleteEducation}
@@ -2601,6 +2904,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
               onUpdate={handleUpdateExperience}
               onDelete={handleDeleteExperience}
               onReorder={handleReorderExperiences}
+              onCleanDuplicates={() => handleCleanDuplicates('experience')}
+              duplicateCount={cloudDuplicateCounts.experience}
             />
           </div>
         )}

@@ -62,6 +62,8 @@ export interface SectionSyncResult {
 export interface SectionListSnapshot<T = Record<string, any>> {
   exists: boolean;
   items: T[];
+  rawCount?: number;
+  duplicateCount?: number;
   version: number;
   updatedAtIso: string;
   errorCode?: string;
@@ -199,6 +201,225 @@ function extractUpdatedAtIso(docData: Record<string, any> | undefined): string {
   return '';
 }
 
+export const DEDUPLICATED_LIST_SECTIONS = new Set<PortfolioListSectionDocId>([
+  'projects',
+  'experience',
+  'certificates',
+  'achievements',
+]);
+
+export type DeduplicatableSectionDocId = 'projects' | 'experience' | 'certificates' | 'achievements';
+
+function normalizeKeyPart(val: unknown): string {
+  return String(val ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function getItemTimestampMs(item: Record<string, any> | undefined | null): number {
+  if (!item || typeof item !== 'object') return 0;
+  const candidates = [item.updatedAtIso, item.updatedAt, item.modifiedAt, item.createdAt];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+      return candidate;
+    }
+    if (typeof candidate === 'string') {
+      const parsed = Date.parse(candidate);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    if (typeof candidate === 'object' && typeof (candidate as any).toDate === 'function') {
+      try {
+        const ms = (candidate as any).toDate().getTime();
+        if (Number.isFinite(ms)) return ms;
+      } catch {
+        // ignore invalid timestamp object
+      }
+    }
+  }
+  return 0;
+}
+
+function getItemContentKeys(docId: PortfolioListSectionDocId, item: Record<string, any>): string[] {
+  if (!item || typeof item !== 'object') return [];
+  const keys: string[] = [];
+
+  if (docId === 'projects') {
+    const slug = normalizeKeyPart(item.slug);
+    const title = normalizeKeyPart(item.title);
+    if (slug) keys.push(`slug:${slug}`);
+    if (title) keys.push(`title:${title}`);
+  } else if (docId === 'experience') {
+    const company = normalizeKeyPart(item.company);
+    const role = normalizeKeyPart(item.role);
+    const period = normalizeKeyPart(item.startDate || item.duration);
+    if (company && role) {
+      keys.push(`exp:${company}::${role}::${period}`);
+    }
+  } else if (docId === 'certificates') {
+    const credId = normalizeKeyPart(item.credentialId);
+    const name = normalizeKeyPart(item.name);
+    const org = normalizeKeyPart(item.issuingOrganization);
+    if (credId && credId.length >= 4 && credId !== 'n/a' && credId !== 'none' && credId !== '-') {
+      keys.push(`cred:${credId}`);
+    }
+    if (name && org) {
+      keys.push(`cert:${name}::${org}`);
+    } else if (name) {
+      keys.push(`cert-name:${name}`);
+    }
+  } else if (docId === 'achievements') {
+    const title = normalizeKeyPart(item.title);
+    const org = normalizeKeyPart(item.organization);
+    if (title && org) {
+      keys.push(`ach:${title}::${org}`);
+    } else if (title) {
+      keys.push(`ach-title:${title}`);
+    }
+  }
+
+  return keys;
+}
+
+export interface DeduplicateResult<T> {
+  items: T[];
+  removedIds: Array<string | number>;
+  removedCount: number;
+}
+
+/**
+ * Deduplicates a section list by canonical item `id` (and optionally by semantic content keys
+ * such as `slug` / `title` for projects, company+role+period for experience, credentialId / name+org
+ * for certificates, and title+org for achievements).
+ * Always keeps the most recently updated record and guarantees every returned item has a unique `id`.
+ */
+export function deduplicateSectionItems<T extends Record<string, any>>(
+  docId: PortfolioListSectionDocId,
+  rawItems: T[],
+  options: { dedupeByContent?: boolean } = {}
+): DeduplicateResult<T> {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { items: [], removedIds: [], removedCount: 0 };
+  }
+
+  const dedupeByContent = Boolean(options.dedupeByContent);
+  const removedIds: Array<string | number> = [];
+
+  // Track max numeric id so any legacy item missing an id gets a unique safe id
+  let maxNumericId = rawItems.reduce((acc, item) => {
+    const n = Number(item?.id);
+    return Number.isFinite(n) && n > acc ? n : acc;
+  }, 0);
+
+  const normalizedEntries = rawItems
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const hasValidId =
+        item.id !== undefined &&
+        item.id !== null &&
+        String(item.id).trim() !== '';
+      const resolvedId = hasValidId ? item.id : ++maxNumericId;
+      return {
+        item: hasValidId ? item : ({ ...item, id: resolvedId } as T),
+        idKey: String(resolvedId).trim(),
+        ts: getItemTimestampMs(item),
+        originalIndex: idx,
+        order: Number(item.displayOrder ?? item.order ?? idx + 1),
+      };
+    });
+
+  // Pass 1: Strict deduplication by canonical idKey (keeps most recently updated entry)
+  const byId = new Map<string, (typeof normalizedEntries)[number]>();
+  for (const entry of normalizedEntries) {
+    const existing = byId.get(entry.idKey);
+    if (!existing) {
+      byId.set(entry.idKey, entry);
+      continue;
+    }
+    const incomingWins =
+      entry.ts > existing.ts ||
+      (entry.ts === existing.ts && entry.originalIndex > existing.originalIndex);
+    if (incomingWins) {
+      const preservedOrder = Math.min(existing.order, entry.order);
+      byId.set(entry.idKey, {
+        ...entry,
+        order: preservedOrder,
+      });
+    }
+    // Same ID collision — note as removed duplicate without adding to external delete list
+  }
+
+  let kept = Array.from(byId.values());
+  let removedCount = normalizedEntries.length - kept.length;
+
+  // Pass 2: Semantic content deduplication (slug / title / company+role / cert / achievement)
+  if (dedupeByContent && DEDUPLICATED_LIST_SECTIONS.has(docId)) {
+    const contentKeyToSlot = new Map<string, number>();
+    const slots: Array<(typeof normalizedEntries)[number] | null> = [];
+
+    for (const entry of kept) {
+      const keys = getItemContentKeys(docId, entry.item);
+      let matchedSlotIndex: number | undefined;
+      for (const k of keys) {
+        const slotIdx = contentKeyToSlot.get(k);
+        if (slotIdx !== undefined && slots[slotIdx] !== null) {
+          matchedSlotIndex = slotIdx;
+          break;
+        }
+      }
+
+      if (matchedSlotIndex === undefined) {
+        const newIdx = slots.length;
+        slots.push(entry);
+        for (const k of keys) {
+          contentKeyToSlot.set(k, newIdx);
+        }
+      } else {
+        const existing = slots[matchedSlotIndex]!;
+        const incomingWins =
+          entry.ts > existing.ts ||
+          (entry.ts === existing.ts && entry.originalIndex > existing.originalIndex);
+        const preservedOrder = Math.min(existing.order, entry.order);
+
+        if (incomingWins) {
+          if (existing.item.id !== undefined && existing.item.id !== null) {
+            removedIds.push(existing.item.id);
+          }
+          slots[matchedSlotIndex] = { ...entry, order: preservedOrder };
+        } else {
+          if (entry.item.id !== undefined && entry.item.id !== null) {
+            removedIds.push(entry.item.id);
+          }
+          slots[matchedSlotIndex] = { ...existing, order: preservedOrder };
+        }
+        for (const k of keys) {
+          contentKeyToSlot.set(k, matchedSlotIndex);
+        }
+        removedCount += 1;
+      }
+    }
+
+    kept = slots.filter((s): s is (typeof normalizedEntries)[number] => s !== null);
+  }
+
+  kept.sort((a, b) => a.order - b.order || a.originalIndex - b.originalIndex);
+
+  return {
+    items: kept.map((entry) => entry.item),
+    removedIds,
+    removedCount,
+  };
+}
+
+export function countDuplicateSectionItems<T extends Record<string, any>>(
+  docId: PortfolioListSectionDocId,
+  items: T[]
+): number {
+  if (!Array.isArray(items) || items.length < 2) return 0;
+  return deduplicateSectionItems(docId, items, { dedupeByContent: true }).removedCount;
+}
+
 export function sortSectionItems<T extends Record<string, any>>(items: T[]): T[] {
   return [...items].sort(
     (a, b) =>
@@ -213,15 +434,20 @@ export async function fetchSectionListFromFirestore<T = Record<string, any>>(
   try {
     const snap = await getDoc(doc(db, PUBLIC_PROFILE_COLLECTION, docId));
     if (!snap.exists()) {
-      return { exists: false, items: [], version: 0, updatedAtIso: '' };
+      return { exists: false, items: [], rawCount: 0, duplicateCount: 0, version: 0, updatedAtIso: '' };
     }
     const raw = snap.data();
     const version = typeof raw?.version === 'number' ? raw.version : 1;
     cachedSectionVersions[docId] = Math.max(cachedSectionVersions[docId] || 0, version);
-    const items = Array.isArray(raw?.items) ? (raw.items as T[]) : [];
+    const rawItems = Array.isArray(raw?.items) ? (raw.items as T[]) : [];
+    const deduped = deduplicateSectionItems(docId, rawItems as any[], {
+      dedupeByContent: DEDUPLICATED_LIST_SECTIONS.has(docId),
+    });
     return {
       exists: true,
-      items,
+      items: deduped.items as T[],
+      rawCount: rawItems.length,
+      duplicateCount: deduped.removedCount,
       version,
       updatedAtIso: extractUpdatedAtIso(raw),
     };
@@ -233,6 +459,8 @@ export async function fetchSectionListFromFirestore<T = Record<string, any>>(
       return {
         exists: false,
         items: [],
+        rawCount: 0,
+        duplicateCount: 0,
         version: 0,
         updatedAtIso: '',
         errorCode: formatted.code,
@@ -359,7 +587,8 @@ export async function saveSectionListToFirestore<T>(
 
     const nextVersion = Math.max(1, existingVersion + 1);
     const updatedAtIso = new Date().toISOString();
-    const sanitizedItems = stripLargeDataUrlsIfOversized(sanitizeItemsArray(items));
+    const uniqueById = deduplicateSectionItems(docId, items as any[], { dedupeByContent: false }).items;
+    const sanitizedItems = stripLargeDataUrlsIfOversized(sanitizeItemsArray(uniqueById));
 
     const payload = {
       ownerUid: user.uid,
@@ -620,7 +849,11 @@ export async function fetchAllPortfolioSectionsFromFirestore(): Promise<AllPortf
 }
 
 export interface AllSectionsRealtimeCallbacks {
-  onListSection: (docId: PortfolioListSectionDocId, items: any[], meta: { version: number; updatedAtIso: string }) => void;
+  onListSection: (
+    docId: PortfolioListSectionDocId,
+    items: any[],
+    meta: { version: number; updatedAtIso: string; duplicateCount: number }
+  ) => void;
   onContactSection: (data: ContactSectionData, meta: { version: number; updatedAtIso: string }) => void;
   onError?: (docId: string, err: { code: string; message: string }) => void;
 }
@@ -640,10 +873,14 @@ export function subscribeAllPortfolioSections(
         const raw = snapshot.data();
         const version = typeof raw?.version === 'number' ? raw.version : 1;
         cachedSectionVersions[docId] = Math.max(cachedSectionVersions[docId] || 0, version);
-        const items = Array.isArray(raw?.items) ? raw.items : [];
-        callbacks.onListSection(docId, items, {
+        const rawItems = Array.isArray(raw?.items) ? raw.items : [];
+        const deduped = deduplicateSectionItems(docId, rawItems, {
+          dedupeByContent: DEDUPLICATED_LIST_SECTIONS.has(docId),
+        });
+        callbacks.onListSection(docId, deduped.items, {
           version,
           updatedAtIso: extractUpdatedAtIso(raw),
+          duplicateCount: deduped.removedCount,
         });
       },
       (error) => {
@@ -774,3 +1011,56 @@ export async function seedMissingSectionsToFirestore(seed: {
 
   return { seededDocs, skippedExisting, failed, updatedAtIso: nowIso };
 }
+
+export interface CleanDuplicatesResult<T> {
+  cleanedItems: T[];
+  removedIds: Array<string | number>;
+  removedCount: number;
+  syncResult: SectionSyncResult | null;
+}
+
+/**
+ * Scans the authoritative Firestore document (`portfolio_public/{docId}`), keeps the most
+ * recently updated entry for any matching `id` / `slug` / `title` (or semantic key),
+ * removes duplicates, normalizes `displayOrder`, and writes the clean list back to Firestore.
+ */
+export async function cleanDuplicateSectionItemsInFirestore<T extends Record<string, any>>(
+  docId: DeduplicatableSectionDocId,
+  fallbackItems: T[]
+): Promise<CleanDuplicatesResult<T>> {
+  const ref = doc(db, PUBLIC_PROFILE_COLLECTION, docId);
+  let sourceItems: T[] = Array.isArray(fallbackItems) ? fallbackItems : [];
+  let docExisted = false;
+
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      docExisted = true;
+      const raw = snap.data();
+      if (Array.isArray(raw?.items)) {
+        sourceItems = raw.items as T[];
+      }
+    }
+  } catch {
+    // Fall back to current in-memory items if cloud read fails temporarily
+  }
+
+  const deduped = deduplicateSectionItems(docId, sourceItems, { dedupeByContent: true });
+  const normalized = deduped.items.map((item, idx) => ({
+    ...item,
+    displayOrder: idx + 1,
+  })) as T[];
+
+  let syncResult: SectionSyncResult | null = null;
+  if (deduped.removedCount > 0 || !docExisted) {
+    syncResult = await saveSectionListToFirestore(docId, normalized);
+  }
+
+  return {
+    cleanedItems: normalized,
+    removedIds: deduped.removedIds,
+    removedCount: deduped.removedCount,
+    syncResult,
+  };
+}
+

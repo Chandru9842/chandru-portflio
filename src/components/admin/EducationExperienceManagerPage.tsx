@@ -30,8 +30,10 @@ import {
   ExternalLink,
   Upload,
   Paperclip,
+  Loader2,
 } from 'lucide-react';
 import { ExperienceAttachment, ExperienceItem, EducationItem } from '../../data/cmsMockData';
+import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 import ExperiencePage from './ExperiencePage';
 import EducationPage from './EducationPage';
 import ExperienceAttachmentsEditor, {
@@ -46,6 +48,8 @@ interface EducationExperienceManagerPageProps {
   onUpdateExperience: (exp: ExperienceItem) => Promise<void>;
   onDeleteExperience: (id: number) => Promise<void>;
   onReorderExperiences?: (reordered: ExperienceItem[]) => Promise<void>;
+  onCleanDuplicateExperiences?: () => Promise<void>;
+  duplicateExperienceCount?: number;
   onAddEducation: (edu: Omit<EducationItem, 'id'>) => Promise<void>;
   onUpdateEducation: (edu: EducationItem) => Promise<void>;
   onDeleteEducation: (id: number) => Promise<void>;
@@ -59,6 +63,8 @@ export default function EducationExperienceManagerPage({
   onUpdateExperience,
   onDeleteExperience,
   onReorderExperiences,
+  onCleanDuplicateExperiences,
+  duplicateExperienceCount = 0,
   onAddEducation,
   onUpdateEducation,
   onDeleteEducation,
@@ -74,6 +80,8 @@ export default function EducationExperienceManagerPage({
     return initial;
   });
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [isCleaningExpDuplicates, setIsCleaningExpDuplicates] = useState(false);
 
   // Quick Modal Editor State for Unified View
   const [quickModalType, setQuickModalType] = useState<'experience' | 'education' | null>(null);
@@ -301,10 +309,11 @@ export default function EducationExperienceManagerPage({
     };
 
     if (editingExp) {
-      onUpdateExperience({ ...editingExp, ...payload });
+      onUpdateExperience({ ...editingExp, ...payload, id: editingExp.id });
     } else {
       onAddExperience(payload);
     }
+    setEditingExp(null);
     setQuickModalType(null);
   };
 
@@ -349,11 +358,16 @@ export default function EducationExperienceManagerPage({
     setQuickModalType(null);
   };
 
+  const uniqueExperiences = useMemo(
+    () => deduplicateSectionItems<ExperienceItem>('experience', experiences, { dedupeByContent: false }).items,
+    [experiences]
+  );
+
   // Unified chronological biography items
   const unifiedTimelineItems = useMemo(() => {
-    const expEntries = experiences.map((exp, idx) => ({
+    const expEntries = uniqueExperiences.map((exp, idx) => ({
       type: 'experience' as const,
-      key: `exp-${exp.id}`,
+      key: `exp-${String(exp.id)}`,
       id: exp.id,
       index: idx,
       sortDate: exp.isCurrent ? '9999-12-31' : exp.endDate || exp.startDate || '2020-01-01',
@@ -394,7 +408,7 @@ export default function EducationExperienceManagerPage({
     });
 
     return combined.sort((a, b) => b.sortDate.localeCompare(a.sortDate));
-  }, [experiences, education, timelineFilter, searchQuery]);
+  }, [uniqueExperiences, education, timelineFilter, searchQuery]);
 
   const moveExpItem = (index: number, direction: 'up' | 'down') => {
     if (!onReorderExperiences) return;
@@ -445,6 +459,43 @@ export default function EducationExperienceManagerPage({
 
           {/* Primary Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onCleanDuplicateExperiences && (
+              <button
+                type="button"
+                disabled={isCleaningExpDuplicates}
+                onClick={async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (isCleaningExpDuplicates) return;
+                  setIsCleaningExpDuplicates(true);
+                  try {
+                    await onCleanDuplicateExperiences();
+                    setConfirmDeleteKey(null);
+                  } finally {
+                    setIsCleaningExpDuplicates(false);
+                  }
+                }}
+                className={`px-3.5 py-2.5 rounded-xl border font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                  duplicateExperienceCount > 0
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    : 'bg-slate-950/80 border-white/[0.1] text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                }`}
+                title="Scan Firestore and remove duplicate Experience entries"
+              >
+                {isCleaningExpDuplicates ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                ) : (
+                  <Layers className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>{isCleaningExpDuplicates ? 'Cleaning...' : 'Clean Duplicates'}</span>
+                {duplicateExperienceCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">
+                    {duplicateExperienceCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={openAddExperienceModal}
@@ -806,30 +857,51 @@ export default function EducationExperienceManagerPage({
                       </button>
 
                       {confirmDeleteKey === item.key ? (
-                        <div className="flex items-center gap-1 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1">
-                          <span className="text-[10px] font-mono text-rose-200 font-bold">Delete?</span>
+                        <div
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1"
+                        >
                           <button
                             type="button"
-                            onClick={() => {
-                              onDeleteExperience(exp.id);
-                              setConfirmDeleteKey(null);
+                            disabled={deletingKey === item.key}
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (deletingKey === item.key) return;
+                              setDeletingKey(item.key);
+                              try {
+                                await onDeleteExperience(exp.id);
+                              } finally {
+                                setDeletingKey(null);
+                                setConfirmDeleteKey(null);
+                              }
                             }}
-                            className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                           >
-                            Yes
+                            {deletingKey === item.key ? 'Deleting...' : 'Confirm Delete'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteKey(null)}
-                            className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                            disabled={deletingKey === item.key}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteKey(null);
+                            }}
+                            className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                           >
-                            <X className="w-3 h-3" />
+                            Cancel
                           </button>
                         </div>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteKey(item.key)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setConfirmDeleteKey(item.key);
+                          }}
                           title="Delete Milestone"
                           className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/[0.06] cursor-pointer"
                         >
@@ -1048,30 +1120,51 @@ export default function EducationExperienceManagerPage({
                       </button>
 
                       {confirmDeleteKey === item.key ? (
-                        <div className="flex items-center gap-1 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1">
-                          <span className="text-[10px] font-mono text-rose-200 font-bold">Delete?</span>
+                        <div
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-500/40 rounded-lg px-2 py-1"
+                        >
                           <button
                             type="button"
-                            onClick={() => {
-                              onDeleteEducation(edu.id);
-                              setConfirmDeleteKey(null);
+                            disabled={deletingKey === item.key}
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (deletingKey === item.key) return;
+                              setDeletingKey(item.key);
+                              try {
+                                await onDeleteEducation(edu.id);
+                              } finally {
+                                setDeletingKey(null);
+                                setConfirmDeleteKey(null);
+                              }
                             }}
-                            className="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                           >
-                            Yes
+                            {deletingKey === item.key ? 'Deleting...' : 'Confirm Delete'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteKey(null)}
-                            className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                            disabled={deletingKey === item.key}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteKey(null);
+                            }}
+                            className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                           >
-                            <X className="w-3 h-3" />
+                            Cancel
                           </button>
                         </div>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteKey(item.key)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setConfirmDeleteKey(item.key);
+                          }}
                           title="Delete Degree"
                           className="p-1.5 rounded-lg bg-slate-950/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-white/[0.06] cursor-pointer"
                         >
@@ -1157,6 +1250,8 @@ export default function EducationExperienceManagerPage({
           onUpdate={onUpdateExperience}
           onDelete={onDeleteExperience}
           onReorder={onReorderExperiences}
+          onCleanDuplicates={onCleanDuplicateExperiences}
+          duplicateCount={duplicateExperienceCount}
         />
       )}
 

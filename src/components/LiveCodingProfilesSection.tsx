@@ -22,6 +22,11 @@ import {
   CODING_PROFILES_LAYOUTS,
   CodingProfilesLayoutStyle,
 } from '../utils/sectionLayoutsConfig';
+import {
+  fetchLiveCodingStatsClientFallback,
+  hasValidLiveMetrics,
+  mergeCodingProfileWithLiveStats,
+} from '../utils/clientCodingStatsFallback';
 
 interface LiveCodingProfilesSectionProps {
   profiles: CodingProfileItem[];
@@ -126,7 +131,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
   allowVisitorLayoutSwitch = true,
   soundFx = NOOP_SOUND_FX,
 }) => {
-  const [liveById, setLiveById] = useState<Record<number, CodingProfileItem>>({});
+  const [liveStatsById, setLiveStatsById] = useState<Record<number, LiveCodingStatsSnapshot>>({});
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -134,6 +139,11 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
   const [spotlightId, setSpotlightId] = useState<number | null>(null);
   const lastFetchRef = useRef<number>(0);
   const isMountedRef = useRef(true);
+  const profilesRef = useRef<CodingProfileItem[]>(profiles);
+
+  useEffect(() => {
+    profilesRef.current = profiles;
+  }, [profiles]);
 
   useEffect(() => {
     setSelectedLayout(defaultLayout);
@@ -151,27 +161,105 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
     lastFetchRef.current = now;
     setIsSyncing(true);
 
-    try {
-      const endpoint = forceRefresh
-        ? '/api/coding-profiles/live?refresh=1'
-        : '/api/coding-profiles/live';
-      const res = await fetch(endpoint, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data: LiveApiResponse = await res.json();
-      if (!isMountedRef.current) return;
+    const currentProfiles = profilesRef.current || [];
+    const nextStatsById: Record<number, LiveCodingStatsSnapshot> = {};
 
-      if (Array.isArray(data.profiles)) {
-        const nextMap: Record<number, CodingProfileItem> = {};
-        for (const item of data.profiles) {
-          if (typeof item.id === 'number') {
-            nextMap[item.id] = item;
+    try {
+      // 1. Try server-side live aggregator first (strict 5s timeout)
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const endpoint = forceRefresh
+          ? '/api/coding-profiles/live?refresh=1'
+          : '/api/coding-profiles/live';
+        const res = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
+        if (res.ok) {
+          const data: LiveApiResponse = await res.json();
+          if (Array.isArray(data.profiles)) {
+            for (const item of data.profiles) {
+              const live = item?.liveStats;
+              if (!live || !hasValidLiveMetrics(live)) continue;
+              const match = currentProfiles.find(
+                (p) =>
+                  p.id === item.id ||
+                  p.profileUrl?.trim().toLowerCase() === item.profileUrl?.trim().toLowerCase() ||
+                  (p.platformType?.toLowerCase() === item.platformType?.toLowerCase() &&
+                    p.username?.toLowerCase() === item.username?.toLowerCase())
+              );
+              if (match) {
+                nextStatsById[match.id] = live;
+              }
+            }
           }
         }
-        setLiveById(nextMap);
+      } catch {
+        // Backend unavailable or timed out; fall through to per-profile client fetcher
+      } finally {
+        clearTimeout(timer);
       }
-      setLastSyncedAt(data.syncedAt || new Date().toISOString());
+
+      // 2. For any profile not yet live-synced (e.g. Firestore-only profiles or timed-out server),
+      //    fetch via client-side CORS-safe live APIs (each enforces its own strict 5s timeout)
+      const missingProfiles = currentProfiles.filter((p) => {
+        const existing = nextStatsById[p.id];
+        return !(existing && existing.syncStatus === 'live' && hasValidLiveMetrics(existing));
+      });
+
+      if (missingProfiles.length > 0) {
+        await Promise.allSettled(
+          missingProfiles.map(async (prof) => {
+            // Try backend resolve-url (for CORS-restricted platforms like GFG/CodeChef) + client fallback
+            let resolvedLive: LiveCodingStatsSnapshot | null = null;
+
+            const clientResult = await fetchLiveCodingStatsClientFallback(
+              prof.profileUrl,
+              prof.platformType || prof.displayName,
+              prof.username
+            ).catch(() => ({ parsed: null, liveStats: null }));
+
+            if (clientResult.liveStats && hasValidLiveMetrics(clientResult.liveStats)) {
+              resolvedLive = clientResult.liveStats;
+            } else {
+              const resolveCtrl = new AbortController();
+              const resolveTimer = setTimeout(() => resolveCtrl.abort(), 5000);
+              try {
+                const r = await fetch('/api/coding-profiles/resolve-url', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    profileUrl: prof.profileUrl,
+                    hintPlatform: prof.platformType || prof.displayName,
+                    hintUsername: prof.username,
+                  }),
+                  signal: resolveCtrl.signal,
+                });
+                if (r.ok) {
+                  const payload = await r.json().catch(() => null);
+                  if (payload?.liveStats && hasValidLiveMetrics(payload.liveStats)) {
+                    resolvedLive = payload.liveStats;
+                  }
+                }
+              } catch {
+                // Keep saved Firestore/manual stats safely
+              } finally {
+                clearTimeout(resolveTimer);
+              }
+            }
+
+            if (resolvedLive && hasValidLiveMetrics(resolvedLive)) {
+              nextStatsById[prof.id] = resolvedLive;
+            }
+          })
+        );
+      }
+
+      if (!isMountedRef.current) return;
+      if (Object.keys(nextStatsById).length > 0) {
+        setLiveStatsById((prev) => ({ ...prev, ...nextStatsById }));
+      }
+      setLastSyncedAt(new Date().toISOString());
     } catch {
-      // Keep existing saved snapshots seamlessly on network hiccups
+      // Keep existing saved Firestore/manual stats seamlessly on network hiccups
     } finally {
       if (isMountedRef.current) {
         setIsSyncing(false);
@@ -179,13 +267,19 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
     }
   }, []);
 
+  const profileSignature = useMemo(
+    () => profiles.map((p) => `${p.id}:${p.platformType}:${p.username}:${p.profileUrl}`).join('|'),
+    [profiles]
+  );
+
   useEffect(() => {
     isMountedRef.current = true;
+    lastFetchRef.current = 0;
     syncLiveProfiles(false);
     return () => {
       isMountedRef.current = false;
     };
-  }, [syncLiveProfiles]);
+  }, [syncLiveProfiles, profileSignature]);
 
   useEffect(() => {
     const handleVisibility = () => {
@@ -201,29 +295,11 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
   }, [syncLiveProfiles]);
 
   const mergedProfiles = useMemo(() => {
-    const liveList = Object.values(liveById);
     return profiles.map((p) => {
-      const liveRecord =
-        liveById[p.id] ||
-        liveList.find(
-          (l) =>
-            l.profileUrl?.trim().toLowerCase() === p.profileUrl?.trim().toLowerCase() ||
-            (l.platformType?.toLowerCase() === p.platformType?.toLowerCase() &&
-              l.username?.toLowerCase() === p.username?.toLowerCase())
-        );
-      if (!liveRecord) return p;
-      return {
-        ...p,
-        ratingOrRank: liveRecord.ratingOrRank || p.ratingOrRank,
-        problemsSolved: liveRecord.problemsSolved || p.problemsSolved,
-        streakOrPercentile: liveRecord.streakOrPercentile || p.streakOrPercentile,
-        primaryLanguage: liveRecord.primaryLanguage || p.primaryLanguage,
-        badgeLabel: liveRecord.badgeLabel || p.badgeLabel,
-        liveStats: liveRecord.liveStats || p.liveStats,
-        lastSyncedAt: liveRecord.lastSyncedAt || p.lastSyncedAt,
-      };
+      const incoming = liveStatsById[p.id] || null;
+      return mergeCodingProfileWithLiveStats(p, incoming);
     });
-  }, [profiles, liveById]);
+  }, [profiles, liveStatsById]);
 
   useEffect(() => {
     if (mergedProfiles.length === 0) {
@@ -247,7 +323,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
     for (const p of mergedProfiles) {
       const platformLower = (p.platformType || p.displayName || '').toLowerCase();
       const live = p.liveStats;
-      if (live && (live.syncStatus === 'live' || live.syncStatus === 'cached')) {
+      if (live && live.syncStatus === 'live') {
         liveCount += 1;
       }
 
@@ -257,13 +333,16 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
         );
         const count = repoMetric
           ? extractLeadingInteger(repoMetric.value)
-          : extractLeadingInteger(p.ratingOrRank);
+          : (typeof live?.solvedCount === 'number' && live.solvedCount > 0 ? live.solvedCount : 0) ||
+            (typeof p.verifiedSolved === 'number' && p.verifiedSolved > 0 ? p.verifiedSolved : 0) ||
+            extractLeadingInteger(p.problemsSolved) ||
+            extractLeadingInteger(p.ratingOrRank);
         githubRepos += count;
       } else {
         const solved =
-          typeof live?.solvedCount === 'number' && live.solvedCount > 0
-            ? live.solvedCount
-            : extractLeadingInteger(p.problemsSolved);
+          (typeof live?.solvedCount === 'number' && live.solvedCount > 0 ? live.solvedCount : 0) ||
+          (typeof p.verifiedSolved === 'number' && p.verifiedSolved > 0 ? p.verifiedSolved : 0) ||
+          extractLeadingInteger(p.problemsSolved);
         totalProblemsSolved += solved;
       }
     }
@@ -282,7 +361,7 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
     const IconComponent = getPlatformIcon(platformKey);
     const accentClass = getPlatformAccent(platformKey);
     const live = profile.liveStats;
-    const isLive = live?.syncStatus === 'live' || live?.syncStatus === 'cached';
+    const isLive = live?.syncStatus === 'live';
     const safeUrl = isSafeExternalUrl(profile.profileUrl) ? profile.profileUrl : '';
 
     const pm = Array.isArray(live?.primaryMetrics) && live.primaryMetrics.length >= 3
@@ -521,8 +600,9 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-[11px] font-mono">
-                          <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
-                            {v.isLive ? 'Live' : 'Synced'}
+                          <span className={`inline-flex items-center gap-1.5 ${v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}`}>
+                            {v.isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />}
+                            <span>{v.isLive ? 'Live Synced' : 'Verified Profile'}</span>
                           </span>
                           {v.badge && (
                             <>
@@ -713,8 +793,9 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm sm:text-base font-bold text-white truncate">{v.platformName}</h3>
-                        <span className={`text-[11px] font-mono ${v.isLive ? 'text-emerald-400' : 'text-slate-400'}`}>
-                          {v.isLive ? 'Live' : 'Synced'}
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-mono shrink-0 ${v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}`}>
+                          {v.isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />}
+                          <span>{v.isLive ? 'Live Synced' : 'Verified Profile'}</span>
                         </span>
                       </div>
                       <p className="text-xs font-mono text-slate-400 truncate">
@@ -924,8 +1005,9 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-xs font-mono">
-                            <span className={v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}>
-                              {v.isLive ? 'Live Verified' : 'Synced Snapshot'}
+                            <span className={`inline-flex items-center gap-1.5 ${v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}`}>
+                              {v.isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />}
+                              <span>{v.isLive ? 'Live Synced' : 'Verified Profile'}</span>
                             </span>
                             {v.badge && (
                               <>
@@ -1088,11 +1170,13 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
                   <div className={`text-xs font-mono font-semibold tabular-nums truncate ${v.accentClass}`}>
                     {v.primaryRank}
                   </div>
-                  {v.secondaryStat && (
-                    <div className="text-[11px] font-mono text-slate-400 truncate">
-                      {v.secondaryStat}
-                    </div>
-                  )}
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400 pt-1">
+                    <span className="truncate">{v.secondaryStat || v.platformName}</span>
+                    <span className={`inline-flex items-center gap-1 shrink-0 ${v.isLive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}`}>
+                      {v.isLive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />}
+                      <span>{v.isLive ? 'Live Synced' : 'Verified Profile'}</span>
+                    </span>
+                  </div>
                 </div>
               </a>
             );

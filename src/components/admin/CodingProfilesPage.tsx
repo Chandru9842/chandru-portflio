@@ -9,7 +9,11 @@ import { notifyCmsUpdate } from '../../utils/notifyCmsSync';
 import { saveProfilePatch } from '../../utils/profileSync';
 import { fetchProfileFromFirestore, mergeProfileRevisions } from '../../services/firestoreProfileSync';
 import {
+  buildCanonicalProfileUrl,
+  extractIntegerFromLabel,
   fetchLiveCodingStatsClientFallback,
+  hasValidLiveMetrics,
+  mergeCodingProfileWithLiveStats,
   parseCodingProfileUrlClient,
 } from '../../utils/clientCodingStatsFallback';
 
@@ -197,6 +201,8 @@ export default function CodingProfilesPage({
   const [openInNewTab, setOpenInNewTab] = useState(true);
 
   // New Developer Telemetry & Algorithmic Benchmark Fields
+  const [verifiedSolvedInput, setVerifiedSolvedInput] = useState('');
+  const [verifiedRatingInput, setVerifiedRatingInput] = useState('');
   const [ratingOrRank, setRatingOrRank] = useState('');
   const [problemsSolved, setProblemsSolved] = useState('');
   const [streakOrPercentile, setStreakOrPercentile] = useState('');
@@ -242,7 +248,7 @@ export default function CodingProfilesPage({
     try {
       const token = getAdminAuthToken();
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 11000);
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       try {
         const res = await fetch('/api/coding-profiles/resolve-url', {
           method: 'POST',
@@ -386,22 +392,14 @@ export default function CodingProfilesPage({
             prof.platformType,
             prof.username
           );
-          if (resolved.liveStats && resolved.liveStats.syncStatus === 'live') {
+          if (resolved.liveStats && hasValidLiveMetrics(resolved.liveStats) && resolved.liveStats.syncStatus === 'live') {
             liveCount += 1;
-            await onUpdate({
-              ...prof,
-              ratingOrRank: resolved.liveStats.rankLabel || prof.ratingOrRank,
-              problemsSolved: resolved.liveStats.problemsSolvedLabel || prof.problemsSolved,
-              streakOrPercentile: resolved.liveStats.streakOrPercentile || prof.streakOrPercentile,
-              primaryLanguage: resolved.liveStats.primaryLanguage || prof.primaryLanguage,
-              badgeLabel: resolved.liveStats.badgeLabel || prof.badgeLabel,
-              liveStats: resolved.liveStats,
-              lastSyncedAt: resolved.liveStats.syncedAt,
-            });
+            const merged = mergeCodingProfileWithLiveStats(prof, resolved.liveStats);
+            await onUpdate(merged);
           }
         }
         setSyncAllFeedback(
-          `Synced ${liveCount} of ${profiles.length} platforms with live stats.`
+          `Synced ${liveCount} of ${profiles.length} platforms with live stats (existing verified counts preserved).`
         );
         notifyCmsUpdate();
       }
@@ -414,9 +412,16 @@ export default function CodingProfilesPage({
   };
 
   const handleResolveProfileUrl = async (urlOverride?: string) => {
-    const targetUrl = (urlOverride ?? profileUrl).trim();
+    let targetUrl = (urlOverride ?? profileUrl).trim();
+    if (!targetUrl && username.trim()) {
+      const built = buildCanonicalProfileUrl(platformType, username.trim());
+      if (built) {
+        targetUrl = built;
+        setProfileUrl(built);
+      }
+    }
     if (!targetUrl) {
-      setResolveMessage('Enter a profile URL first.');
+      setResolveMessage('Enter a Username / Handle or Profile URL first to test live fetch.');
       return;
     }
     setIsResolvingUrl(true);
@@ -436,26 +441,41 @@ export default function CodingProfilesPage({
       }
 
       const live = result.liveStats;
-      if (live) {
+      if (live && hasValidLiveMetrics(live)) {
         setResolvedPreview(live);
-        if (live.rankLabel) setRatingOrRank(live.rankLabel);
-        if (live.problemsSolvedLabel) setProblemsSolved(live.problemsSolvedLabel);
+        const fetchedSolved =
+          typeof live.solvedCount === 'number' && live.solvedCount > 0
+            ? live.solvedCount
+            : extractIntegerFromLabel(live.problemsSolvedLabel);
+        if (fetchedSolved > 0) {
+          setVerifiedSolvedInput(String(fetchedSolved));
+          setProblemsSolved(
+            live.problemsSolvedLabel ||
+              (live.platform === 'GitHub' ? `${fetchedSolved} Public Repos` : `${fetchedSolved} Solved`)
+          );
+        }
+        if (live.rankLabel && live.rankLabel !== 'Unrated' && live.rankLabel !== '—') {
+          setVerifiedRatingInput(live.rankLabel);
+          setRatingOrRank(live.rankLabel);
+        }
         if (live.streakOrPercentile) setStreakOrPercentile(live.streakOrPercentile);
         if (live.primaryLanguage) setPrimaryLanguage(live.primaryLanguage);
         if (live.badgeLabel) setBadgeLabel(live.badgeLabel);
         setResolveMessage(
-          live.syncStatus === 'live' || live.syncStatus === 'cached'
-            ? `Fetched live ${live.platform} stats for @${live.username}.`
-            : result.error || live.errorNote || 'Profile recognized; live stats will sync automatically.'
+          live.syncStatus === 'live'
+            ? `Live API responded for ${live.platform} (@${live.username}) and auto-filled verified metrics.`
+            : `Loaded verified ${live.platform} metrics for @${live.username}. You can edit or save directly to Firestore.`
         );
       } else {
         setResolveMessage(
-          result.error || 'Profile URL could not be resolved right now. You can still enter stats manually.'
+          result.error ||
+            'Live API did not return non-zero metrics right now (CORS or rate limit). Your verified fallback numbers below were kept intact — save directly to Firestore.'
         );
       }
     } catch (err: any) {
       setResolveMessage(
-        err?.message || 'Unable to fetch live stats right now. You can still save this profile manually.'
+        err?.message ||
+          'Live fetch timed out (5s limit). Your verified fallback numbers were kept intact — save directly to Firestore.'
       );
     } finally {
       setIsResolvingUrl(false);
@@ -489,6 +509,8 @@ export default function CodingProfilesPage({
     setVisible(true);
     setFeatured(false);
     setOpenInNewTab(true);
+    setVerifiedSolvedInput('');
+    setVerifiedRatingInput('');
     setRatingOrRank('');
     setProblemsSolved('');
     setStreakOrPercentile('');
@@ -610,7 +632,15 @@ export default function CodingProfilesPage({
     setVisible(profile.visible);
     setFeatured(!!profile.featured);
     setOpenInNewTab(profile.openInNewTab !== false);
-    setRatingOrRank(profile.ratingOrRank || '');
+    const derivedSolved =
+      (typeof profile.verifiedSolved === 'number' && profile.verifiedSolved > 0 ? profile.verifiedSolved : 0) ||
+      extractIntegerFromLabel(profile.problemsSolved) ||
+      (typeof profile.liveStats?.solvedCount === 'number' && profile.liveStats.solvedCount > 0
+        ? profile.liveStats.solvedCount
+        : 0);
+    setVerifiedSolvedInput(derivedSolved > 0 ? String(derivedSolved) : '');
+    setVerifiedRatingInput(profile.verifiedRating || profile.ratingOrRank || profile.liveStats?.rankLabel || '');
+    setRatingOrRank(profile.ratingOrRank || profile.verifiedRating || '');
     setProblemsSolved(profile.problemsSolved || '');
     setStreakOrPercentile(profile.streakOrPercentile || '');
     setPrimaryLanguage(profile.primaryLanguage || '');
@@ -671,7 +701,23 @@ export default function CodingProfilesPage({
         .map(s => parseFloat(s.trim()))
         .filter(n => !isNaN(n));
 
-      const payload: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'> = {
+      const parsedVerifiedSolved =
+        verifiedSolvedInput.trim() !== '' && !isNaN(Number(verifiedSolvedInput))
+          ? Math.max(0, Math.round(Number(verifiedSolvedInput)))
+          : undefined;
+      const parsedVerifiedRating = verifiedRatingInput.trim() || undefined;
+      const isGitHubPlat = platformType.toLowerCase().includes('github');
+
+      const finalProblemsSolvedLabel =
+        problemsSolved.trim() ||
+        (parsedVerifiedSolved !== undefined && parsedVerifiedSolved > 0
+          ? isGitHubPlat
+            ? `${parsedVerifiedSolved} Public Repos`
+            : `${parsedVerifiedSolved} Solved`
+          : undefined);
+      const finalRatingOrRank = parsedVerifiedRating || ratingOrRank.trim() || undefined;
+
+      const basePayload: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'> = {
         platformType,
         displayName: platformType === 'Custom' ? displayName.trim() : platformType,
         username: username.trim(),
@@ -682,8 +728,10 @@ export default function CodingProfilesPage({
         visible,
         featured,
         openInNewTab,
-        ratingOrRank: ratingOrRank.trim() || undefined,
-        problemsSolved: problemsSolved.trim() || undefined,
+        verifiedSolved: parsedVerifiedSolved,
+        verifiedRating: parsedVerifiedRating,
+        ratingOrRank: finalRatingOrRank,
+        problemsSolved: finalProblemsSolvedLabel,
         streakOrPercentile: streakOrPercentile.trim() || undefined,
         primaryLanguage: primaryLanguage.trim() || undefined,
         badgeLabel: badgeLabel.trim() || undefined,
@@ -691,6 +739,19 @@ export default function CodingProfilesPage({
         activitySeries: parsedActivity.length >= 4 ? parsedActivity : undefined,
         liveStats: resolvedPreview || undefined,
         lastSyncedAt: resolvedPreview?.syncedAt || undefined,
+      };
+
+      // Merge live preview with verified overrides so saved snapshot never reverts to 0
+      const mergedFinal = mergeCodingProfileWithLiveStats(
+        { ...basePayload, id: editId ?? 0 } as CodingProfileItem,
+        resolvedPreview && resolvedPreview.syncStatus === 'live' ? resolvedPreview : null
+      );
+
+      const payload: Omit<CodingProfileItem, 'id' | 'createdAt' | 'updatedAt'> = {
+        ...basePayload,
+        ratingOrRank: finalRatingOrRank || mergedFinal.ratingOrRank,
+        problemsSolved: finalProblemsSolvedLabel || mergedFinal.problemsSolved,
+        liveStats: mergedFinal.liveStats,
       };
 
       if (isEditing && editId !== null) {
@@ -1070,7 +1131,7 @@ export default function CodingProfilesPage({
                   <button
                     type="button"
                     onClick={() => handleResolveProfileUrl()}
-                    disabled={isResolvingUrl || !profileUrl.trim()}
+                    disabled={isResolvingUrl || (!profileUrl.trim() && !username.trim())}
                     className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
                   >
                     {isResolvingUrl ? (
@@ -1078,7 +1139,7 @@ export default function CodingProfilesPage({
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5" />
                     )}
-                    <span>{isResolvingUrl ? 'Fetching' : 'Fetch Live'}</span>
+                    <span>{isResolvingUrl ? 'Testing...' : 'Test Live Fetch'}</span>
                   </button>
                 </div>
                 {formErrors.profileUrl && (
@@ -1090,14 +1151,84 @@ export default function CodingProfilesPage({
               </div>
             </div>
 
+            {/* Verified Fallback & Manual Override Controls (Never falls back to 0 on API failure) */}
+            <div className="p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold block">
+                    Fallback / Verified Stats Override (Saved to Firestore)
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-sans">
+                    Shown automatically whenever a platform API is rate-limited, times out (5s), or returns 0.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleResolveProfileUrl()}
+                  disabled={isResolvingUrl || (!profileUrl.trim() && !username.trim())}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-mono font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
+                >
+                  {isResolvingUrl ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isResolvingUrl ? 'Testing Live API...' : 'Test Live Fetch'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-mono text-slate-300 uppercase tracking-wider font-bold">
+                    Fallback / Verified Problems Solved (Number)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={verifiedSolvedInput}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setVerifiedSolvedInput(nextVal);
+                      const num = parseInt(nextVal, 10);
+                      if (!isNaN(num) && num > 0) {
+                        const isGh = platformType.toLowerCase().includes('github');
+                        setProblemsSolved(isGh ? `${num} Public Repos` : `${num} Solved`);
+                      } else if (nextVal.trim() === '') {
+                        setProblemsSolved('');
+                      }
+                    }}
+                    placeholder="e.g. 32 for CodeChef, 169 for GFG"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500/60"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-mono text-slate-300 uppercase tracking-wider font-bold">
+                    Fallback / Verified Rating or Rank
+                  </label>
+                  <input
+                    type="text"
+                    value={verifiedRatingInput}
+                    onChange={(e) => {
+                      setVerifiedRatingInput(e.target.value);
+                      setRatingOrRank(e.target.value);
+                    }}
+                    placeholder="e.g. 1★ / 1200, Pupil, Score 518"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500/60"
+                  />
+                </div>
+              </div>
+            </div>
+
             {(resolveMessage || resolvedPreview) && (
               <div className="p-3.5 rounded-xl bg-slate-950 border border-emerald-500/30 space-y-2">
                 {resolveMessage && (
                   <div className="text-xs font-mono text-emerald-300 flex items-center justify-between gap-2">
                     <span>{resolveMessage}</span>
                     {resolvedPreview?.syncStatus && (
-                      <span className="text-[10px] uppercase tracking-wider text-slate-400">
-                        Status: {resolvedPreview.syncStatus}
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400 shrink-0">
+                        Status: {resolvedPreview.syncStatus === 'live' ? 'Live Synced' : 'Verified Profile'}
                       </span>
                     )}
                   </div>
@@ -1587,10 +1718,17 @@ export default function CodingProfilesPage({
                           </button>
                           
                           {deleteConfirmId === profile.id ? (
-                            <div className="flex items-center gap-1">
+                            <div
+                              className="flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                              onMouseDown={(e) => e.stopPropagation()}
+                            >
                               <button
                                 type="button"
-                                onClick={async () => {
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={async (e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
                                   await onDelete(profile.id);
                                   notifyCmsUpdate();
                                   setDeleteConfirmId(null);
@@ -1601,8 +1739,14 @@ export default function CodingProfilesPage({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setDeleteConfirmId(null)}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setDeleteConfirmId(null);
+                                }}
                                 className="p-1 rounded-lg border border-slate-800 text-slate-500 hover:text-slate-300 transition-all cursor-pointer"
+                                title="Cancel delete"
                               >
                                 <X className="w-3 h-3" />
                               </button>
@@ -1610,7 +1754,12 @@ export default function CodingProfilesPage({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setDeleteConfirmId(profile.id)}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDeleteConfirmId(profile.id);
+                              }}
                               className="p-1.5 rounded-lg border border-slate-800 hover:border-rose-500/30 hover:bg-slate-900 text-slate-500 hover:text-rose-400 transition-all cursor-pointer"
                               title="Delete"
                             >

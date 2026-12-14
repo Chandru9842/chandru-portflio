@@ -210,25 +210,35 @@ export default function CodingProfileSpotlightCard({
     : 'default';
 
   const live = p.liveStats;
-  const isLiveSynced = live?.syncStatus === 'live' || live?.syncStatus === 'cached';
+  const isLiveSynced = live?.syncStatus === 'live';
 
   const badgeText = live?.badgeLabel?.trim() || p.badgeLabel?.trim() || (isSyncing ? 'Syncing…' : 'Profile');
   const langText = live?.primaryLanguage?.trim() || p.primaryLanguage?.trim() || '';
 
-  // Strictly real platform-unique primary metrics (zero fake fallback numbers)
+  // Strictly real or verified platform-unique primary metrics (never revert to 0)
   const primaryMetrics = useMemo(() => {
     if (Array.isArray(live?.primaryMetrics) && live.primaryMetrics.length >= 3) {
       return live.primaryMetrics.slice(0, 3);
     }
+    const solvedFallback =
+      live?.problemsSolvedLabel?.trim() ||
+      p.problemsSolved?.trim() ||
+      (typeof p.verifiedSolved === 'number' && p.verifiedSolved > 0 ? p.verifiedSolved.toLocaleString('en-US') : '') ||
+      '—';
+    const rankFallback =
+      live?.rankLabel?.trim() ||
+      p.verifiedRating?.trim() ||
+      p.ratingOrRank?.trim() ||
+      '—';
     return [
       {
         label: theme.fallbackLabels[0],
-        value: live?.problemsSolvedLabel?.trim() || p.problemsSolved?.trim() || '—',
+        value: solvedFallback,
         tone: 'default' as const,
       },
       {
         label: theme.fallbackLabels[1],
-        value: live?.rankLabel?.trim() || p.ratingOrRank?.trim() || '—',
+        value: rankFallback,
         tone: 'accent' as const,
       },
       {
@@ -237,7 +247,7 @@ export default function CodingProfileSpotlightCard({
         tone: 'secondary' as const,
       },
     ];
-  }, [live, p.problemsSolved, p.ratingOrRank, p.streakOrPercentile, theme.fallbackLabels]);
+  }, [live, p.problemsSolved, p.verifiedSolved, p.verifiedRating, p.ratingOrRank, p.streakOrPercentile, theme.fallbackLabels]);
 
   // Real difficulty breakdown (LeetCode, GFG, Coding Ninjas)
   const diff = live?.difficultyBreakdown;
@@ -387,11 +397,14 @@ export default function CodingProfileSpotlightCard({
         <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 bg-slate-950/90 border-b border-white/[0.06] text-[10px] font-mono">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              data-coding-accent="true"
-              className="font-bold tabular-nums whitespace-nowrap shrink-0"
-              style={{ color: theme.primaryHex }}
+              className={`inline-flex items-center gap-1.5 font-semibold whitespace-nowrap shrink-0 ${
+                isLiveSynced ? 'text-emerald-400' : 'text-slate-400'
+              }`}
             >
-              {isLiveSynced ? 'LIVE API' : isSyncing ? 'SYNCING' : 'PROFILE'}
+              {isLiveSynced && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+              )}
+              <span>{isLiveSynced ? 'Live Synced' : 'Verified Profile'}</span>
             </span>
             {langText && (
               <>
@@ -757,12 +770,11 @@ export default function CodingProfileSpotlightCard({
                 <div className="text-[11px] font-mono text-slate-400 flex items-center justify-between gap-2">
                   <span className="truncate">
                     {live?.metaSummary ||
-                      live?.errorNote ||
-                      (isSyncing ? 'Fetching real-time platform metrics…' : 'Open Details for full platform metrics')}
+                      (isSyncing ? 'Syncing platform metrics…' : 'Open Details for full platform metrics')}
                   </span>
-                  {isLiveSynced && (
-                    <span className="text-emerald-400 font-semibold shrink-0">SYNCED</span>
-                  )}
+                  <span className={`font-semibold shrink-0 ${isLiveSynced ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    {isLiveSynced ? 'LIVE' : 'VERIFIED'}
+                  </span>
                 </div>
               )}
 
@@ -772,8 +784,8 @@ export default function CodingProfileSpotlightCard({
                   <span className="truncate" title={live.metaSummary}>
                     {live.metaSummary}
                   </span>
-                  <span className="text-emerald-400/90 shrink-0">
-                    {isLiveSynced ? 'VERIFIED' : ''}
+                  <span className={`shrink-0 ${isLiveSynced ? 'text-emerald-400/90' : 'text-slate-400'}`}>
+                    {isLiveSynced ? 'LIVE SYNCED' : 'VERIFIED PROFILE'}
                   </span>
                 </div>
               )}

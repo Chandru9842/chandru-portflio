@@ -5,9 +5,10 @@ import {
   Award, AlertCircle, Check, Loader2, Calendar, FileText, Eye, EyeOff,
   Star, ChevronUp, ChevronDown, CheckCircle2, ShieldAlert, Badge, 
   Cpu, Sparkles, UploadCloud, Trash, Image as ImageIcon, CheckCircle, Sliders,
-  GripVertical, X, Copy
+  GripVertical, X, Copy, Layers
 } from 'lucide-react';
 import { AchievementItem } from '../../data/cmsMockData';
+import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 
 interface AchievementsPageProps {
   achievements: AchievementItem[];
@@ -17,6 +18,8 @@ interface AchievementsPageProps {
   onToggleVisibility: (id: number, visibility: boolean) => Promise<void>;
   onToggleFeatured: (id: number, featured: boolean) => Promise<void>;
   onReorder: (reordered: AchievementItem[]) => Promise<void>;
+  onCleanDuplicates?: () => Promise<void>;
+  duplicateCount?: number;
 }
 
 // Supported categories
@@ -56,7 +59,9 @@ export default function AchievementsPage({
   onDelete, 
   onToggleVisibility, 
   onToggleFeatured,
-  onReorder 
+  onReorder,
+  onCleanDuplicates,
+  duplicateCount = 0,
 }: AchievementsPageProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [currentAchievement, setCurrentAchievement] = useState<AchievementItem | null>(null);
@@ -67,7 +72,9 @@ export default function AchievementsPage({
   const [sortBy, setSortBy] = useState('order_asc'); // order_asc, date_desc, date_asc, title_asc
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
   
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -101,9 +108,15 @@ export default function AchievementsPage({
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Deduplicate defensively by canonical id so two cards never share the same React key or selection state
+  const uniqueAchievements = useMemo(() => {
+    const list = Array.isArray(achievements) ? achievements : [];
+    return deduplicateSectionItems<AchievementItem>('achievements', list, { dedupeByContent: false }).items;
+  }, [achievements]);
+
   // Filter & Sort logic
   const filteredAchievements = useMemo(() => {
-    let result = Array.isArray(achievements) ? [...achievements] : [];
+    let result = [...uniqueAchievements];
 
     // Search query
     if (searchQuery.trim()) {
@@ -140,7 +153,7 @@ export default function AchievementsPage({
     });
 
     return result;
-  }, [achievements, searchQuery, categoryFilter, sortBy]);
+  }, [uniqueAchievements, searchQuery, categoryFilter, sortBy]);
 
   // Paginated Achievements
   const paginatedAchievements = useMemo(() => {
@@ -299,6 +312,7 @@ export default function AchievementsPage({
     try {
       if (currentAchievement) {
         await onUpdate({
+          ...currentAchievement,
           ...payload,
           id: currentAchievement.id,
           createdAt: currentAchievement.createdAt || new Date().toISOString(),
@@ -307,11 +321,25 @@ export default function AchievementsPage({
       } else {
         await onAdd(payload);
       }
+      setCurrentAchievement(null);
       setIsEditing(false);
     } catch (err) {
       console.error(err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRunCleanDuplicates = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onCleanDuplicates || isCleaningDuplicates) return;
+    setIsCleaningDuplicates(true);
+    try {
+      await onCleanDuplicates();
+      setConfirmDeleteId(null);
+    } finally {
+      setIsCleaningDuplicates(false);
     }
   };
 
@@ -901,13 +929,41 @@ export default function AchievementsPage({
                 Achievements Management
               </h3>
             </div>
-            <button
-              onClick={openAddForm}
-              className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-mono font-bold uppercase flex items-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Add Achievement
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {onCleanDuplicates && (
+                <button
+                  type="button"
+                  onClick={handleRunCleanDuplicates}
+                  disabled={isCleaningDuplicates}
+                  className={`px-3 py-2 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                    duplicateCount > 0
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                  }`}
+                  title="Scan Firestore, keep the most recently updated entry, and purge duplicate achievements"
+                >
+                  {isCleaningDuplicates ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                  ) : (
+                    <Layers className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span>{isCleaningDuplicates ? 'Cleaning...' : 'Clean Duplicates'}</span>
+                  {duplicateCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">
+                      {duplicateCount}
+                    </span>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openAddForm}
+                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-mono font-bold uppercase flex items-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add Achievement
+              </button>
+            </div>
           </div>
 
           {/* Search, Filter & Sort Controls */}
@@ -965,15 +1021,17 @@ export default function AchievementsPage({
               <div className="divide-y divide-slate-800/60">
                 <AnimatePresence mode="popLayout" initial={false}>
                 {paginatedAchievements.map((item, index) => {
+                  const rowId = String(item.id);
                   const absoluteIndex = (currentPage - 1) * itemsPerPage + index;
                   const isDragging = draggedId === item.id;
                   const isOver = dragOverId === item.id;
-                  const isDraggable = !searchQuery.trim();
-                  const isConfirmingDelete = confirmDeleteId === item.id;
+                  const isConfirmingDelete = confirmDeleteId === rowId;
+                  const isDeletingRow = deletingId === rowId;
+                  const isDraggable = !isConfirmingDelete && !searchQuery.trim();
 
                   return (
                     <motion.div 
-                      key={item.id}
+                      key={rowId}
                       layout
                       initial={{ opacity: 0, x: -28, y: 10, scale: 0.98 }}
                       whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
@@ -1067,11 +1125,20 @@ export default function AchievementsPage({
                       </div>
 
                       {/* Right: Quick action panels */}
-                      <div className="flex flex-wrap items-center gap-3 lg:self-center">
+                      <div
+                        draggable={false}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex flex-wrap items-center gap-3 lg:self-center"
+                      >
                         {/* Featured Button toggle */}
                         <button
                           type="button"
-                          onClick={() => onToggleFeatured(item.id, !item.featured)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onToggleFeatured(item.id, !item.featured);
+                          }}
                           className={`p-1.5 rounded-lg border transition-colors flex items-center gap-1 text-[10px] font-mono cursor-pointer ${
                             item.featured 
                               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-bold' 
@@ -1086,7 +1153,11 @@ export default function AchievementsPage({
                         {/* Visibility Button toggle */}
                         <button
                           type="button"
-                          onClick={() => onToggleVisibility(item.id, !item.visibility)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onToggleVisibility(item.id, !item.visibility);
+                          }}
                           className={`p-1.5 rounded-lg border transition-colors flex items-center gap-1 text-[10px] font-mono cursor-pointer ${
                             item.visibility 
                               ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400' 
@@ -1102,7 +1173,9 @@ export default function AchievementsPage({
                         <div className="flex items-center gap-1.5 border-l border-slate-800/80 pl-3">
                           <button
                             type="button"
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
                               const { id: _, createdAt: _c, updatedAt: _u, ...rest } = item;
                               onAdd({
                                 ...rest,
@@ -1118,7 +1191,12 @@ export default function AchievementsPage({
 
                           <button
                             type="button"
-                            onClick={() => openEditForm(item)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteId(null);
+                              openEditForm(item);
+                            }}
                             className="p-2 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-lg border border-slate-800 transition-colors cursor-pointer"
                             title="Edit Record"
                           >
@@ -1126,32 +1204,52 @@ export default function AchievementsPage({
                           </button>
 
                           {isConfirmingDelete ? (
-                            <div className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1">
-                              <span className="text-[10px] font-mono text-rose-300 font-bold">
-                                Delete?
-                              </span>
+                            <div
+                              draggable={false}
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1"
+                            >
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  setConfirmDeleteId(null);
-                                  await onDelete(item.id);
+                                disabled={isDeletingRow}
+                                onClick={async (e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  if (isDeletingRow) return;
+                                  setDeletingId(rowId);
+                                  try {
+                                    await onDelete(item.id);
+                                  } finally {
+                                    setDeletingId(null);
+                                    setConfirmDeleteId(null);
+                                  }
                                 }}
-                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                                className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                               >
-                                Yes
+                                {isDeletingRow ? 'Deleting...' : 'Confirm Delete'}
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                                disabled={isDeletingRow}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                               >
-                                <X className="w-3 h-3" />
+                                Cancel
                               </button>
                             </div>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(item.id)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteId(rowId);
+                              }}
                               className="p-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg border border-rose-500/20 transition-colors cursor-pointer"
                               title="Purge Record"
                             >
@@ -1170,6 +1268,7 @@ export default function AchievementsPage({
                 <Award className="w-12 h-12 text-slate-800 mx-auto mb-3" />
                 <p className="text-xs font-mono">No achievements matched your current filtering criteria.</p>
                 <button
+                  type="button"
                   onClick={openAddForm}
                   className="mt-4 px-3.5 py-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-xs font-mono hover:bg-emerald-500/20 cursor-pointer"
                 >
@@ -1187,6 +1286,7 @@ export default function AchievementsPage({
               </span>
               <div className="flex gap-1.5">
                 <button
+                  type="button"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                   className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-900 transition-colors text-slate-400 hover:text-slate-200 disabled:opacity-20 cursor-pointer"
@@ -1197,6 +1297,7 @@ export default function AchievementsPage({
                   {currentPage} / {totalPages}
                 </span>
                 <button
+                  type="button"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                   className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-900 transition-colors text-slate-400 hover:text-slate-200 disabled:opacity-20 cursor-pointer"

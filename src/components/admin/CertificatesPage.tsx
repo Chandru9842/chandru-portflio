@@ -2,9 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Edit2, Trash2, Search, ArrowLeft, ArrowRight, ExternalLink, 
-  Award, AlertCircle, Check, Loader2, Calendar, GripVertical, ChevronUp, ChevronDown, Sparkles, X, Copy, Upload, Eye, EyeOff
+  Award, AlertCircle, Check, Loader2, Calendar, GripVertical, ChevronUp, ChevronDown, Sparkles, X, Copy, Upload, Eye, EyeOff, Layers
 } from 'lucide-react';
 import { CertificateItem } from '../../data/cmsMockData';
+import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 
 interface CertificatesPageProps {
   certificates: CertificateItem[];
@@ -12,9 +13,19 @@ interface CertificatesPageProps {
   onUpdate: (cert: CertificateItem) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
   onReorder?: (reorderedList: CertificateItem[]) => Promise<void>;
+  onCleanDuplicates?: () => Promise<void>;
+  duplicateCount?: number;
 }
 
-export default function CertificatesPage({ certificates, onAdd, onUpdate, onDelete, onReorder }: CertificatesPageProps) {
+export default function CertificatesPage({
+  certificates,
+  onAdd,
+  onUpdate,
+  onDelete,
+  onReorder,
+  onCleanDuplicates,
+  duplicateCount = 0,
+}: CertificatesPageProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [currentCert, setCurrentCert] = useState<CertificateItem | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,15 +50,23 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
   // Drag & drop state
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
 
   // Validation
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Deduplicate defensively by canonical id so two cards never share the same React key or selection state
+  const uniqueCerts = useMemo(() => {
+    const list = Array.isArray(certificates) ? certificates : [];
+    return deduplicateSectionItems<CertificateItem>('certificates', list, { dedupeByContent: false }).items;
+  }, [certificates]);
+
   // Filter lists
   const filteredCerts = useMemo(() => {
-    const list = Array.isArray(certificates) ? certificates : [];
+    const list = uniqueCerts;
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase();
     return list.filter(c => 
@@ -55,7 +74,7 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
       (c?.issuingOrganization || '').toLowerCase().includes(q) ||
       (c?.credentialId || '').toLowerCase().includes(q)
     );
-  }, [certificates, searchQuery]);
+  }, [uniqueCerts, searchQuery]);
 
   // Paginated elements
   const paginatedCerts = useMemo(() => {
@@ -133,6 +152,7 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!validateForm()) return;
 
     setIsSubmitting(true);
@@ -166,11 +186,25 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
       } else {
         await onAdd(payload);
       }
+      setCurrentCert(null);
       setIsEditing(false);
     } catch (err) {
       console.error(err);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRunCleanDuplicates = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onCleanDuplicates || isCleaningDuplicates) return;
+    setIsCleaningDuplicates(true);
+    try {
+      await onCleanDuplicates();
+      setConfirmDeleteId(null);
+    } finally {
+      setIsCleaningDuplicates(false);
     }
   };
 
@@ -264,8 +298,12 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
               </h3>
             </div>
             <button
-              onClick={() => setIsEditing(false)}
-              className="px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors"
+              type="button"
+              onClick={() => {
+                setCurrentCert(null);
+                setIsEditing(false);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
             >
               Cancel Edit
             </button>
@@ -487,8 +525,11 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-800">
               <button
                 type="button"
-                onClick={() => setIsEditing(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 text-xs font-semibold hover:bg-slate-800 transition-colors"
+                onClick={() => {
+                  setCurrentCert(null);
+                  setIsEditing(false);
+                }}
+                className="px-4 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-slate-200 text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -530,14 +571,40 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
               />
             </div>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] font-mono text-slate-400">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
                 <span>Drag rows or use arrows to set priority</span>
               </div>
+              {onCleanDuplicates && (
+                <button
+                  type="button"
+                  onClick={handleRunCleanDuplicates}
+                  disabled={isCleaningDuplicates}
+                  className={`px-3 py-2 rounded-xl border text-xs font-mono font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                    duplicateCount > 0
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-amber-500/40 hover:text-amber-300'
+                  }`}
+                  title="Scan Firestore, keep the most recently updated entry, and purge duplicate certificates"
+                >
+                  {isCleaningDuplicates ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                  ) : (
+                    <Layers className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span>{isCleaningDuplicates ? 'Cleaning...' : 'Clean Duplicates'}</span>
+                  {duplicateCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold">
+                      {duplicateCount}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
+                type="button"
                 onClick={openAddForm}
-                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10"
+                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/10 cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 New Certificate
@@ -557,14 +624,16 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
               <div className="divide-y divide-slate-800/60">
                 <AnimatePresence mode="popLayout" initial={false}>
                 {paginatedCerts.map((cert, idx) => {
-                  const absoluteIndex = certificates.findIndex(c => c.id === cert.id);
+                  const rowId = String(cert.id);
+                  const absoluteIndex = uniqueCerts.findIndex(c => String(c.id) === rowId);
                   const isDragging = draggedId === cert.id;
                   const isOver = dragOverId === cert.id;
-                  const isConfirmingDelete = confirmDeleteId === cert.id;
+                  const isConfirmingDelete = confirmDeleteId === rowId;
+                  const isDeletingRow = deletingId === rowId;
 
                   return (
                     <motion.div 
-                      key={cert.id}
+                      key={rowId}
                       layout
                       initial={{ opacity: 0, x: -28, y: 10, scale: 0.98 }}
                       whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
@@ -575,7 +644,7 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
                         delay: Math.min(idx * 0.04, 0.2),
                         ease: [0.16, 1, 0.3, 1],
                       }}
-                      draggable={!searchQuery.trim()}
+                      draggable={!isConfirmingDelete && !searchQuery.trim()}
                       onDragStart={(e) => handleDragStart(e as unknown as React.DragEvent<HTMLDivElement>, cert.id)}
                       onDragOver={(e) => handleDragOver(e as unknown as React.DragEvent<HTMLDivElement>, cert.id)}
                       onDrop={(e) => handleDrop(e as unknown as React.DragEvent<HTMLDivElement>, cert.id)}
@@ -658,10 +727,19 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
                       </div>
 
                       {/* Action Bar */}
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60">
+                      <div
+                        draggable={false}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex items-center gap-2 shrink-0 self-end sm:self-auto w-full sm:w-auto justify-end pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/60"
+                      >
                         <button
                           type="button"
-                          onClick={() => handleToggleVisibility(cert)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleToggleVisibility(cert);
+                          }}
                           className={`p-2 rounded-lg border text-xs font-mono transition-all cursor-pointer ${
                             cert.isVisible === false
                               ? 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
@@ -690,7 +768,9 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
 
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
                             const { id: _, ...rest } = cert;
                             onAdd({
                               ...rest,
@@ -707,7 +787,12 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
 
                         <button
                           type="button"
-                          onClick={() => openEditForm(cert)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setConfirmDeleteId(null);
+                            openEditForm(cert);
+                          }}
                           className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-emerald-500/25 hover:text-emerald-400 text-slate-300 transition-all flex items-center gap-1.5 text-xs font-mono font-bold cursor-pointer"
                           title="Edit Record"
                         >
@@ -716,32 +801,52 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
                         </button>
 
                         {isConfirmingDelete ? (
-                          <div className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1">
-                            <span className="text-[10px] font-mono text-rose-300 font-bold">
-                              Delete?
-                            </span>
+                          <div
+                            draggable={false}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-1.5 bg-rose-950/60 border border-rose-500/40 rounded-lg px-2 py-1"
+                          >
                             <button
                               type="button"
-                              onClick={async () => {
-                                setConfirmDeleteId(null);
-                                await onDelete(cert.id);
+                              disabled={isDeletingRow}
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (isDeletingRow) return;
+                                setDeletingId(rowId);
+                                try {
+                                  await onDelete(cert.id);
+                                } finally {
+                                  setDeletingId(null);
+                                  setConfirmDeleteId(null);
+                                }
                               }}
-                              className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-mono font-bold cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white text-[10px] font-mono font-bold disabled:opacity-60 cursor-pointer"
                             >
-                              Yes
+                              {isDeletingRow ? 'Deleting...' : 'Confirm Delete'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                              disabled={isDeletingRow}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setConfirmDeleteId(null);
+                              }}
+                              className="px-1.5 py-0.5 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
                             >
-                              <X className="w-3 h-3" />
+                              Cancel
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(cert.id)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setConfirmDeleteId(rowId);
+                            }}
                             className="p-2 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/25 hover:text-rose-400 text-slate-400 transition-all flex items-center gap-1 text-xs font-mono cursor-pointer"
                             title="Delete Record"
                           >
@@ -765,16 +870,18 @@ export default function CertificatesPage({ certificates, onAdd, onUpdate, onDele
                 
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     disabled={currentPage === 1}
                     onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-900 disabled:opacity-40 text-slate-400 hover:text-slate-200 transition-colors"
+                    className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-900 disabled:opacity-40 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     disabled={currentPage === totalPages}
                     onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-900 disabled:opacity-40 text-slate-400 hover:text-slate-200 transition-colors"
+                    className="p-1.5 rounded-lg border border-slate-800 hover:bg-slate-900 disabled:opacity-40 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     <ArrowRight className="w-4 h-4" />
                   </button>
