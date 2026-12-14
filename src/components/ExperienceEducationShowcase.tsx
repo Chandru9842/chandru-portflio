@@ -783,8 +783,8 @@ export default function ExperienceEducationShowcase({
                                   <>
                                     <span>{primarySkills.join(', ')}</span>
                                     {extraSkillCount > 0 && (
-                                      <span className="text-slate-400 font-medium hover:text-emerald-300">
-                                        and +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[11px] font-medium text-slate-300 hover:text-emerald-300 hover:border-emerald-400/30 transition-colors">
+                                        +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
                                       </span>
                                     )}
                                   </>
@@ -996,8 +996,8 @@ export default function ExperienceEducationShowcase({
                                         <>
                                           <span>{primarySkills.join(', ')}</span>
                                           {extraSkillCount > 0 && (
-                                            <span className="text-slate-400 font-medium hover:text-emerald-300">
-                                              and +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.1] text-[11px] font-medium text-slate-300 hover:text-emerald-300 hover:border-emerald-400/30 transition-colors">
+                                              +{extraSkillCount} skill{extraSkillCount > 1 ? 's' : ''}
                                             </span>
                                           )}
                                         </>
@@ -1308,6 +1308,16 @@ export default function ExperienceEducationShowcase({
                       ))}
                     </div>
 
+                    <ExperienceAttachmentRow
+                      attachments={dossier.attachments}
+                      company={exp.company}
+                      role={exp.role}
+                      onSelect={(preview) => {
+                        soundFx.playModalOpen();
+                        setActiveAttachment(preview);
+                      }}
+                    />
+
                     {/* Expand / Collapse Impact Trigger */}
                     <div className="pt-1">
                       <button
@@ -1561,6 +1571,15 @@ export default function ExperienceEducationShowcase({
                         </React.Fragment>
                       ))}
                     </div>
+                    <ExperienceAttachmentRow
+                      attachments={dossier.attachments}
+                      company={exp.company}
+                      role={exp.role}
+                      onSelect={(preview) => {
+                        soundFx.playModalOpen();
+                        setActiveAttachment(preview);
+                      }}
+                    />
                   </div>
                 </article>
               );
@@ -1637,6 +1656,15 @@ export default function ExperienceEducationShowcase({
                             <li key={i}>— {ach}</li>
                           ))}
                         </ul>
+                        <ExperienceAttachmentRow
+                          attachments={dossier.attachments}
+                          company={exp.company}
+                          role={exp.role}
+                          onSelect={(preview) => {
+                            soundFx.playModalOpen();
+                            setActiveAttachment(preview);
+                          }}
+                        />
                       </div>
                       <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-400">
                         {dossier.technologies.slice(0, 6).map((t, i) => (
@@ -1726,6 +1754,15 @@ export default function ExperienceEducationShowcase({
                           <li key={i}>{ach}</li>
                         ))}
                       </ul>
+                      <ExperienceAttachmentRow
+                        attachments={dossier.attachments}
+                        company={exp.company}
+                        role={exp.role}
+                        onSelect={(preview) => {
+                          soundFx.playModalOpen();
+                          setActiveAttachment(preview);
+                        }}
+                      />
                     </div>
                   );
                 })}

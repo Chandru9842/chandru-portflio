@@ -62,7 +62,7 @@
                 : 'dark';
           document.documentElement.setAttribute('data-theme', theme);
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F5F1' : '#020617');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#F8FAFC' : '#020617');
         } catch (e) {}
       })();
     </script>
@@ -371,38 +371,38 @@
       }
       @media (prefers-color-scheme: light) {
         html:not([data-theme="dark"]) {
-          --init-bg: #f6f5f1;
+          --init-bg: #f8fafc;
           --init-text: #0f172a;
-          --init-nav-bg: rgba(255, 255, 255, 0.94);
-          --init-border: rgba(15, 23, 42, 0.09);
-          --init-skel-bg: #e7e4dc;
-          --init-skel-border: rgba(15, 23, 42, 0.07);
-          --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 42%, rgba(5, 150, 105, 0.12) 50%, rgba(255, 255, 255, 0.65) 58%, transparent 100%);
-          --init-skel-accent-bg: rgba(5, 150, 105, 0.14);
-          --init-skel-accent-border: rgba(5, 150, 105, 0.28);
-          --init-skel-card-bar: #dbd7cd;
-          --init-skel-card-sub: #e2dfd7;
-          --init-skel-progress-track: rgba(5, 150, 105, 0.14);
+          --init-nav-bg: rgba(255, 255, 255, 0.85);
+          --init-border: #e2e8f0;
+          --init-skel-bg: #e2e8f0;
+          --init-skel-border: rgba(15, 23, 42, 0.06);
+          --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 42%, rgba(5, 150, 105, 0.1) 50%, rgba(255, 255, 255, 0.72) 58%, transparent 100%);
+          --init-skel-accent-bg: #ecfdf5;
+          --init-skel-accent-border: #a7f3d0;
+          --init-skel-card-bar: #cbd5e1;
+          --init-skel-card-sub: #e2e8f0;
+          --init-skel-progress-track: #ecfdf5;
           --init-skel-progress-bar: linear-gradient(90deg, transparent, #059669, #10b981, transparent);
         }
       }
       html[data-theme="light"] {
-        --init-bg: #f6f5f1;
+        --init-bg: #f8fafc;
         --init-text: #0f172a;
-        --init-nav-bg: rgba(255, 255, 255, 0.94);
-        --init-border: rgba(15, 23, 42, 0.09);
-        --init-skel-bg: #e7e4dc;
-        --init-skel-border: rgba(15, 23, 42, 0.07);
-        --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 42%, rgba(5, 150, 105, 0.12) 50%, rgba(255, 255, 255, 0.65) 58%, transparent 100%);
-        --init-skel-accent-bg: rgba(5, 150, 105, 0.14);
-        --init-skel-accent-border: rgba(5, 150, 105, 0.28);
-        --init-skel-card-bar: #dbd7cd;
-        --init-skel-card-sub: #e2dfd7;
-        --init-skel-progress-track: rgba(5, 150, 105, 0.14);
+        --init-nav-bg: rgba(255, 255, 255, 0.85);
+        --init-border: #e2e8f0;
+        --init-skel-bg: #e2e8f0;
+        --init-skel-border: rgba(15, 23, 42, 0.06);
+        --init-skel-sweep: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 42%, rgba(5, 150, 105, 0.1) 50%, rgba(255, 255, 255, 0.72) 58%, transparent 100%);
+        --init-skel-accent-bg: #ecfdf5;
+        --init-skel-accent-border: #a7f3d0;
+        --init-skel-card-bar: #cbd5e1;
+        --init-skel-card-sub: #e2e8f0;
+        --init-skel-progress-track: #ecfdf5;
         --init-skel-progress-bar: linear-gradient(90deg, transparent, #059669, #10b981, transparent);
       }
       html[data-theme="light"] body {
-        background-color: #f6f5f1;
+        background-color: #f8fafc;
         color: #0f172a;
       }
       @keyframes initSkelSweep {

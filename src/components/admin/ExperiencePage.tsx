@@ -442,9 +442,42 @@ export default function ExperiencePage({
                           if (!file) return;
                           const reader = new FileReader();
                           reader.onload = () => {
-                            if (typeof reader.result === 'string') {
-                              setCompanyLogoUrl(reader.result);
-                            }
+                            const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+                            if (!rawDataUrl) return;
+                            const img = new Image();
+                            img.onload = () => {
+                              try {
+                                const maxSide = 192;
+                                const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+                                const w = Math.max(1, Math.round(img.width * scale));
+                                const h = Math.max(1, Math.round(img.height * scale));
+                                const canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                if (!ctx) {
+                                  setCompanyLogoUrl(rawDataUrl);
+                                  return;
+                                }
+                                ctx.clearRect(0, 0, w, h);
+                                ctx.drawImage(img, 0, 0, w, h);
+                                const webpUrl = canvas.toDataURL('image/webp', 0.86);
+                                if (webpUrl.startsWith('data:image/webp') && webpUrl.length < 90000) {
+                                  setCompanyLogoUrl(webpUrl);
+                                  return;
+                                }
+                                const pngUrl = canvas.toDataURL('image/png');
+                                if (pngUrl.length < 90000) {
+                                  setCompanyLogoUrl(pngUrl);
+                                  return;
+                                }
+                                setCompanyLogoUrl(canvas.toDataURL('image/jpeg', 0.82));
+                              } catch {
+                                setCompanyLogoUrl(rawDataUrl);
+                              }
+                            };
+                            img.onerror = () => setCompanyLogoUrl(rawDataUrl);
+                            img.src = rawDataUrl;
                           };
                           reader.readAsDataURL(file);
                           e.target.value = '';

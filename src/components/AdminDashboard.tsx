@@ -1080,9 +1080,10 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         const apiCreated = await res.json();
         const collides = experiences.some((e) => e.id === apiCreated?.id);
         created = {
-          ...exp,
           ...apiCreated,
+          ...exp,
           id: collides || typeof apiCreated?.id !== 'number' ? safeNextId : apiCreated.id,
+          displayOrder: exp.displayOrder ?? apiCreated?.displayOrder ?? experiences.length + 1,
         };
       }
     } catch {}

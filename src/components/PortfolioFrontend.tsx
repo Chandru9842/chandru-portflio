@@ -2664,7 +2664,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     root.setAttribute('data-theme', themeMode);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', themeMode === 'light' ? '#F6F5F1' : '#020617');
+      metaTheme.setAttribute('content', themeMode === 'light' ? '#F8FAFC' : '#020617');
     }
   }, [themeMode]);
 
