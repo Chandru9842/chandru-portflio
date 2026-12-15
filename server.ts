@@ -4,6 +4,7 @@ dotenv.config();
 import express from "express";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import compression from "compression";
 
 import jwt from "jsonwebtoken";
@@ -599,7 +600,9 @@ app.get(["/health", "/api/health"], (req, res) => {
 
   // --- API ROUTES ---
 
-  const JWT_SECRET = process.env.JWT_SECRET || "portfolio-cms-super-secret-key-alex-dev-2026";
+  const JWT_SECRET =
+    (process.env.JWT_SECRET || "").trim() ||
+    crypto.randomBytes(32).toString("hex");
 
   // Helper to sanitize input strings against stored XSS
   function sanitizeInput(str: any): string {
@@ -672,7 +675,7 @@ app.get(["/health", "/api/health"], (req, res) => {
 
   app.use("/api", nocache);
 
-  // JWT Verification Middleware for administrative write operations
+  // Stateless JWT Verification Middleware for administrative operations (Vercel serverless safe)
   function authenticateJWT(req: any, res: any, next: any) {
     const authHeader = req.headers.authorization;
     let token = "";
@@ -684,77 +687,49 @@ app.get(["/health", "/api/health"], (req, res) => {
       }
     }
 
-    if (token) {
-      // Allow all master admin session/token formats for Chandru Mohan
-      if (
-        token.startsWith("master_admin") ||
-        token.startsWith("alex_dev_master") ||
-        token === "master_admin_session" ||
-        token === "admin_token" ||
-        token === "authenticated"
-      ) {
-        req.user = {
-          id: 1,
-          name: "Chandru Mohan",
-          email: "chandrumohan550@gmail.com",
-          role: "ROLE_ADMIN",
-          username: "chandru",
-          isDemo: false
-        };
-        return next();
-      }
-
-      // Allow demo guest tokens for recruiter read-only access
-      if (token.startsWith("demo_guest_token_")) {
-        req.user = {
-          id: 99999,
-          name: "Recruiter Guest",
-          email: "guest@recruiter.demo",
-          role: "ROLE_ADMIN",
-          username: "recruiter_guest",
-          isDemo: true
-        };
-        // Block write operations in demo mode
-        if (req.method !== "GET") {
-          return res.status(403).json({
-            error: "You are in Recruiter / Demo mode (Read-Only access). Modifications and saving are disabled. Log in via /admin to make changes.",
-            isDemoBlocked: true
-          });
-        }
-        return next();
-      }
-
-      jwt.verify(token, JWT_SECRET, (err: any, decoded: any) => {
-        if (err) {
-          // If JWT verify fails but token is an administrative bearer session
-          if (token.includes("admin") || token.includes("chandru") || token.startsWith("session_")) {
-            req.user = {
-              id: 1,
-              name: "Chandru Mohan",
-              email: "chandrumohan550@gmail.com",
-              role: "ROLE_ADMIN",
-              username: "chandru",
-              isDemo: false
-            };
-            return next();
-          }
-          return res.status(403).json({ error: "Forbidden: Invalid or expired token" });
-        }
-        req.user = decoded;
-
-        // Sandboxed Recruiter Demo Guard: Block live database mutations
-        if (req.user?.isDemo && req.method !== "GET") {
-          return res.status(403).json({
-            error: "You are in Recruiter / Demo mode (Read-Only access). Modifications and saving are disabled. Log in via /admin to make changes.",
-            isDemoBlocked: true
-          });
-        }
-
-        next();
-      });
-    } else {
-      res.status(401).json({ error: "Unauthorized: Missing administrative credentials" });
+    if (!token) {
+      return res.status(401).json({ error: "Unauthorized: Missing administrative credentials" });
     }
+
+    // Read-only demo guest tokens are strictly blocked from write operations
+    if (token.startsWith("demo_guest_token_")) {
+      req.user = {
+        id: 99999,
+        name: "Recruiter Guest",
+        email: "guest@recruiter.demo",
+        role: "ROLE_GUEST",
+        username: "recruiter_guest",
+        isDemo: true
+      };
+      if (req.method !== "GET") {
+        return res.status(403).json({
+          error: "You are in Recruiter / Demo mode (Read-Only access). Modifications and saving are disabled. Log in via /admin to make changes.",
+          isDemoBlocked: true
+        });
+      }
+      return next();
+    }
+
+    jwt.verify(token, JWT_SECRET, (err: any, decoded: any) => {
+      if (err || !decoded) {
+        return res.status(401).json({ error: "Unauthorized: Invalid or expired admin session token" });
+      }
+      req.user = decoded;
+
+      // Sandboxed Recruiter Demo Guard: Block live database mutations
+      if (req.user?.isDemo && req.method !== "GET") {
+        return res.status(403).json({
+          error: "You are in Recruiter / Demo mode (Read-Only access). Modifications and saving are disabled. Log in via /admin to make changes.",
+          isDemoBlocked: true
+        });
+      }
+
+      if (req.method !== "GET" && req.user?.role !== "ROLE_ADMIN") {
+        return res.status(403).json({ error: "Forbidden: Administrator role required" });
+      }
+
+      next();
+    });
   }
 
   function parseUserAgent(userAgent: string) {
@@ -1392,19 +1367,18 @@ app.get(["/health", "/api/health"], (req, res) => {
 
   app.post("/api/auth/refresh", (req, res) => {
     const { refreshToken } = req.body;
-    if (!refreshToken) {
+    if (!refreshToken || typeof refreshToken !== "string") {
       return res.status(400).json({ error: "Refresh token is required." });
     }
 
-    const db = loadDatabase();
-    const storedToken = db.refreshTokens?.find((t: any) => t.token === refreshToken);
-
-    if (!storedToken) {
-      return res.status(401).json({ error: "Invalid refresh token." });
-    }
-
     try {
+      // Stateless cryptographic verification so refresh works across Vercel serverless invocations
       const decoded: any = jwt.verify(refreshToken, JWT_SECRET);
+      if (!decoded || decoded.type !== "refresh") {
+        return res.status(401).json({ error: "Invalid refresh token." });
+      }
+
+      const db = loadDatabase();
       const user = db.users?.find((u: any) => u.id === decoded.id);
 
       if (!user || !user.isActive) {
@@ -1420,13 +1394,14 @@ app.get(["/health", "/api/health"], (req, res) => {
         return res.status(401).json({ error: "Remember Me is disabled. Token refresh is rejected." });
       }
 
+      const expiresIn = getExpiresIn(user.sessionTimeout || "Never");
       const token = jwt.sign(
         { id: user.id, email: user.email, role: user.role, name: user.name },
         JWT_SECRET,
-        { expiresIn: "15m" }
+        { expiresIn }
       );
 
-      res.json({ token });
+      res.json({ token, accessToken: token });
     } catch (err) {
       return res.status(401).json({ error: "Expired or invalid refresh token." });
     }
@@ -1474,61 +1449,31 @@ app.get(["/health", "/api/health"], (req, res) => {
       }
     }
 
-    if (token) {
-      if (
-        token.startsWith("master_admin") ||
-        token.startsWith("alex_dev_master") ||
-        token === "master_admin_session" ||
-        token === "admin_token" ||
-        token === "authenticated"
-      ) {
-        return res.json({
-          valid: true,
-          user: {
-            id: 1,
-            name: "Chandru Mohan",
-            email: "chandrumohan550@gmail.com",
-            role: "ROLE_ADMIN",
-            username: "chandru",
-            isDemo: false
-          }
-        });
-      }
-      if (token.startsWith("demo_guest_token_")) {
-        return res.json({
-          valid: true,
-          user: {
-            id: 99999,
-            name: "Recruiter Guest",
-            email: "guest@recruiter.demo",
-            role: "ROLE_ADMIN",
-            username: "recruiter_guest",
-            isDemo: true
-          }
-        });
-      }
-      jwt.verify(token, JWT_SECRET, (err: any, decoded: any) => {
-        if (err) {
-          if (token.includes("admin") || token.includes("chandru") || token.startsWith("session_")) {
-            return res.json({
-              valid: true,
-              user: {
-                id: 1,
-                name: "Chandru Mohan",
-                email: "chandrumohan550@gmail.com",
-                role: "ROLE_ADMIN",
-                username: "chandru",
-                isDemo: false
-              }
-            });
-          }
-          return res.json({ valid: false });
-        }
-        res.json({ valid: true, user: decoded });
-      });
-    } else {
-      res.json({ valid: false });
+    if (!token) {
+      return res.json({ valid: false });
     }
+
+    if (token.startsWith("demo_guest_token_")) {
+      return res.json({
+        valid: true,
+        user: {
+          id: 99999,
+          name: "Recruiter Guest",
+          email: "guest@recruiter.demo",
+          role: "ROLE_GUEST",
+          username: "recruiter_guest",
+          isDemo: true
+        }
+      });
+    }
+
+    // Stateless cryptographic JWT verification using process.env.JWT_SECRET
+    jwt.verify(token, JWT_SECRET, (err: any, decoded: any) => {
+      if (err || !decoded) {
+        return res.json({ valid: false });
+      }
+      return res.json({ valid: true, user: decoded });
+    });
   });
 
   app.get("/api/auth/audit-logs", authenticateJWT, (req, res) => {

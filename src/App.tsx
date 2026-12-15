@@ -1,23 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import { Code2, Home, LogOut } from 'lucide-react';
+import { Code2, Home, LogOut, Loader2 } from 'lucide-react';
+import { browserLocalPersistence, onAuthStateChanged, setPersistence } from 'firebase/auth';
 import PortfolioFrontend from './components/PortfolioFrontend';
 import PublicPreviewWrapper from './components/PublicPreviewWrapper';
 import { TopScrollProgressBar } from './components/TopScrollProgressBar';
 import { AdminDashboardSkeleton, AdminLoginSkeleton } from './components/SkeletonUI';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { auth } from './firebase';
+import { isFirebaseAdminUser } from './services/firestoreProfileSync';
+import {
+  clearAdminSession,
+  readAdminSession,
+  saveAdminSession,
+} from './utils/adminAuthSession';
 
 const AdminDashboard = lazyWithRetry(() => import('./components/AdminDashboard'));
 const AdminLogin = lazyWithRetry(() => import('./components/AdminLogin'));
 const RecruiterDemoGate = lazyWithRetry(() => import('./components/RecruiterDemoGate'));
 
+function hasLocalAdminSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (
+      sessionStorage.getItem('is_demo_session') === 'true' ||
+      localStorage.getItem('is_demo_session') === 'true'
+    ) {
+      return true;
+    }
+    return Boolean(readAdminSession());
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => hasLocalAdminSession());
+  const [authLoading, setAuthLoading] = useState<boolean>(() => {
+    const path = window.location.pathname;
+    return path.startsWith('/admin') && !hasLocalAdminSession();
+  });
   const [showDemoGate, setShowDemoGate] = useState(false);
-  const isFirstCheck = React.useRef(true);
 
   const navigate = (path: string) => {
-    window.history.pushState(null, '', path);
+    if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
     setCurrentPath(path);
   };
 
@@ -31,132 +59,89 @@ export default function App() {
     };
   }, []);
 
-  // Session validation, token refresh & automatic logout on expiration
+  // Ensure Firebase Auth uses browserLocalPersistence and restore Admin session cleanly
+  // without ever auto-logging out on transient API/Firestore errors or page saves.
   useEffect(() => {
     let isCancelled = false;
 
-    const isAdminRoute = currentPath.startsWith('/admin');
-    if (!isAdminRoute) {
-      const isDemo = sessionStorage.getItem('is_demo_session') === 'true';
-      const hasToken = !!(localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token'));
-      setIsAuthenticated(isDemo || hasToken);
-      return;
+    setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+    // Synchronously honor persisted localStorage session immediately
+    if (hasLocalAdminSession()) {
+      setIsAuthenticated(true);
+      setAuthLoading(false);
     }
 
-    const checkAuth = async () => {
-      let configAlwaysRequire = false;
-      try {
-        const configRes = await fetch('/api/auth/login-config');
-        if (configRes.ok) {
-          const configData = await configRes.json();
-          configAlwaysRequire = !!configData.alwaysRequireLogin;
-        }
-      } catch {
-        // default false
+    const fallbackTimer = setTimeout(() => {
+      if (!isCancelled) {
+        setAuthLoading(false);
       }
+    }, 1800);
 
-      if (isFirstCheck.current) {
-        isFirstCheck.current = false;
-        if (configAlwaysRequire) {
-          localStorage.removeItem('admin_token');
-          localStorage.removeItem('alex_dev_jwt_token');
-          localStorage.removeItem('admin_refresh_token');
-          localStorage.removeItem('admin_remember');
-          sessionStorage.removeItem('admin_token');
-          sessionStorage.removeItem('alex_dev_jwt_token');
-          sessionStorage.removeItem('admin_refresh_token');
-          sessionStorage.removeItem('is_fresh_login');
-          if (!isCancelled) setIsAuthenticated(false);
-          return;
-        }
-      }
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (isCancelled) return;
+      clearTimeout(fallbackTimer);
 
-      const isDemo = sessionStorage.getItem('is_demo_session') === 'true';
-      if (isDemo) {
-        if (!isCancelled) setIsAuthenticated(true);
-        return;
-      }
-
-      const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
-      if (!token) {
-        if (!isCancelled) setIsAuthenticated(false);
-        return;
-      }
-
-      try {
-        const response = await fetch('/api/auth/verify', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          if (data.valid && (data.user?.role === 'ROLE_ADMIN' || data.user?.isDemo)) {
-            if (!isCancelled) setIsAuthenticated(true);
-            return;
-          }
-        }
-
-        const refreshToken = localStorage.getItem('admin_refresh_token') || sessionStorage.getItem('admin_refresh_token');
-        if (refreshToken && !configAlwaysRequire) {
-          const refreshResponse = await fetch('/api/auth/refresh', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken }),
+      if (isFirebaseAdminUser(firebaseUser)) {
+        // Persist local admin session cleanly when Firebase restores the admin user
+        if (!readAdminSession()) {
+          saveAdminSession({
+            token: 'master_admin_session_' + Date.now(),
+            user: {
+              id: 1,
+              name: firebaseUser?.displayName || 'Chandru Mohan',
+              username: 'chandru',
+              email: firebaseUser?.email || 'chandrumohan550@gmail.com',
+              role: 'ROLE_ADMIN',
+              isDemo: false,
+            },
           });
-          if (refreshResponse.ok) {
-            const refreshData = await refreshResponse.json();
-            const isLocal = !!localStorage.getItem('admin_token');
-            const storage = isLocal ? localStorage : sessionStorage;
-            storage.setItem('admin_token', refreshData.token);
-            storage.setItem('alex_dev_jwt_token', refreshData.token);
-            if (refreshData.refreshToken) {
-              storage.setItem('admin_refresh_token', refreshData.refreshToken);
-            }
-            if (!isCancelled) setIsAuthenticated(true);
-            return;
-          }
         }
-
-        localStorage.removeItem('admin_token');
-        localStorage.removeItem('alex_dev_jwt_token');
-        localStorage.removeItem('admin_refresh_token');
-        sessionStorage.removeItem('admin_token');
-        sessionStorage.removeItem('alex_dev_jwt_token');
-        sessionStorage.removeItem('admin_refresh_token');
-        sessionStorage.removeItem('is_fresh_login');
-        if (!isCancelled) setIsAuthenticated(false);
-      } catch {
-        if (!isCancelled) setIsAuthenticated(false);
+        setIsAuthenticated(true);
+      } else {
+        // Preserve persisted ID/Password admin_auth_session across refreshes & actions
+        setIsAuthenticated(hasLocalAdminSession());
       }
-    };
 
-    checkAuth();
-    const interval = setInterval(checkAuth, 60000);
+      setAuthLoading(false);
+    });
+
     return () => {
       isCancelled = true;
-      clearInterval(interval);
+      clearTimeout(fallbackTimer);
+      unsubscribe();
     };
-  }, [currentPath]);
+  }, []);
+
+  // Keep /admin and /admin/login redirected cleanly to /admin/dashboard when already authenticated
+  const isDirectAdminLogin = currentPath === '/admin' || currentPath === '/admin/login';
+  const isCurrentPathAdmin =
+    currentPath === '/admin/dashboard' || (currentPath.startsWith('/admin') && !isDirectAdminLogin);
+
+  useEffect(() => {
+    if (!authLoading && isDirectAdminLogin && isAuthenticated) {
+      const session = readAdminSession();
+      const isMaster = Boolean(session && !session.user?.isDemo);
+      if (isMaster) {
+        navigate('/admin/dashboard');
+      }
+    }
+  }, [authLoading, isDirectAdminLogin, isAuthenticated]);
 
   const handleLogout = async () => {
     try {
-      const refreshToken = localStorage.getItem('admin_refresh_token');
+      const session = readAdminSession();
+      const refreshToken = session?.refreshToken || localStorage.getItem('admin_refresh_token');
       await fetch('/api/auth/logout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
     } catch {
-      // Ignore network errors on logout
+      // Ignore network errors on explicit logout
     }
 
-    localStorage.clear();
-    sessionStorage.clear();
-    document.cookie.split(';').forEach((c) => {
-      document.cookie = c
-        .replace(/^ +/, '')
-        .replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/');
-    });
-
+    clearAdminSession();
     setIsAuthenticated(false);
     navigate('/');
   };
@@ -167,75 +152,86 @@ export default function App() {
 
   const handleConfirmDemoEntry = () => {
     const token = 'demo_guest_token_' + Date.now();
-    sessionStorage.setItem('admin_token', token);
-    localStorage.setItem('admin_token', token);
-    sessionStorage.setItem('alex_dev_jwt_token', token);
-    localStorage.setItem('alex_dev_jwt_token', token);
-    const demoUser = JSON.stringify({
-      id: 999,
-      name: 'Recruiter Guest',
-      email: 'recruiter@tour.dev',
-      role: 'ROLE_GUEST',
-      username: 'recruiter',
-      isDemo: true,
+    saveAdminSession({
+      token,
+      user: {
+        id: 999,
+        name: 'Recruiter Guest',
+        email: 'recruiter@tour.dev',
+        role: 'ROLE_GUEST',
+        username: 'recruiter',
+        isDemo: true,
+      },
     });
-    sessionStorage.setItem('admin_user', demoUser);
-    localStorage.setItem('admin_user', demoUser);
-    sessionStorage.setItem('is_demo_session', 'true');
-    localStorage.setItem('is_demo_session', 'true');
     sessionStorage.setItem('is_recruiter_tour', 'true');
     sessionStorage.setItem('is_fresh_login', 'true');
     sessionStorage.removeItem('dashboard_welcomed');
     setShowDemoGate(false);
+    setAuthLoading(false);
     setIsAuthenticated(true);
     navigate('/admin/dashboard');
   };
 
-  const handleLoginSuccess = () => {
+  const handleLoginSuccess = (token?: string, refreshToken?: string, user?: any) => {
+    if (token) {
+      saveAdminSession({
+        token,
+        refreshToken: refreshToken || '',
+        user: user || {
+          id: 1,
+          name: 'Chandru Mohan',
+          username: 'chandru',
+          email: 'chandrumohan550@gmail.com',
+          role: 'ROLE_ADMIN',
+          isDemo: false,
+        },
+      });
+    }
     sessionStorage.removeItem('is_demo_session');
     localStorage.removeItem('is_demo_session');
     sessionStorage.setItem('is_fresh_login', 'true');
+    setAuthLoading(false);
     setIsAuthenticated(true);
     navigate('/admin/dashboard');
   };
 
-  const isDirectAdminLogin = currentPath === '/admin' || currentPath === '/admin/login';
-  const isCurrentPathAdmin =
-    currentPath === '/admin/dashboard' || (currentPath.startsWith('/admin') && !isDirectAdminLogin);
-
-  if (isDirectAdminLogin) {
-    const hasMasterToken =
-      (localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')) &&
-      sessionStorage.getItem('is_demo_session') !== 'true';
-    if (hasMasterToken && isAuthenticated) {
-      navigate('/admin/dashboard');
-    } else {
-      return (
-        <React.Suspense fallback={<AdminLoginSkeleton />}>
-          <AdminLogin
-            onLoginSuccess={handleLoginSuccess}
-            onBackToPortfolio={() => navigate('/')}
-          />
-        </React.Suspense>
-      );
-    }
+  // Show a clean "Verifying admin session..." spinner while Firebase Auth / localStorage restores session
+  if ((isDirectAdminLogin || isCurrentPathAdmin) && authLoading && !isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#020617] text-slate-100 flex items-center justify-center p-6 font-sans">
+        <div className="flex flex-col items-center gap-3.5 px-8 py-7 rounded-2xl bg-slate-900/80 border border-white/[0.08] shadow-2xl">
+          <Loader2 className="w-7 h-7 text-emerald-400 animate-spin" />
+          <p className="text-sm font-semibold text-slate-100 tracking-tight">
+            Verifying admin session...
+          </p>
+          <p className="text-xs text-slate-400">
+            Restoring your secure Admin workspace
+          </p>
+        </div>
+      </div>
+    );
   }
 
-  if (isCurrentPathAdmin) {
-    if (isAuthenticated === null) {
-      return <AdminDashboardSkeleton />;
-    }
+  if (isDirectAdminLogin) {
+    return (
+      <React.Suspense fallback={<AdminLoginSkeleton />}>
+        <AdminLogin
+          onLoginSuccess={handleLoginSuccess}
+          onBackToPortfolio={() => navigate('/')}
+        />
+      </React.Suspense>
+    );
+  }
 
-    if (!isAuthenticated) {
-      return (
-        <React.Suspense fallback={<AdminLoginSkeleton />}>
-          <AdminLogin
-            onLoginSuccess={handleLoginSuccess}
-            onBackToPortfolio={() => navigate('/')}
-          />
-        </React.Suspense>
-      );
-    }
+  if (isCurrentPathAdmin && !isAuthenticated) {
+    return (
+      <React.Suspense fallback={<AdminLoginSkeleton />}>
+        <AdminLogin
+          onLoginSuccess={handleLoginSuccess}
+          onBackToPortfolio={() => navigate('/')}
+        />
+      </React.Suspense>
+    );
   }
 
   if (!isCurrentPathAdmin) {

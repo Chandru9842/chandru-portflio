@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShieldCheck, Mail, Lock, Eye, EyeOff, ArrowLeft, RefreshCw, AlertTriangle, Sparkles } from 'lucide-react';
 import DynamicBackground from './DynamicBackground';
+import { saveAdminSession } from '../utils/adminAuthSession';
 
 interface AdminLoginProps {
   onLoginSuccess: (token: string, refreshToken: string, user: any) => void;
@@ -13,7 +14,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToPortfolio, initialM
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialMessage || null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -68,70 +69,12 @@ export default function AdminLogin({ onLoginSuccess, onBackToPortfolio, initialM
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    // Dynamic identifier-friendly client-side verification
-    if (!email) {
+    if (!email.trim()) {
       setErrorMessage('Please enter your login identifier.');
       return;
     }
     if (!password) {
       setErrorMessage('Please enter your password.');
-      return;
-    }
-
-    const cleanIdent = email.trim().toLowerCase();
-    const cleanDigits = email.replace(/[^\d]/g, '');
-    const isMasterUser = (cleanIdent === 'chandrumohan550@gmail.com' ||
-                          cleanIdent === 'chandru' ||
-                          (cleanDigits.length >= 7 && cleanDigits.endsWith('9655384140'))) &&
-                         (password === '814723104029' || password === '9655384140' || password === '+919655384140' || password === 'admin123');
-
-    // Lightning-fast instant zero-latency authentication for Chandru Mohan
-    if (isMasterUser) {
-      setIsLoading(true);
-      setSuccessMessage(`Welcome back Chandru 👋`);
-
-      const masterToken = 'master_admin_session_' + Date.now();
-      const user = {
-        id: 1,
-        name: 'Chandru Mohan',
-        username: 'chandru',
-        role: 'ROLE_ADMIN',
-        email: 'chandrumohan550@gmail.com',
-        isDemo: false
-      };
-
-      const isRememberActive = rememberMe && loginConfig.enableRememberMe !== false && !loginConfig.alwaysRequireLogin;
-      const storage = isRememberActive ? localStorage : sessionStorage;
-      const otherStorage = isRememberActive ? sessionStorage : localStorage;
-
-      otherStorage.removeItem('admin_token');
-      otherStorage.removeItem('alex_dev_jwt_token');
-      otherStorage.removeItem('admin_refresh_token');
-      otherStorage.removeItem('admin_user');
-      otherStorage.removeItem('admin_remember');
-
-      sessionStorage.removeItem('is_demo_session');
-      localStorage.removeItem('is_demo_session');
-
-      storage.setItem('admin_token', masterToken);
-      storage.setItem('alex_dev_jwt_token', masterToken);
-      storage.setItem('admin_refresh_token', 'master_refresh_' + Date.now());
-      storage.setItem('admin_user', JSON.stringify(user));
-
-      if (isRememberActive) {
-        localStorage.setItem('admin_remember', 'true');
-      } else {
-        localStorage.removeItem('admin_remember');
-      }
-
-      // Asynchronously notify backend session logger
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usernameOrEmail: email.trim(), password, rememberMe: !!rememberMe })
-      }).catch(() => {});
-
-      onLoginSuccess(masterToken, 'master_refresh_' + Date.now(), user);
       return;
     }
 
@@ -145,56 +88,35 @@ export default function AdminLogin({ onLoginSuccess, onBackToPortfolio, initialM
         },
         body: JSON.stringify({
           usernameOrEmail: email.trim(),
-          password: password,
-          rememberMe: !!rememberMe
-        })
+          password,
+          rememberMe: !!rememberMe,
+          deviceId: localStorage.getItem('admin_device_id') || undefined,
+        }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (response.ok) {
-        setSuccessMessage(`Welcome back Chandru 👋`);
-        
+      if (response.ok && (data.accessToken || data.token)) {
+        setSuccessMessage('Welcome back Chandru 👋');
+
         const token = data.accessToken || data.token;
         const refreshToken = data.refreshToken || '';
         const user = {
-          id: 1,
-          name: 'Chandru Mohan',
+          id: data.user?.id ?? 1,
+          name: data.user?.name || 'Chandru Mohan',
           username: data.username || data.user?.username || 'chandru',
           role: data.role || data.user?.role || 'ROLE_ADMIN',
           email: data.email || data.user?.email || 'chandrumohan550@gmail.com',
-          isDemo: false
+          isDemo: false,
         };
 
-        const isRememberActive = rememberMe && loginConfig.enableRememberMe !== false && !loginConfig.alwaysRequireLogin;
-        const storage = isRememberActive ? localStorage : sessionStorage;
-        const otherStorage = isRememberActive ? sessionStorage : localStorage;
-
-        otherStorage.removeItem('admin_token');
-        otherStorage.removeItem('alex_dev_jwt_token');
-        otherStorage.removeItem('admin_refresh_token');
-        otherStorage.removeItem('admin_user');
-        otherStorage.removeItem('admin_remember');
-
-        sessionStorage.removeItem('is_demo_session');
-        localStorage.removeItem('is_demo_session');
-
-        storage.setItem('admin_token', token);
-        storage.setItem('alex_dev_jwt_token', token);
-        storage.setItem('admin_refresh_token', refreshToken);
-        storage.setItem('admin_user', JSON.stringify(user));
-        
-        if (isRememberActive) {
-          localStorage.setItem('admin_remember', 'true');
-        } else {
-          localStorage.removeItem('admin_remember');
-        }
-
-        onLoginSuccess(
+        saveAdminSession({
           token,
           refreshToken,
-          user
-        );
+          user,
+        });
+
+        onLoginSuccess(token, refreshToken, user);
       } else {
         setErrorMessage(data.error || data.message || 'Invalid identifier or password.');
       }
@@ -217,6 +139,8 @@ export default function AdminLogin({ onLoginSuccess, onBackToPortfolio, initialM
 
     try {
       // Clear persistent real admin credentials to ensure pure demo sandbox isolation
+      localStorage.removeItem('chandru_admin_token');
+      localStorage.removeItem('admin_auth_session');
       localStorage.removeItem('admin_token');
       localStorage.removeItem('alex_dev_jwt_token');
       localStorage.removeItem('admin_user');
@@ -252,11 +176,11 @@ export default function AdminLogin({ onLoginSuccess, onBackToPortfolio, initialM
         };
       }
 
-      sessionStorage.clear();
-      sessionStorage.setItem('admin_token', data.accessToken);
-      sessionStorage.setItem('alex_dev_jwt_token', data.accessToken);
-      sessionStorage.setItem('admin_user', JSON.stringify(data.user));
-      sessionStorage.setItem('is_demo_session', 'true');
+      saveAdminSession({
+        token: data.accessToken,
+        refreshToken: data.refreshToken || '',
+        user: data.user,
+      });
       sessionStorage.setItem('is_fresh_login', 'true');
 
       setTimeout(() => {

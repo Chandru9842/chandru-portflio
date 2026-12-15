@@ -1,5 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-
 interface ChatTurnInput {
   role?: string;
   content?: string;
@@ -21,6 +19,18 @@ interface SanitizedPortfolioContext {
   socialLinks: Array<Record<string, any>>;
   portfolioMetrics: Array<Record<string, any>>;
   activeResume: Record<string, any> | null;
+}
+
+const GEMINI_REST_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_TIMEOUT_MS = 25000;
+
+function cleanApiKey(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .trim();
 }
 
 function cleanStr(val: unknown, maxLen = 500): string {
@@ -101,23 +111,27 @@ function sanitizePortfolioContext(raw: any): SanitizedPortfolioContext | null {
         .filter((proj: any) => Boolean(proj.title))
     : [];
 
-  const experiences = Array.isArray(raw.experiences)
+  const rawExperiences = Array.isArray(raw.experiences)
     ? raw.experiences
-        .slice(0, 30)
-        .map((e: any) => ({
-          role: cleanStr(e?.role || e?.title, 160),
-          company: cleanStr(e?.company, 160),
-          employmentType: cleanStr(e?.employmentType, 60),
-          location: cleanStr(e?.location, 120),
-          locationType: cleanStr(e?.locationType, 60),
-          startDate: cleanStr(e?.startDate, 40),
-          endDate: cleanStr(e?.endDate, 40),
-          isCurrent: Boolean(e?.isCurrent) && !cleanStr(e?.endDate, 40),
-          description: cleanStr(e?.description, 700),
-          skills: cleanStrArr(e?.skills, 12, 60),
-        }))
-        .filter((e: any) => Boolean(e.role || e.company))
+    : Array.isArray(raw.experience)
+    ? raw.experience
     : [];
+
+  const experiences = rawExperiences
+    .slice(0, 30)
+    .map((e: any) => ({
+      role: cleanStr(e?.role || e?.title, 160),
+      company: cleanStr(e?.company, 160),
+      employmentType: cleanStr(e?.employmentType, 60),
+      location: cleanStr(e?.location, 120),
+      locationType: cleanStr(e?.locationType, 60),
+      startDate: cleanStr(e?.startDate, 40),
+      endDate: cleanStr(e?.endDate, 40),
+      isCurrent: Boolean(e?.isCurrent) && !cleanStr(e?.endDate, 40),
+      description: cleanStr(e?.description, 700),
+      skills: cleanStrArr(e?.skills, 12, 60),
+    }))
+    .filter((e: any) => Boolean(e.role || e.company));
 
   const skills = Array.isArray(raw.skills)
     ? raw.skills
@@ -186,19 +200,23 @@ function sanitizePortfolioContext(raw: any): SanitizedPortfolioContext | null {
         .filter((a: any) => Boolean(a.title))
     : [];
 
-  const codingProfiles = Array.isArray(raw.codingProfiles)
+  const rawCodingProfiles = Array.isArray(raw.codingProfiles)
     ? raw.codingProfiles
-        .slice(0, 20)
-        .map((cp: any) => ({
-          displayName: cleanStr(cp?.displayName || cp?.platform, 80),
-          username: cleanStr(cp?.username, 80),
-          rating: cleanStr(String(cp?.rating ?? ''), 40),
-          rank: cleanStr(String(cp?.rank ?? ''), 60),
-          problemsSolved: cleanStr(String(cp?.problemsSolved ?? ''), 40),
-          profileUrl: cleanStr(cp?.profileUrl, 260),
-        }))
-        .filter((cp: any) => Boolean(cp.displayName || cp.username))
+    : Array.isArray(raw.coding_profiles)
+    ? raw.coding_profiles
     : [];
+
+  const codingProfiles = rawCodingProfiles
+    .slice(0, 20)
+    .map((cp: any) => ({
+      displayName: cleanStr(cp?.displayName || cp?.platform, 80),
+      username: cleanStr(cp?.username, 80),
+      rating: cleanStr(String(cp?.rating ?? ''), 40),
+      rank: cleanStr(String(cp?.rank ?? ''), 60),
+      problemsSolved: cleanStr(String(cp?.problemsSolved ?? ''), 40),
+      profileUrl: cleanStr(cp?.profileUrl, 260),
+    }))
+    .filter((cp: any) => Boolean(cp.displayName || cp.username));
 
   const articles = Array.isArray(raw.articles)
     ? raw.articles
@@ -339,6 +357,21 @@ function serializeBoundedPortfolioJson(liveContext: SanitizedPortfolioContext): 
   return JSON.stringify(compact);
 }
 
+function extractGeminiRestReply(data: any): string {
+  const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
+  for (const candidate of candidates) {
+    const parts = candidate?.content?.parts;
+    if (!Array.isArray(parts)) continue;
+    const text = parts
+      .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+    if (text) return text;
+  }
+  return '';
+}
+
 export async function handlePortfolioChatRequest(body: any): Promise<{
   status: number;
   body: Record<string, any>;
@@ -361,7 +394,7 @@ export async function handlePortfolioChatRequest(body: any): Promise<{
       };
     }
 
-    const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
+    const apiKey = cleanApiKey(process.env.GEMINI_API_KEY) || cleanApiKey(process.env.GOOGLE_API_KEY);
     if (!apiKey) {
       return {
         status: 503,
@@ -424,24 +457,52 @@ Strict Grounding & Formatting Rules:
       historyTurns.push({ role: 'user', parts: [{ text: userQuery }] });
     }
 
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await fetch(GEMINI_REST_URL, {
+        method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
           'User-Agent': 'aistudio-build',
         },
-      },
-    });
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents: historyTurns,
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: historyTurns,
-      config: {
-        systemInstruction,
-      },
-    });
+    const upstreamJson = await upstreamRes.json().catch(() => null);
 
-    const replyText = response.text?.trim() || '';
+    if (!upstreamRes.ok) {
+      const upstreamStatus = upstreamRes.status;
+      console.error(`[POST /api/chat] Gemini REST error HTTP ${upstreamStatus}`);
+      const errorMsg =
+        upstreamStatus === 401 || upstreamStatus === 403
+          ? "Ask CHANDRU's AI could not authenticate with Gemini. Please verify GEMINI_API_KEY in Vercel environment variables."
+          : upstreamStatus === 429
+          ? "Ask CHANDRU's AI hit a temporary Gemini rate limit. Please try again in a few seconds."
+          : "Ask CHANDRU's AI is temporarily unable to reach Gemini. Please try again shortly.";
+      return {
+        status: 503,
+        body: {
+          status: 'offline',
+          offline: true,
+          error: errorMsg,
+        },
+      };
+    }
+
+    const replyText = extractGeminiRestReply(upstreamJson);
     if (!replyText) {
       return {
         status: 503,
@@ -464,13 +525,16 @@ Strict Grounding & Formatting Rules:
       },
     };
   } catch (err: any) {
-    console.error('[POST /api/chat Error]:', err?.message || 'Gemini request failed');
+    const isAbort = err?.name === 'AbortError';
+    console.error('[POST /api/chat Error]:', isAbort ? 'Gemini request timed out' : err?.message || 'Gemini request failed');
     return {
       status: 503,
       body: {
         status: 'offline',
         offline: true,
-        error: "Ask CHANDRU's AI is temporarily unable to reach Gemini. Please try again shortly.",
+        error: isAbort
+          ? "Ask CHANDRU's AI timed out waiting for Gemini. Please try again."
+          : "Ask CHANDRU's AI is temporarily unable to reach Gemini. Please try again shortly.",
       },
     };
   }

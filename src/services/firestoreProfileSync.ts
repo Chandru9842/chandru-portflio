@@ -1,6 +1,8 @@
 import {
+  browserLocalPersistence,
   getRedirectResult,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -271,11 +273,13 @@ export function subscribeFirebaseAuth(
 }
 
 export async function signInAdminGoogle(): Promise<User> {
+  await setPersistence(auth, browserLocalPersistence);
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signInAdminGoogleRedirect(): Promise<void> {
+  await setPersistence(auth, browserLocalPersistence);
   await signInWithRedirect(auth, googleProvider);
 }
 

@@ -2052,8 +2052,8 @@ export default function SocialLinksPage({
               className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200"
             />
             <div className="flex justify-end gap-3 pt-2">
-              <button onClick={() => setShowImportModal(false)} className="px-4 py-2 bg-slate-800 text-slate-300 text-xs rounded-xl">Cancel</button>
-              <button onClick={handleImportJsonSubmit} className="px-5 py-2 bg-emerald-500 text-slate-950 font-bold text-xs rounded-xl">Import Now</button>
+              <button type="button" onClick={() => setShowImportModal(false)} className="px-4 py-2 bg-slate-800 text-slate-300 text-xs rounded-xl">Cancel</button>
+              <button type="button" onClick={handleImportJsonSubmit} className="px-5 py-2 bg-emerald-500 text-slate-950 font-bold text-xs rounded-xl">Import Now</button>
             </div>
           </div>
         </div>

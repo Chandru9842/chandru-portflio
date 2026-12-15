@@ -22,6 +22,11 @@ import {
 } from '../services/firestoreProfileSync';
 import { mergeProfileObjects } from '../utils/profileSync';
 import {
+  clearAdminSession,
+  getStoredAdminToken,
+  readAdminSession,
+} from '../utils/adminAuthSession';
+import {
   compareExperiencesChronologically,
   normalizeExperienceDateFields,
 } from '../utils/experienceDates';
@@ -156,6 +161,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
 
   // Detect Recruiter / Guest Demo Mode session
   const isDemoSession = React.useMemo(() => {
+    const persisted = readAdminSession();
+    if (persisted) {
+      if (persisted.user?.isDemo === true) return true;
+      if (persisted.user?.isDemo === false) return false;
+      if (persisted.token.startsWith('demo_guest_token_')) return true;
+    }
     try {
       const rawUser = localStorage.getItem('admin_user') || sessionStorage.getItem('admin_user');
       if (rawUser) {
@@ -164,7 +175,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         if (parsed.isDemo === false) return false;
       }
     } catch (e) {}
-    const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token') || '';
+    const token = getStoredAdminToken();
     if (token.startsWith('demo_guest_token_')) return true;
     return sessionStorage.getItem('is_demo_session') === 'true';
   }, []);
@@ -196,7 +207,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
 
   // Helper to get authentication header
   const getAuthHeader = () => {
-    const token = localStorage.getItem('alex_dev_jwt_token') || localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token') || '';
+    const token = getStoredAdminToken();
     return token ? { 'Authorization': `Bearer ${token}` } : {};
   };
 
@@ -475,6 +486,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         triggerToast(`[${errCode}] ${errMsg}`, 'error');
       }
       return cloudRes;
+    } catch (err: any) {
+      const errCode = err?.code || 'save-error';
+      const errMsg = err?.message || `Failed to save ${sectionLabel}. Your admin session remains active.`;
+      setCloudError({ code: errCode, message: errMsg, section: sectionLabel });
+      triggerToast(`Save failed for ${sectionLabel}: ${errMsg}`, 'error');
+      return { synced: false, reason: 'error', errorCode: errCode, errorMessage: errMsg };
     } finally {
       setIsSyncingCloud(false);
     }
@@ -508,6 +525,12 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
         triggerToast(`[${errCode}] ${errMsg}`, 'error');
       }
       return cloudRes;
+    } catch (err: any) {
+      const errCode = err?.code || 'save-error';
+      const errMsg = err?.message || `Failed to save ${sectionLabel}. Your admin session remains active.`;
+      setCloudError({ code: errCode, message: errMsg, section: sectionLabel });
+      triggerToast(`Save failed for ${sectionLabel}: ${errMsg}`, 'error');
+      return { synced: false, reason: 'error', errorCode: errCode, errorMessage: errMsg };
     } finally {
       setIsSyncingCloud(false);
     }
@@ -2290,7 +2313,8 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             <p className="text-xs font-bold text-slate-100 truncate">{activeTab}</p>
           </div>
         </div>
-        <button 
+        <button
+          type="button"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label="Toggle navigation menu"
           className="min-h-[44px] min-w-[44px] p-2.5 text-slate-400 hover:text-emerald-400 bg-slate-900/40 rounded-xl border border-slate-800 transition-all cursor-pointer shrink-0 flex items-center justify-center"
@@ -2312,6 +2336,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             <nav className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {navItems.map((item) => (
                 <button
+                  type="button"
                   key={item.name}
                   onClick={() => {
                     setActiveTab(item.name);
@@ -2335,6 +2360,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
             </nav>
             <div className="pt-4 border-t border-slate-900 flex items-center justify-between">
               <button
+                type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   setShowLogoutConfirm(true);
@@ -2378,6 +2404,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           {/* Live Preview & Replay Welcome Buttons */}
           <div className="space-y-2">
             <button
+              type="button"
               onClick={() => setShowLivePreview(true)}
               className="min-h-[40px] w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer group"
             >
@@ -2401,6 +2428,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           <nav className="space-y-1">
             {navItems.map((item) => (
               <button
+                type="button"
                 key={item.name}
                 onClick={() => setActiveTab(item.name)}
                 className={`min-h-[44px] relative w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-3.5 transition-colors text-left overflow-hidden cursor-pointer ${
@@ -2437,6 +2465,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           </nav>
           
           <button
+            type="button"
             onClick={() => setShowLogoutConfirm(true)}
             className="min-h-[40px] w-full px-3.5 py-2 rounded-xl text-[11px] font-mono font-bold uppercase tracking-wider flex items-center gap-3 transition-colors text-left text-slate-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer mt-4"
           >
@@ -2481,6 +2510,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   <span className="text-[10px] font-mono text-slate-400 uppercase font-semibold">Quick Jump:</span>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('Dashboard')}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-[11px] font-mono font-semibold transition cursor-pointer flex items-center ${
                       activeTab === 'Dashboard' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900/90 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-slate-800'
@@ -2489,6 +2519,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                     📊 Live Analytics
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('Projects')}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-[11px] font-mono font-semibold transition cursor-pointer flex items-center ${
                       activeTab === 'Projects' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900/90 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-slate-800'
@@ -2497,6 +2528,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                     🚀 Projects DB
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('Profile')}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-[11px] font-mono font-semibold transition cursor-pointer flex items-center ${
                       activeTab === 'Profile' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900/90 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-slate-800'
@@ -2505,6 +2537,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                     👤 Profile & Hero
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('Theme & Appearance')}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-[11px] font-mono font-semibold transition cursor-pointer flex items-center ${
                       activeTab === 'Theme & Appearance' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900/90 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-slate-800'
@@ -2513,6 +2546,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                     🎨 Theme Engine
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('Security Settings')}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-[11px] font-mono font-semibold transition cursor-pointer flex items-center ${
                       activeTab === 'Security Settings' ? 'bg-emerald-500 text-slate-950 font-bold' : 'bg-slate-900/90 hover:bg-emerald-500/20 text-slate-200 hover:text-emerald-300 border border-slate-800'
@@ -2525,6 +2559,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
 
               <div className="flex items-center gap-2 shrink-0 self-start md:self-center">
                 <button
+                  type="button"
                   onClick={() => setShowLogoutConfirm(true)}
                   className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-emerald-500/40 text-slate-300 hover:text-emerald-400 text-xs font-mono font-semibold transition flex items-center gap-1.5 cursor-pointer"
                 >
@@ -2532,6 +2567,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                   <span>Admin Login</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setShowTourBanner(false)}
                   className="min-h-[44px] min-w-[44px] p-2.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 rounded-xl transition cursor-pointer flex items-center justify-center"
                   title="Dismiss banner"
@@ -3124,8 +3160,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
                     if (onLogout) {
                       onLogout();
                     } else {
-                      localStorage.clear();
-                      sessionStorage.clear();
+                      clearAdminSession();
                       window.location.href = '/';
                     }
                   }}

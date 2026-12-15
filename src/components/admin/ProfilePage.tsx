@@ -35,6 +35,7 @@ import {
   saveActiveResumeToFirestore,
 } from '../../services/firestoreResumeSync';
 import { saveProfilePatch } from '../../utils/profileSync';
+import { getStoredAdminToken } from '../../utils/adminAuthSession';
 
 interface ProfileData {
   id: number;
@@ -159,9 +160,10 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   // Helper to reliably get auth token from all possible storage locations
   const getAuthToken = () => {
     return (
-      localStorage.getItem('alex_dev_jwt_token') || 
-      localStorage.getItem('admin_token') || 
-      sessionStorage.getItem('admin_token') || 
+      getStoredAdminToken() ||
+      localStorage.getItem('alex_dev_jwt_token') ||
+      localStorage.getItem('admin_token') ||
+      sessionStorage.getItem('admin_token') ||
       sessionStorage.getItem('alex_dev_jwt_token') ||
       ''
     );
@@ -503,17 +505,12 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     if (!newTechName.trim()) return;
     if (checkAndBlockDemoAction(onTriggerToast)) return;
     const token = getAuthToken();
-    if (!token) {
-      setShowLoginModal(true);
-      onTriggerToast("Full administrative access is locked. Please log in first.", "error");
-      return;
-    }
     try {
       const res = await fetch('/api/technologies', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
         body: JSON.stringify({ name: newTechName.trim(), enabled: true })
       });
@@ -523,8 +520,8 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         fetchTechnologies();
         notifyCmsUpdate();
       } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || "Failed to add technology", "error");
+        const errData = await res.json().catch(() => ({}));
+        onTriggerToast(errData.error || "Failed to add technology. Your admin session remains active.", "error");
       }
     } catch (err) {
       onTriggerToast("Network error trying to add technology.", "error");
@@ -534,17 +531,12 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   const handleUpdateTechnology = async (id: number, updates: any) => {
     if (checkAndBlockDemoAction(onTriggerToast)) return;
     const token = getAuthToken();
-    if (!token) {
-      setShowLoginModal(true);
-      onTriggerToast("Full administrative access is locked. Please log in first.", "error");
-      return;
-    }
     try {
       const res = await fetch(`/api/technologies/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
         body: JSON.stringify(updates)
       });
@@ -553,8 +545,8 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         fetchTechnologies();
         notifyCmsUpdate();
       } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || "Failed to update technology", "error");
+        const errData = await res.json().catch(() => ({}));
+        onTriggerToast(errData.error || "Failed to update technology. Your admin session remains active.", "error");
       }
     } catch (err) {
       onTriggerToast("Network error trying to update technology.", "error");
@@ -564,26 +556,19 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
   const handleDeleteTechnology = async (id: number) => {
     if (checkAndBlockDemoAction(onTriggerToast)) return;
     const token = getAuthToken();
-    if (!token) {
-      setShowLoginModal(true);
-      onTriggerToast("Full administrative access is locked. Please log in first.", "error");
-      return;
-    }
     if (!confirm("Are you sure you want to delete this technology?")) return;
     try {
       const res = await fetch(`/api/technologies/${id}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (res.ok) {
         onTriggerToast("Technology deleted successfully", "success");
         fetchTechnologies();
         notifyCmsUpdate();
       } else {
-        const errData = await res.json();
-        onTriggerToast(errData.error || "Failed to delete technology", "error");
+        const errData = await res.json().catch(() => ({}));
+        onTriggerToast(errData.error || "Failed to delete technology. Your admin session remains active.", "error");
       }
     } catch (err) {
       onTriggerToast("Network error trying to delete technology.", "error");
@@ -602,12 +587,6 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     reordered[targetIndex] = temp;
 
     const token = getAuthToken();
-    if (!token) {
-      setShowLoginModal(true);
-      onTriggerToast("Full administrative access is locked. Please log in first.", "error");
-      return;
-    }
-
     const payload = reordered.map((item, idx) => ({ id: item.id, order: idx + 1 }));
 
     try {
@@ -615,7 +594,7 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
         body: JSON.stringify({ orders: payload })
       });
@@ -635,26 +614,12 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     fetchProfileAndResumes();
   }, []);
 
-  // Check if JWT token is valid on start
+  // Sync local jwtToken state with persistent admin_auth_session without ever auto-logging out on API errors
   useEffect(() => {
-    const verifyToken = async () => {
-      if (!jwtToken) return;
-      try {
-        const res = await fetch('/api/auth/verify', {
-          headers: { 'Authorization': `Bearer ${jwtToken}` }
-        });
-        const data = await res.json();
-        if (!data.valid) {
-          // Token expired or invalid
-          setJwtToken(null);
-          localStorage.removeItem('alex_dev_jwt_token');
-          onTriggerToast("Session expired. Please re-authenticate as Admin.", "error");
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    verifyToken();
+    const stored = getAuthToken();
+    if (stored && stored !== jwtToken) {
+      setJwtToken(stored);
+    }
   }, [jwtToken]);
 
   // Handle Draft Change Detection
@@ -816,11 +781,6 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
     if (checkAndBlockDemoAction(onTriggerToast)) return;
 
     const token = getAuthToken();
-    if (!token) {
-      setShowLoginModal(true);
-      onTriggerToast("Full administrative access is locked. Please log in first.", "error");
-      return;
-    }
 
     if (!isAutosave) setSaving(true);
     try {
@@ -828,22 +788,24 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       const outgoingProfile = { ...profile, updatedAt: nowIso };
       let savedData: ProfileData = outgoingProfile;
       let apiSucceeded = false;
-      try {
-        const res = await fetch('/api/profile', {
-          method: 'PUT',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(outgoingProfile)
-        });
-        if (res.ok) {
-          const apiSavedData = await res.json();
-          savedData = { ...apiSavedData, ...outgoingProfile, updatedAt: nowIso };
-          apiSucceeded = true;
+      if (token) {
+        try {
+          const res = await fetch('/api/profile', {
+            method: 'PUT',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(outgoingProfile)
+          });
+          if (res.ok) {
+            const apiSavedData = await res.json();
+            savedData = { ...apiSavedData, ...outgoingProfile, updatedAt: nowIso };
+            apiSucceeded = true;
+          }
+        } catch {
+          // Proceed directly to Firebase Firestore cloud publish even if optional /api route is unreachable
         }
-      } catch {
-        // Proceed directly to Firebase Firestore cloud publish even if optional /api route is unreachable
       }
 
       // Always push directly from outgoingProfile (never polluted by serverless /api/profile defaults)
@@ -923,11 +885,10 @@ export default function ProfilePage({ onTriggerToast, onProfileUpdated }: Profil
       onProfileUpdated(updated);
     }
 
-    // Save download configuration for the specific resume
+    // Save download configuration for the specific resume without forcing logout if API token is absent
     const token = getAuthToken();
     if (!token) {
-      onTriggerToast("Administrator credential is required. Please log in first.", "error");
-      setShowLoginModal(true);
+      onTriggerToast("Resume selection saved locally. Sign in to Cloud Sync above to publish across devices.", "error");
       return;
     }
 
