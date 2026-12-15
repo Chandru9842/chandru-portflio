@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { 
   Layers, Cpu, Database, Award, Briefcase, GraduationCap, 
   Mail, Github, ExternalLink, ShieldAlert, Activity, ChevronRight, 
@@ -2969,10 +2969,12 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
     return () => window.clearTimeout(hardCapTimer);
   }, [isLoading, isInitialBootSkeleton, prefersReduced]);
 
-  // Expanded Project Details Modal State
+  // Expanded Project Details Modal State & Deep-Link Highlight State
   const [selectedProjectForModal, setSelectedProjectForModal] = useState<ProjectItem | null>(null);
   const [selectedAchievementForModal, setSelectedAchievementForModal] = useState<AchievementItem | null>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
+  const [highlightedProjectId, setHighlightedProjectId] = useState<string | number | null>(null);
+  const projectHighlightTimerRef = useRef<number | null>(null);
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -3046,6 +3048,73 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       console.error('Project view tracking failed:', e);
     }
   };
+
+  useEffect(() => {
+    return () => {
+      if (projectHighlightTimerRef.current) {
+        window.clearTimeout(projectHighlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Shared Project Deep-Link & Modal Trigger (used by Command Console Ctrl+K and Ask CHANDRU's AI)
+  const openProjectById = useCallback(
+    (projectIdOrSlug: string | number) => {
+      const query = String(projectIdOrSlug ?? '').trim();
+      if (!query) return;
+      const queryLower = query.toLowerCase();
+
+      const targetProject =
+        projects.find((p) => String(p.id) === query) ||
+        projects.find((p) => (p.slug || '').trim().toLowerCase() === queryLower) ||
+        projects.find((p) => (p.title || '').trim().toLowerCase() === queryLower) ||
+        projects.find((p) => (p.title || '').trim().toLowerCase().includes(queryLower));
+
+      if (!targetProject) return;
+
+      // Ensure Projects section is hydrated and no active filter hides the target project
+      setForceHydrateAllSections(true);
+      setSelectedProjectCategory('All');
+      setShowFeaturedProjectsOnly(false);
+      setProjectSearchQuery('');
+
+      // Briefly highlight the target project card
+      setHighlightedProjectId(targetProject.id);
+      if (projectHighlightTimerRef.current) {
+        window.clearTimeout(projectHighlightTimerRef.current);
+      }
+      projectHighlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedProjectId((current) =>
+          String(current) === String(targetProject.id) ? null : current
+        );
+      }, 2800);
+
+      // Smoothly scroll to the exact project card anchor (with retry after filter reset/hydration)
+      const anchorId = `project-${targetProject.id}`;
+      const scrollToAnchor = () => {
+        const cardEl = document.getElementById(anchorId);
+        if (cardEl) {
+          cardEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'center' });
+          return true;
+        }
+        const sectionEl = document.getElementById('projects');
+        if (sectionEl) {
+          sectionEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+        }
+        return false;
+      };
+
+      if (!scrollToAnchor()) {
+        window.setTimeout(scrollToAnchor, 140);
+      }
+
+      // Open the project's full detail modal immediately
+      setSelectedProjectForModal(targetProject);
+      setActiveSlideIndex(0);
+      void trackProjectView(targetProject.slug || String(targetProject.id), targetProject.title);
+    },
+    [projects, prefersReduced]
+  );
 
   const trackResumeDownload = async () => {
     try {
@@ -4740,6 +4809,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
                     allowVisitorStyleSwitch: false,
                   }}
                   carouselConfig={profile.projectsCarouselConfig}
+                  highlightedProjectId={highlightedProjectId}
                   prefersReducedMotion={prefersReduced}
                   onOpenProjectModal={(proj) => {
                     setSelectedProjectForModal(proj);
@@ -7200,7 +7270,26 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
       )}
 
       <React.Suspense fallback={null}>
-        {shouldMountChat && <AIPortfolioChat profile={profile} initialOpen />}
+        {shouldMountChat && (
+          <AIPortfolioChat
+            profile={profile}
+            projects={projects}
+            experiences={experiences}
+            skills={skills}
+            tools={tools}
+            education={education}
+            certificates={certificates}
+            achievements={achievements}
+            codingProfiles={codingProfiles}
+            articles={articles}
+            testimonials={testimonials}
+            socialLinks={socialLinks}
+            activeResume={activeResume}
+            metrics={portfolioMetrics}
+            onSelectProject={openProjectById}
+            initialOpen
+          />
+        )}
 
         {/* Floating Developer Command Console Launcher (Ctrl+K) */}
         <div className="fixed bottom-4 left-4 z-[90] flex items-center">
@@ -7247,6 +7336,7 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             metrics={portfolioMetrics}
             profile={profile}
             currentRoute="/"
+            onSelectProject={openProjectById}
           />
         )}
 

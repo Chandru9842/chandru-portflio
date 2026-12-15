@@ -1,9 +1,31 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Sparkles, MessageSquare, X, Send, Bot, User, RefreshCw, 
-  ChevronDown, ExternalLink, Mail, FileText, Code2, ArrowRight, CornerDownLeft
+import {
+  Sparkles,
+  X,
+  Send,
+  Bot,
+  User,
+  RefreshCw,
+  ExternalLink,
+  ArrowUpRight,
+  AlertCircle,
 } from 'lucide-react';
+import type {
+  ProjectItem,
+  SkillItem,
+  ToolItem,
+  ArticleItem,
+  ExperienceItem,
+  EducationItem,
+  CertificateItem,
+  AchievementItem,
+  CodingProfileItem,
+  TestimonialItem,
+  SocialLinkItem,
+  ResumeItem,
+  PortfolioMetricItem,
+} from '../data/cmsMockData';
 
 interface ChatMessage {
   id: string;
@@ -11,22 +33,309 @@ interface ChatMessage {
   content: string;
   timestamp: string;
   source?: string;
+  mentionedProjectIds?: string[];
+  isOfflineNotice?: boolean;
 }
 
 const SUGGESTED_PROMPTS = [
-  "List all of Chandru's projects",
+  "List all of Chandru's live projects",
   "Summarize his skills, tools & tech stack",
   "Show his experience, education & certifications",
-  "What articles & achievements are live?",
-  "How can I contact Chandru for an interview?"
+  "What achievements & coding profiles are live?",
+  "How can I contact Chandru for an interview?",
 ];
 
-interface AIPortfolioChatProps {
+export interface AIPortfolioChatProps {
   profile?: any;
+  projects?: ProjectItem[];
+  experiences?: ExperienceItem[];
+  skills?: SkillItem[];
+  tools?: ToolItem[];
+  education?: EducationItem[];
+  certificates?: CertificateItem[];
+  achievements?: AchievementItem[];
+  codingProfiles?: CodingProfileItem[];
+  articles?: ArticleItem[];
+  testimonials?: TestimonialItem[];
+  socialLinks?: SocialLinkItem[];
+  activeResume?: ResumeItem | null;
+  metrics?: PortfolioMetricItem[];
+  onSelectProject?: (projectId: string | number) => void;
   initialOpen?: boolean;
 }
 
-export default function AIPortfolioChat({ profile, initialOpen = false }: AIPortfolioChatProps) {
+function isSafeExternalUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed);
+}
+
+function stripDataUrl(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  return val.startsWith('data:') ? '' : val;
+}
+
+function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
+  const p = props.profile || {};
+  const cleanProfile = {
+    fullName: p.fullName || p.heroName || 'Chandru Mohan',
+    displayName: p.displayName || '',
+    heroTitle: p.heroTitle || p.title || p.currentPosition || '',
+    heroSubtitle: p.heroSubtitle || p.subtitle || '',
+    shortTagline: p.shortTagline || '',
+    heroDescription: p.heroDescription || '',
+    shortBio: p.shortBio || '',
+    aboutDescription: p.aboutDescription || '',
+    biography: p.biography || '',
+    careerObjective: p.careerObjective || '',
+    experienceSummary: p.experienceSummary || '',
+    skillsSummary: p.skillsSummary || '',
+    location: p.location || '',
+    country: p.country || '',
+    email: p.email || 'chandrumohan550@gmail.com',
+    phone: p.phone || p.phoneNumber || '',
+    whatsapp: p.whatsapp || '',
+    availability: p.availability || p.availabilityStatus || p.statusBadgeText || '',
+    yearsExperience: p.yearsExperience || '',
+    currentCompany: p.currentCompany || '',
+    currentPosition: p.currentPosition || '',
+    highlightTags: Array.isArray(p.highlightTags) ? p.highlightTags.slice(0, 15) : [],
+    githubUrl: stripDataUrl(p.githubUrl),
+    linkedinUrl: stripDataUrl(p.linkedinUrl),
+    portfolioUrl: stripDataUrl(p.portfolioUrl || p.websiteUrl),
+    leetcodeUrl: stripDataUrl(p.leetcodeUrl),
+    hackerrankUrl: stripDataUrl(p.hackerrankUrl),
+    codechefUrl: stripDataUrl(p.codechefUrl),
+    codeforcesUrl: stripDataUrl(p.codeforcesUrl),
+  };
+
+  const cleanProjects = (props.projects || [])
+    .filter((proj) => proj && proj.isVisible !== false)
+    .slice(0, 50)
+    .map((proj) => ({
+      id: String(proj.id),
+      slug: proj.slug || '',
+      title: proj.title || '',
+      category: proj.category || '',
+      role: proj.role || '',
+      status: proj.status || '',
+      isFeatured: Boolean(proj.isFeatured),
+      startDate: proj.startDate || '',
+      endDate: proj.endDate || '',
+      description: proj.description || '',
+      shortDescription: (proj as any).shortDescription || '',
+      problemStatement: proj.problemStatement || '',
+      contributionSummary: proj.contributionSummary || '',
+      outcomeSummary: proj.outcomeSummary || '',
+      skills: Array.isArray(proj.skills) ? proj.skills.slice(0, 15) : [],
+      highlights: Array.isArray(proj.highlights) ? proj.highlights.slice(0, 6) : [],
+      metricsBadge: proj.metricsBadge || '',
+      liveUrl: stripDataUrl(proj.liveUrl),
+      githubUrl: stripDataUrl(proj.githubUrl),
+    }));
+
+  const cleanExperiences = (props.experiences || [])
+    .filter((e) => e && e.isVisible !== false)
+    .slice(0, 30)
+    .map((e) => ({
+      id: String(e.id),
+      role: e.role || '',
+      company: e.company || '',
+      employmentType: e.employmentType || '',
+      location: e.location || '',
+      locationType: e.locationType || '',
+      startDate: e.startDate || '',
+      endDate: e.endDate || '',
+      isCurrent: Boolean(e.isCurrent),
+      description: e.description || '',
+      skills: Array.isArray(e.skills) ? e.skills.slice(0, 12) : [],
+    }));
+
+  const cleanSkills = (props.skills || [])
+    .filter((s: any) => s && s.isVisible !== false)
+    .slice(0, 80)
+    .map((s) => ({
+      name: s.name || '',
+      category: s.category || '',
+      proficiency: s.proficiency || 0,
+    }));
+
+  const cleanTools = (props.tools || [])
+    .filter((t) => t && t.isVisible !== false)
+    .slice(0, 60)
+    .map((t) => ({
+      name: t.name || '',
+      category: t.category || '',
+      description: t.description || '',
+      yearsOfExperience: t.yearsOfExperience || '',
+    }));
+
+  const cleanEducation = (props.education || [])
+    .filter((ed) => ed && ed.isVisible !== false)
+    .slice(0, 20)
+    .map((ed) => ({
+      degree: ed.degree || '',
+      fieldOfStudy: ed.fieldOfStudy || '',
+      institution: ed.institution || '',
+      startDate: ed.startDate || '',
+      endDate: ed.endDate || '',
+      isCurrent: Boolean(ed.isCurrent),
+      grade: ed.grade || '',
+    }));
+
+  const cleanCertificates = (props.certificates || [])
+    .filter((c: any) => c && c.isVisible !== false)
+    .slice(0, 40)
+    .map((c: any) => ({
+      name: c.name || c.title || '',
+      issuingOrganization: c.issuingOrganization || c.issuer || c.organization || '',
+      issueDate: c.issueDate || c.year || '',
+      credentialId: c.credentialId || '',
+      credentialUrl: stripDataUrl(c.credentialUrl),
+    }));
+
+  const cleanAchievements = (props.achievements || [])
+    .filter((a: any) => a && a.isVisible !== false)
+    .slice(0, 40)
+    .map((a: any) => ({
+      title: a.title || '',
+      subtitle: a.subtitle || '',
+      organization: a.organization || a.issuer || '',
+      achievementDate: a.achievementDate || a.year || '',
+      position: a.position || '',
+      description: a.shortDescription || a.description || '',
+    }));
+
+  const cleanCodingProfiles = (props.codingProfiles || [])
+    .filter((cp: any) => cp && cp.isVisible !== false)
+    .slice(0, 20)
+    .map((cp: any) => ({
+      displayName: cp.displayName || cp.platformType || cp.platform || '',
+      username: cp.username || '',
+      rating: cp.rating || '',
+      rank: cp.rank || '',
+      problemsSolved: cp.problemsSolved || cp.solvedCount || '',
+      profileUrl: stripDataUrl(cp.profileUrl),
+    }));
+
+  const cleanArticles = (props.articles || [])
+    .filter((a) => a && a.isPublished !== false)
+    .slice(0, 30)
+    .map((a) => ({
+      title: a.title || '',
+      category: a.category || '',
+      excerpt: a.excerpt || '',
+      tags: Array.isArray(a.tags) ? a.tags.slice(0, 8) : [],
+      readTimeMinutes: a.readTimeMinutes || 0,
+      publishedAt: a.publishedAt || '',
+    }));
+
+  const cleanTestimonials = (props.testimonials || [])
+    .filter((t: any) => t && t.isVisible !== false)
+    .slice(0, 20)
+    .map((t: any) => ({
+      name: t.name || '',
+      role: t.role || '',
+      company: t.company || '',
+      rating: t.rating || 5,
+      testimonialText: t.testimonialText || t.quote || '',
+    }));
+
+  const cleanSocialLinks = (props.socialLinks || [])
+    .filter((s) => s && s.isVisible !== false)
+    .slice(0, 20)
+    .map((s) => ({
+      platform: s.platform || '',
+      profileUrl: stripDataUrl(s.profileUrl),
+      username: s.username || '',
+    }));
+
+  const cleanMetrics = (props.metrics || []).slice(0, 16).map((m) => ({
+    title: m.title || '',
+    value: m.value || '',
+    subtitle: m.subtitle || '',
+  }));
+
+  const cleanResume = props.activeResume
+    ? {
+        title: props.activeResume.title || 'Resume',
+        version: props.activeResume.version || '',
+        fileName: props.activeResume.fileName || '',
+      }
+    : null;
+
+  return {
+    profile: cleanProfile,
+    projects: cleanProjects,
+    experiences: cleanExperiences,
+    skills: cleanSkills,
+    tools: cleanTools,
+    education: cleanEducation,
+    certificates: cleanCertificates,
+    achievements: cleanAchievements,
+    codingProfiles: cleanCodingProfiles,
+    articles: cleanArticles,
+    testimonials: cleanTestimonials,
+    socialLinks: cleanSocialLinks,
+    portfolioMetrics: cleanMetrics,
+    activeResume: cleanResume,
+  };
+}
+
+function matchMentionedProjects(
+  replyText: string,
+  serverIds: string[] | undefined,
+  liveProjects: ProjectItem[]
+): ProjectItem[] {
+  if (!liveProjects.length) return [];
+  const found: ProjectItem[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (proj: ProjectItem | undefined) => {
+    if (!proj) return;
+    const key = String(proj.id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push(proj);
+  };
+
+  if (Array.isArray(serverIds)) {
+    for (const rawId of serverIds) {
+      const idStr = String(rawId || '').trim();
+      if (!idStr) continue;
+      const match =
+        liveProjects.find((p) => String(p.id) === idStr) ||
+        liveProjects.find((p) => (p.slug || '').toLowerCase() === idStr.toLowerCase());
+      pushUnique(match);
+    }
+  }
+
+  const replyLower = replyText.toLowerCase();
+  const titleMatches: Array<{ proj: ProjectItem; idx: number }> = [];
+  for (const proj of liveProjects) {
+    const title = (proj.title || '').trim();
+    if (title.length >= 3) {
+      const idx = replyLower.indexOf(title.toLowerCase());
+      if (idx !== -1) {
+        titleMatches.push({ proj, idx });
+      }
+    }
+  }
+  titleMatches.sort((a, b) => a.idx - b.idx);
+  for (const item of titleMatches) {
+    pushUnique(item.proj);
+  }
+
+  return found.slice(0, 6);
+}
+
+export default function AIPortfolioChat(props: AIPortfolioChatProps) {
+  const {
+    profile,
+    projects = [],
+    onSelectProject,
+    initialOpen = false,
+  } = props;
+
   const ownerName = profile?.fullName || profile?.heroName || 'Chandru Mohan';
   const ownerFirstName = ownerName.split(' ')[0] || 'Chandru';
   const ownerEmail = profile?.email || 'chandrumohan550@gmail.com';
@@ -38,14 +347,34 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
     {
       id: 'welcome-1',
       role: 'assistant',
-      content: `Hi! I'm **${ownerFirstName}'s AI Portfolio Assistant**.\n\nI stay live-synced with every section of this portfolio — including newly added **projects, skills, tools, articles, experience, education, certifications, achievements, coding profiles, testimonials, and resume**.\n\nWhat would you like to know?`,
+      content: `Hi! I'm **${ownerFirstName}'s AI Portfolio Assistant**.\n\nI'm grounded directly in this portfolio's live Firestore data — including every newly added **project, skill, tool, experience, education, certification, achievement, coding profile, article, and contact detail**.\n\nAsk me anything or click any project I recommend to jump straight to it!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      source: 'live_sync'
-    }
+      source: 'firestore',
+    },
   ]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const livePortfolioContext = useMemo(
+    () => buildCompactPortfolioContext(props),
+    [
+      props.profile,
+      props.projects,
+      props.experiences,
+      props.skills,
+      props.tools,
+      props.education,
+      props.certificates,
+      props.achievements,
+      props.codingProfiles,
+      props.articles,
+      props.testimonials,
+      props.socialLinks,
+      props.activeResume,
+      props.metrics,
+    ]
+  );
 
   // Auto-scroll chat to bottom
   const scrollToBottom = () => {
@@ -59,6 +388,20 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
     }
   }, [isOpen, messages]);
 
+  const handleOpenProjectFromChat = (project: ProjectItem) => {
+    if (onSelectProject) {
+      onSelectProject(project.id);
+    } else {
+      const cardEl =
+        document.getElementById(`project-${project.id}`) ||
+        document.getElementById('projects');
+      cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsOpen(false);
+    }
+  };
+
   const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend || inputQuery).trim();
     if (!query || isLoading) return;
@@ -67,7 +410,7 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
       id: `user-${Date.now()}`,
       role: 'user',
       content: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     const nextThread = messages.concat(userMessage);
@@ -77,10 +420,11 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
 
     try {
       const conversationHistory = nextThread
-        .filter(m => !m.id.startsWith('welcome-') && !m.id.startsWith('error-'))
-        .map(m => ({
+        .filter((m) => !m.id.startsWith('welcome-') && !m.id.startsWith('error-') && !m.isOfflineNotice)
+        .slice(-8)
+        .map((m) => ({
           role: m.role === 'user' ? 'user' : 'model',
-          content: m.content
+          content: m.content,
         }));
 
       const response = await fetch('/api/ai/portfolio-chat', {
@@ -89,32 +433,54 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
         cache: 'no-store',
         body: JSON.stringify({
           message: query,
-          messages: conversationHistory
-        })
+          messages: conversationHistory,
+          portfolioContext: livePortfolioContext,
+        }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
+      const data = await response.json().catch(() => null);
+
+      if (response.ok && data && typeof data.reply === 'string' && data.reply.trim()) {
+        const matchedProjects = matchMentionedProjects(
+          data.reply,
+          Array.isArray(data.mentionedProjectIds) ? data.mentionedProjectIds : undefined,
+          projects
+        );
+
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          content: data.reply || `I'd be glad to help! Feel free to reach out directly to ${ownerFirstName} at [${ownerEmail}](mailto:${ownerEmail}).`,
+          content: data.reply,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          source: data.source || 'gemini'
+          source: data.source || 'gemini',
+          mentionedProjectIds: matchedProjects.map((p) => String(p.id)),
         };
-        setMessages(prev => [...prev, assistantMessage]);
+        setMessages((prev) => [...prev, assistantMessage]);
       } else {
-        throw new Error('API response failed');
+        const serverMsg =
+          data && typeof data.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : `Ask ${ownerFirstName}'s AI is currently offline.`;
+        const offlineMessage: ChatMessage = {
+          id: `error-${Date.now()}`,
+          role: 'assistant',
+          content: `${serverMsg}\n\nYou can still browse all **${projects.length} live projects** on this page, open the **Command Console (Ctrl+K)**, or reach out directly at [${ownerEmail}](mailto:${ownerEmail}).`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          source: 'offline',
+          isOfflineNotice: true,
+        };
+        setMessages((prev) => [...prev, offlineMessage]);
       }
     } catch {
       const errorMessage: ChatMessage = {
         id: `error-${Date.now()}`,
         role: 'assistant',
-        content: `I couldn't reach the live portfolio server just now. Please try your question again in a moment, or reach out directly at [${ownerEmail}](mailto:${ownerEmail}).`,
+        content: `Ask ${ownerFirstName}'s AI is currently offline and couldn't reach the server.\n\nPlease try again in a moment, or reach out directly at [${ownerEmail}](mailto:${ownerEmail}).`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        source: 'retry'
+        source: 'offline',
+        isOfflineNotice: true,
       };
-      setMessages(prev => [...prev, errorMessage]);
+      setMessages((prev) => [...prev, errorMessage]);
     } finally {
       setIsLoading(false);
     }
@@ -125,14 +491,14 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
       {
         id: 'welcome-reset',
         role: 'assistant',
-        content: `Chat cleared! Ask me anything about **${ownerFirstName}'s** live projects, skills, articles, achievements, experience, or contact details.`,
+        content: `Chat cleared! Ask me anything about **${ownerFirstName}'s** ${projects.length} live projects, skills, experience, certifications, achievements, or contact details.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        source: 'live_sync'
-      }
+        source: 'firestore',
+      },
     ]);
   };
 
-  // Helper to format markdown (headings, numbered lists, bullet points, bold, code, links)
+  // Helper to format markdown (headings, numbered lists, bullet points, bold, code, safe links)
   const renderFormattedText = (text: string) => {
     const lines = text.split('\n');
     return (
@@ -182,11 +548,18 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
     const parts = str.split(/(\*\*.*?\*\*|\[.*?\]\(.*?\)|`.*?`)/g);
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**')) {
-        return <strong key={i} className="font-bold text-emerald-300">{part.slice(2, -2)}</strong>;
+        return (
+          <strong key={i} className="font-bold text-emerald-300">
+            {part.slice(2, -2)}
+          </strong>
+        );
       }
       if (part.startsWith('`') && part.endsWith('`')) {
         return (
-          <code key={i} className="bg-slate-900 border border-slate-800 text-emerald-300 font-mono text-[11px] px-1.5 py-0.5 rounded">
+          <code
+            key={i}
+            className="bg-slate-900 border border-slate-800 text-emerald-300 font-mono text-[11px] px-1.5 py-0.5 rounded"
+          >
             {part.slice(1, -1)}
           </code>
         );
@@ -194,6 +567,9 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
       if (part.startsWith('[') && part.includes('](') && part.endsWith(')')) {
         const linkText = part.substring(1, part.indexOf(']('));
         const url = part.substring(part.indexOf('](') + 2, part.length - 1);
+        if (!isSafeExternalUrl(url)) {
+          return <span key={i}>{linkText}</span>;
+        }
         return (
           <a
             key={i}
@@ -221,8 +597,8 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsOpen(!isOpen)}
           className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full border shadow-2xl backdrop-blur-xl transition-all duration-300 cursor-pointer ${
-            isOpen 
-              ? 'bg-slate-900 border-emerald-500/50 text-emerald-400 shadow-emerald-500/20 ring-2 ring-emerald-500/20' 
+            isOpen
+              ? 'bg-slate-900 border-emerald-500/50 text-emerald-400 shadow-emerald-500/20 ring-2 ring-emerald-500/20'
               : 'bg-gradient-to-r from-slate-950/90 via-slate-900/95 to-slate-950/90 hover:from-emerald-950/60 hover:to-slate-900/95 border-emerald-500/30 hover:border-emerald-400/60 text-slate-100 shadow-emerald-500/10'
           }`}
           aria-label={`Ask ${ownerFirstName}'s AI Career Assistant`}
@@ -233,7 +609,9 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
           </span>
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 animate-pulse shrink-0" />
           <span className="text-[11px] sm:text-xs font-mono font-bold tracking-wide whitespace-nowrap">
-            {isOpen ? 'Close' : (
+            {isOpen ? (
+              'Close'
+            ) : (
               <>
                 <span className="hidden sm:inline">Ask {ownerFirstName}&apos;s </span>AI
               </>
@@ -266,12 +644,12 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
                   <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
                     {ownerFirstName}&apos;s AI Assistant
                     <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[9px] font-mono px-1.5 py-0.5 rounded font-semibold">
-                      Live DB
+                      Live Firestore
                     </span>
                   </h3>
                   <p className="text-[10px] font-mono text-slate-400 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
-                    Synced with all portfolio sections
+                    {projects.length} live project{projects.length === 1 ? '' : 's'} synced
                   </p>
                 </div>
               </div>
@@ -300,6 +678,13 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
             <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs font-sans">
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
+                const linkedProjects =
+                  !isUser && Array.isArray(msg.mentionedProjectIds) && msg.mentionedProjectIds.length > 0
+                    ? msg.mentionedProjectIds
+                        .map((id) => projects.find((p) => String(p.id) === String(id)))
+                        .filter((p): p is ProjectItem => Boolean(p))
+                    : [];
+
                 return (
                   <motion.div
                     key={msg.id}
@@ -309,34 +694,76 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
                     className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
                   >
                     {/* Avatar */}
-                    <div className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center mt-0.5 border ${
-                      isUser 
-                        ? 'bg-slate-800 border-slate-700 text-slate-300' 
-                        : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                    }`}>
-                      {isUser ? <User className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <div
+                      className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center mt-0.5 border ${
+                        isUser
+                          ? 'bg-slate-800 border-slate-700 text-slate-300'
+                          : msg.isOfflineNotice
+                          ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                          : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                      }`}
+                    >
+                      {isUser ? (
+                        <User className="w-3.5 h-3.5" />
+                      ) : msg.isOfflineNotice ? (
+                        <AlertCircle className="w-3.5 h-3.5" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      )}
                     </div>
 
-                    {/* Message Bubble */}
-                    <div className={`max-w-[82%] rounded-2xl p-3.5 shadow-sm ${
-                      isUser 
-                        ? 'bg-gradient-to-tr from-emerald-600 to-emerald-500 text-slate-950 font-medium rounded-tr-none' 
-                        : 'bg-slate-900/90 border border-slate-800 text-slate-200 rounded-tl-none'
-                    }`}>
-                      {isUser ? (
-                        <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap">{msg.content}</p>
-                      ) : (
-                        renderFormattedText(msg.content)
-                      )}
-
-                      <div className={`mt-1.5 flex items-center gap-1.5 text-[9px] font-mono ${
-                        isUser ? 'text-emerald-950/70 justify-end' : 'text-slate-500 justify-start'
-                      }`}>
-                        <span>{msg.timestamp}</span>
-                        {!isUser && msg.source && (
-                          <span className="text-[8px] uppercase tracking-wider text-emerald-500/60">• {msg.source}</span>
+                    {/* Message Bubble + Clickable Live Project Cards */}
+                    <div className="max-w-[84%] space-y-2">
+                      <div
+                        className={`rounded-2xl p-3.5 shadow-sm ${
+                          isUser
+                            ? 'bg-gradient-to-tr from-emerald-600 to-emerald-500 text-slate-950 font-medium rounded-tr-none'
+                            : msg.isOfflineNotice
+                            ? 'bg-amber-950/30 border border-amber-500/30 text-amber-100 rounded-tl-none'
+                            : 'bg-slate-900/90 border border-slate-800 text-slate-200 rounded-tl-none'
+                        }`}
+                      >
+                        {isUser ? (
+                          <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                        ) : (
+                          renderFormattedText(msg.content)
                         )}
+
+                        <div
+                          className={`mt-1.5 flex items-center gap-1.5 text-[9px] font-mono ${
+                            isUser ? 'text-emerald-950/70 justify-end' : 'text-slate-500 justify-start'
+                          }`}
+                        >
+                          <span>{msg.timestamp}</span>
+                          {!isUser && msg.source && (
+                            <span
+                              className={`text-[8px] uppercase tracking-wider ${
+                                msg.isOfflineNotice ? 'text-amber-400/80' : 'text-emerald-500/60'
+                              }`}
+                            >
+                              • {msg.source}
+                            </span>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Clickable Project Jump Buttons for Mentioned Live Firestore Projects */}
+                      {linkedProjects.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pl-0.5">
+                          {linkedProjects.map((proj) => (
+                            <button
+                              key={proj.id}
+                              type="button"
+                              onClick={() => handleOpenProjectFromChat(proj)}
+                              className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/25 border border-emerald-500/35 hover:border-emerald-400/70 text-emerald-300 hover:text-emerald-200 text-[11px] font-mono font-semibold transition-all cursor-pointer text-left max-w-full"
+                              title={`Jump to & open ${proj.title}`}
+                            >
+                              <span className="truncate max-w-[210px]">{proj.title}</span>
+                              <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -354,7 +781,7 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce" style={{ animationDelay: '150ms' }} />
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
-                  <span className="text-[10px] font-mono text-slate-500 animate-pulse">Analyzing portfolio context...</span>
+                  <span className="text-[10px] font-mono text-slate-500 animate-pulse">Reading live Firestore context...</span>
                 </motion.div>
               )}
 
@@ -389,7 +816,7 @@ export default function AIPortfolioChat({ profile, initialOpen = false }: AIPort
                 type="text"
                 value={inputQuery}
                 onChange={(e) => setInputQuery(e.target.value)}
-                placeholder="Ask about projects, skills, or hiring..."
+                placeholder="Ask about live projects, skills, or hiring..."
                 disabled={isLoading}
                 className="flex-1 bg-slate-950 border border-slate-800 focus:border-emerald-500/50 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 outline-none transition focus:ring-1 focus:ring-emerald-500/20 font-sans"
               />

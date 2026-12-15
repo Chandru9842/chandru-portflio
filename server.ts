@@ -8384,96 +8384,367 @@ app.get(["/health", "/api/health"], (req, res) => {
     return reply;
   }
 
-  // POST /api/ai/portfolio-chat (Single authoritative real-time portfolio assistant endpoint)
+  // Sanitize & bound live Firestore portfolio context sent by the frontend
+  function sanitizePortfolioContextPayload(raw: any): any | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+    const cleanStr = (val: unknown, maxLen = 500): string => {
+      if (typeof val !== 'string') return '';
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.startsWith('data:')) return '';
+      return trimmed.length > maxLen ? trimmed.slice(0, maxLen) : trimmed;
+    };
+
+    const cleanStrArr = (val: unknown, maxItems = 15, maxLen = 120): string[] => {
+      if (!Array.isArray(val)) return [];
+      return val
+        .slice(0, maxItems)
+        .map((item) => cleanStr(item, maxLen))
+        .filter(Boolean);
+    };
+
+    const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
+    const profile = {
+      fullName: cleanStr(p.fullName, 120) || 'Chandru Mohan',
+      displayName: cleanStr(p.displayName, 120),
+      heroTitle: cleanStr(p.heroTitle, 200),
+      heroSubtitle: cleanStr(p.heroSubtitle, 240),
+      shortTagline: cleanStr(p.shortTagline, 240),
+      heroDescription: cleanStr(p.heroDescription, 600),
+      shortBio: cleanStr(p.shortBio, 600),
+      aboutDescription: cleanStr(p.aboutDescription, 1000),
+      biography: cleanStr(p.biography, 1200),
+      careerObjective: cleanStr(p.careerObjective, 500),
+      experienceSummary: cleanStr(p.experienceSummary, 500),
+      skillsSummary: cleanStr(p.skillsSummary, 500),
+      location: cleanStr(p.location, 120) || 'Bengaluru, India',
+      country: cleanStr(p.country, 80),
+      email: cleanStr(p.email, 160) || 'chandrumohan550@gmail.com',
+      phone: cleanStr(p.phone, 40),
+      whatsapp: cleanStr(p.whatsapp, 40),
+      availability: cleanStr(p.availability, 120),
+      yearsExperience: cleanStr(String(p.yearsExperience ?? ''), 40),
+      currentCompany: cleanStr(p.currentCompany, 120),
+      currentPosition: cleanStr(p.currentPosition, 160),
+      highlightTags: cleanStrArr(p.highlightTags, 15, 60),
+      githubUrl: cleanStr(p.githubUrl, 240),
+      linkedinUrl: cleanStr(p.linkedinUrl, 240),
+      portfolioUrl: cleanStr(p.portfolioUrl, 240),
+      leetcodeUrl: cleanStr(p.leetcodeUrl, 240),
+      hackerrankUrl: cleanStr(p.hackerrankUrl, 240),
+      codechefUrl: cleanStr(p.codechefUrl, 240),
+      codeforcesUrl: cleanStr(p.codeforcesUrl, 240),
+    };
+
+    const projects = Array.isArray(raw.projects)
+      ? raw.projects.slice(0, 50).map((proj: any, idx: number) => ({
+          id: cleanStr(String(proj?.id ?? idx + 1), 80),
+          slug: cleanStr(proj?.slug, 120),
+          title: cleanStr(proj?.title, 180),
+          category: cleanStr(proj?.category, 80),
+          role: cleanStr(proj?.role, 120),
+          status: cleanStr(proj?.status, 60),
+          isFeatured: Boolean(proj?.isFeatured),
+          isVisible: true,
+          startDate: cleanStr(proj?.startDate, 40),
+          endDate: cleanStr(proj?.endDate, 40),
+          description: cleanStr(proj?.description, 700),
+          shortDescription: cleanStr(proj?.shortDescription, 400),
+          longDescription: [
+            cleanStr(proj?.problemStatement, 400),
+            cleanStr(proj?.contributionSummary, 400),
+            cleanStr(proj?.outcomeSummary, 400),
+          ]
+            .filter(Boolean)
+            .join(' '),
+          skills: cleanStrArr(proj?.skills, 15, 60),
+          metrics: cleanStr(proj?.metricsBadge, 120),
+          liveUrl: cleanStr(proj?.liveUrl, 260),
+          githubUrl: cleanStr(proj?.githubUrl, 260),
+        })).filter((proj: any) => Boolean(proj.title))
+      : [];
+
+    const experiences = Array.isArray(raw.experiences)
+      ? raw.experiences.slice(0, 30).map((e: any) => ({
+          role: cleanStr(e?.role, 160),
+          company: cleanStr(e?.company, 160),
+          location: cleanStr(e?.location, 120),
+          startDate: cleanStr(e?.startDate, 40),
+          endDate: cleanStr(e?.endDate, 40),
+          isCurrent: Boolean(e?.isCurrent),
+          isVisible: true,
+          description: cleanStr(e?.description, 700),
+        })).filter((e: any) => Boolean(e.role || e.company))
+      : [];
+
+    const skills = Array.isArray(raw.skills)
+      ? raw.skills.slice(0, 80).map((s: any) => ({
+          name: cleanStr(s?.name, 80),
+          category: cleanStr(s?.category, 80),
+          proficiency: Number.isFinite(Number(s?.proficiency)) ? Math.min(100, Math.max(0, Number(s?.proficiency))) : 0,
+          isVisible: true,
+        })).filter((s: any) => Boolean(s.name))
+      : [];
+
+    const tools = Array.isArray(raw.tools)
+      ? raw.tools.slice(0, 60).map((t: any) => ({
+          name: cleanStr(t?.name, 80),
+          category: cleanStr(t?.category, 80),
+          description: cleanStr(t?.description, 240),
+          yearsOfExperience: cleanStr(String(t?.yearsOfExperience ?? ''), 20),
+          isVisible: true,
+        })).filter((t: any) => Boolean(t.name))
+      : [];
+
+    const education = Array.isArray(raw.education)
+      ? raw.education.slice(0, 20).map((ed: any) => ({
+          degree: cleanStr(ed?.degree, 160),
+          fieldOfStudy: cleanStr(ed?.fieldOfStudy, 160),
+          institution: cleanStr(ed?.institution, 200),
+          startDate: cleanStr(ed?.startDate, 40),
+          endDate: cleanStr(ed?.endDate, 40),
+          isCurrent: Boolean(ed?.isCurrent),
+          grade: cleanStr(ed?.grade, 60),
+          isVisible: true,
+        })).filter((ed: any) => Boolean(ed.degree || ed.institution))
+      : [];
+
+    const certificates = Array.isArray(raw.certificates)
+      ? raw.certificates.slice(0, 40).map((c: any) => ({
+          name: cleanStr(c?.name || c?.title, 180),
+          issuingOrganization: cleanStr(c?.issuingOrganization || c?.issuer, 160),
+          issueDate: cleanStr(c?.issueDate, 40),
+          credentialId: cleanStr(c?.credentialId, 100),
+          credentialUrl: cleanStr(c?.credentialUrl, 260),
+          isVisible: true,
+        })).filter((c: any) => Boolean(c.name))
+      : [];
+
+    const achievements = Array.isArray(raw.achievements)
+      ? raw.achievements.slice(0, 40).map((a: any) => ({
+          title: cleanStr(a?.title, 180),
+          subtitle: cleanStr(a?.subtitle, 160),
+          organization: cleanStr(a?.organization, 160),
+          achievementDate: cleanStr(a?.achievementDate, 40),
+          position: cleanStr(a?.position, 80),
+          description: cleanStr(a?.description, 500),
+          isVisible: true,
+        })).filter((a: any) => Boolean(a.title))
+      : [];
+
+    const codingProfiles = Array.isArray(raw.codingProfiles)
+      ? raw.codingProfiles.slice(0, 20).map((cp: any) => ({
+          displayName: cleanStr(cp?.displayName, 80),
+          username: cleanStr(cp?.username, 80),
+          rating: cleanStr(String(cp?.rating ?? ''), 40),
+          rank: cleanStr(String(cp?.rank ?? ''), 60),
+          problemsSolved: cleanStr(String(cp?.problemsSolved ?? ''), 40),
+          profileUrl: cleanStr(cp?.profileUrl, 260),
+          isVisible: true,
+        })).filter((cp: any) => Boolean(cp.displayName || cp.username))
+      : [];
+
+    const articles = Array.isArray(raw.articles)
+      ? raw.articles.slice(0, 30).map((a: any) => ({
+          title: cleanStr(a?.title, 180),
+          category: cleanStr(a?.category, 80),
+          excerpt: cleanStr(a?.excerpt, 400),
+          tags: cleanStrArr(a?.tags, 8, 40),
+          readTimeMinutes: Number.isFinite(Number(a?.readTimeMinutes)) ? Number(a?.readTimeMinutes) : 0,
+          publishedAt: cleanStr(a?.publishedAt, 40),
+          isPublished: true,
+        })).filter((a: any) => Boolean(a.title))
+      : [];
+
+    const testimonials = Array.isArray(raw.testimonials)
+      ? raw.testimonials.slice(0, 20).map((t: any) => ({
+          name: cleanStr(t?.name, 120),
+          role: cleanStr(t?.role, 120),
+          company: cleanStr(t?.company, 120),
+          rating: Number.isFinite(Number(t?.rating)) ? Math.min(5, Math.max(1, Number(t?.rating))) : 5,
+          testimonialText: cleanStr(t?.testimonialText, 500),
+          isVisible: true,
+        })).filter((t: any) => Boolean(t.name && t.testimonialText))
+      : [];
+
+    const socialLinks = Array.isArray(raw.socialLinks)
+      ? raw.socialLinks.slice(0, 20).map((s: any) => ({
+          platform: cleanStr(s?.platform, 60),
+          profileUrl: cleanStr(s?.profileUrl, 260),
+          username: cleanStr(s?.username, 80),
+          isVisible: true,
+        })).filter((s: any) => Boolean(s.platform && s.profileUrl))
+      : [];
+
+    const portfolioMetrics = Array.isArray(raw.portfolioMetrics)
+      ? raw.portfolioMetrics.slice(0, 16).map((m: any) => ({
+          title: cleanStr(m?.title, 100),
+          value: cleanStr(String(m?.value ?? ''), 60),
+          subtitle: cleanStr(m?.subtitle, 120),
+        })).filter((m: any) => Boolean(m.title && m.value))
+      : [];
+
+    const resumes = raw.activeResume && typeof raw.activeResume === 'object'
+      ? [{
+          title: cleanStr(raw.activeResume.title, 140) || 'Resume',
+          version: cleanStr(raw.activeResume.version, 40),
+          fileName: cleanStr(raw.activeResume.fileName, 140),
+          isActive: true,
+        }]
+      : [];
+
+    return {
+      profile,
+      projects,
+      experiences,
+      skills,
+      tools,
+      technologies: [],
+      articles,
+      education,
+      certificates,
+      achievements,
+      codingProfiles,
+      testimonials,
+      portfolioMetrics,
+      socialLinks,
+      resumes,
+    };
+  }
+
+  function extractMentionedProjectIds(replyText: string, projects: any[]): string[] {
+    if (!replyText || !Array.isArray(projects) || projects.length === 0) return [];
+    const lower = replyText.toLowerCase();
+    const hits: Array<{ id: string; index: number }> = [];
+    const seen = new Set<string>();
+
+    for (const p of projects) {
+      const id = String(p?.id ?? '').trim();
+      const title = String(p?.title ?? '').trim();
+      if (!id || seen.has(id)) continue;
+
+      let matchIdx = -1;
+      if (title.length >= 3) {
+        matchIdx = lower.indexOf(title.toLowerCase());
+      }
+      if (matchIdx === -1 && typeof p?.slug === 'string' && p.slug.trim().length >= 3) {
+        matchIdx = lower.indexOf(p.slug.trim().toLowerCase());
+      }
+      if (matchIdx !== -1) {
+        seen.add(id);
+        hits.push({ id, index: matchIdx });
+      }
+    }
+
+    hits.sort((a, b) => a.index - b.index);
+    return hits.slice(0, 6).map((h) => h.id);
+  }
+
+  // POST /api/ai/portfolio-chat (Grounded strictly in live Firestore portfolio state via server-side Gemini SDK)
   app.post("/api/ai/portfolio-chat", async (req, res) => {
     try {
-      const db = loadDatabase();
-      const { message, messages } = req.body || {};
-      const userQuery = (
+      const { message, messages, portfolioContext } = req.body || {};
+      const rawQuery =
         (typeof message === 'string' ? message : '') ||
-        (Array.isArray(messages) && messages.length > 0 ? String(messages[messages.length - 1]?.content || '') : '')
-      ).trim();
+        (Array.isArray(messages) && messages.length > 0 ? String(messages[messages.length - 1]?.content || '') : '');
+      const userQuery = rawQuery.trim().slice(0, 1500);
 
       if (!userQuery) {
         return res.status(400).json({ error: "Query message is required." });
       }
 
       const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(503).json({
+          status: "offline",
+          offline: true,
+          error: "Ask CHANDRU's AI is currently offline because the Gemini API key is not configured on the server.",
+        });
+      }
 
-      if (apiKey) {
-        try {
-          const ai = new GoogleGenAI({
-            apiKey,
-            httpOptions: {
-              headers: { 'User-Agent': 'aistudio-build' }
-            }
-          });
+      const liveContext = sanitizePortfolioContextPayload(portfolioContext);
+      if (!liveContext) {
+        return res.status(400).json({
+          status: "error",
+          error: "Live portfolio context is required so answers stay grounded in Firestore.",
+        });
+      }
 
-          const knowledgeContext = buildDynamicPortfolioKnowledgeBase(db);
-          const profile = db.profile || {};
-          const ownerName = profile.fullName || profile.heroName || 'Chandru Mohan';
-          const ownerEmail = profile.email || 'chandrumohan550@gmail.com';
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { 'User-Agent': 'aistudio-build' },
+        },
+      });
 
-          const systemInstruction = `You are ${ownerName}'s official AI Portfolio & Career Assistant.
-You answer questions from recruiters, hiring managers, clients, and visitors using ONLY the live real-time portfolio database snapshot below.
+      const knowledgeContext = buildDynamicPortfolioKnowledgeBase(liveContext);
+      const profile = liveContext.profile || {};
+      const ownerName = profile.fullName || 'Chandru Mohan';
+      const ownerEmail = profile.email || 'chandrumohan550@gmail.com';
+
+      const systemInstruction = `You are ${ownerName}'s official AI Portfolio & Career Assistant.
+You answer questions from recruiters, hiring managers, clients, and visitors using ONLY the live Firestore portfolio snapshot below.
 
 ${knowledgeContext}
 
 Strict Accuracy & Formatting Rules:
-1. Treat the LIVE PORTFOLIO DATABASE SNAPSHOT above as the 100% authoritative source of truth. Every newly added project, article, skill, tool, certificate, achievement, testimonial, coding profile, experience, education, resume, or profile edit is already inside that snapshot.
+1. Treat the LIVE PORTFOLIO DATABASE SNAPSHOT above as the 100% authoritative source of truth synced from Firestore. Every newly added project, skill, tool, experience, education, certification, achievement, coding profile, article, testimonial, or profile edit is already inside that snapshot.
 2. NEVER invent, hallucinate, or assume projects, companies, dates, phone numbers, URLs, or skills that are not present in the snapshot.
-3. If the visitor asks about a specific project, article, skill, tool, certification, achievement, experience, education, coding profile, testimonial, metric, resume, or contact detail, quote the exact live information from the snapshot (including all matching items, not just a subset).
-4. If something is not listed in the live snapshot, honestly say it is not listed in the portfolio yet and offer ${ownerEmail} for direct follow-up.
-5. Be concise, articulate, and recruiter-ready. Use clean markdown (bullet points, **bold** highlights, \`inline code\` for tech stack, and markdown links when URLs exist). Keep responses crisp (2–4 short paragraphs or a clean bulleted list).`;
+3. Whenever you mention or recommend any project from the snapshot, use its EXACT project title verbatim (e.g. **Project Title**) so the UI can attach a direct one-click card to open it.
+4. If the visitor asks to list projects or asks about a specific project, skill, tool, experience, education, certification, achievement, coding profile, article, testimonial, resume, or contact detail, quote the exact live information from the snapshot (including all matching live items).
+5. If something is not listed in the live snapshot, honestly say it is not listed in the portfolio yet and offer ${ownerEmail} for direct follow-up.
+6. Be concise, articulate, and recruiter-ready. Use clean markdown (bullet points, **bold** highlights, \`inline code\` for tech stack, and markdown links when URLs exist). Keep responses crisp (2-4 short paragraphs or a clean bulleted list).`;
 
-          // Build clean multi-turn conversation history starting with a user turn
-          const historyTurns: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-          if (Array.isArray(messages) && messages.length > 0) {
-            for (const m of messages.slice(-8)) {
-              const role = m?.role === 'user' ? 'user' : 'model';
-              const text = typeof m?.content === 'string' ? m.content.trim() : '';
-              if (!text) continue;
-              if (historyTurns.length === 0 && role !== 'user') continue;
-              if (historyTurns.length > 0 && historyTurns[historyTurns.length - 1].role === role) {
-                historyTurns[historyTurns.length - 1].parts[0].text += `\n${text}`;
-              } else {
-                historyTurns.push({ role, parts: [{ text }] });
-              }
-            }
+      // Build clean multi-turn conversation history starting with a user turn
+      const historyTurns: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+      if (Array.isArray(messages) && messages.length > 0) {
+        for (const m of messages.slice(-8)) {
+          const role = m?.role === 'user' ? 'user' : 'model';
+          const text = typeof m?.content === 'string' ? m.content.trim().slice(0, 1500) : '';
+          if (!text) continue;
+          if (historyTurns.length === 0 && role !== 'user') continue;
+          if (historyTurns.length > 0 && historyTurns[historyTurns.length - 1].role === role) {
+            historyTurns[historyTurns.length - 1].parts[0].text += `\n${text}`;
+          } else {
+            historyTurns.push({ role, parts: [{ text }] });
           }
-          if (historyTurns.length === 0 || historyTurns[historyTurns.length - 1].role !== 'user') {
-            historyTurns.push({ role: 'user', parts: [{ text: userQuery }] });
-          }
-
-          const response = await ai.models.generateContent({
-            model: "gemini-4-hydrogen",
-            contents: historyTurns,
-            config: {
-              systemInstruction,
-            }
-          });
-
-          if (response && response.text) {
-            return res.json({ status: "success", reply: response.text, source: "gemini" });
-          }
-        } catch (geminiErr: any) {
-          console.warn('[AI Chat] Gemini API call fallback to Live Knowledge Base:', geminiErr?.message || geminiErr);
         }
       }
-
-      // Live Database Knowledge Base Synthesizer (always reflects every live DB record)
-      const reply = synthesizePortfolioAnswer(userQuery, db);
-      res.json({ status: "success", reply, source: "live_portfolio_db" });
-
-    } catch (err: any) {
-      console.error('[AI Chat Error]:', err);
-      try {
-        const db = loadDatabase();
-        const fallbackReply = synthesizePortfolioAnswer("Tell me about Chandru", db);
-        res.json({ status: "success", reply: fallbackReply, source: "live_portfolio_db" });
-      } catch {
-        res.status(500).json({ error: "Failed to process chat query" });
+      if (historyTurns.length === 0 || historyTurns[historyTurns.length - 1].role !== 'user') {
+        historyTurns.push({ role: 'user', parts: [{ text: userQuery }] });
       }
+
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: historyTurns,
+        config: {
+          systemInstruction,
+        },
+      });
+
+      const replyText = response?.text?.trim() || '';
+      if (!replyText) {
+        return res.status(503).json({
+          status: "offline",
+          offline: true,
+          error: "Ask CHANDRU's AI did not receive a response from Gemini. Please try again in a moment.",
+        });
+      }
+
+      const mentionedProjectIds = extractMentionedProjectIds(replyText, liveContext.projects || []);
+      return res.json({
+        status: "success",
+        reply: replyText,
+        source: "gemini",
+        mentionedProjectIds,
+      });
+    } catch (err: any) {
+      console.error('[AI Chat Error]:', err?.message || err);
+      return res.status(503).json({
+        status: "offline",
+        offline: true,
+        error: "Ask CHANDRU's AI is temporarily offline. Please try again shortly.",
+      });
     }
   });
 

@@ -696,6 +696,7 @@ interface EditorialShowcaseViewProps {
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview?: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (proj: ProjectItem) => void;
   onLaunchDemo: (proj: ProjectItem) => void;
   onSelectTech?: (tech: string) => void;
@@ -720,10 +721,11 @@ const OutcomeCaseCard: React.FC<{
   idx: number;
   config: ProjectsShowcaseConfig;
   reduced: boolean;
+  isHighlighted?: boolean;
   onOpen: (proj: ProjectItem) => void;
   onLaunchDemo: (proj: ProjectItem) => void;
   onSelectTech?: (tech: string) => void;
-}> = ({ proj, idx, config, reduced, onOpen, onLaunchDemo, onSelectTech }) => {
+}> = ({ proj, idx, config, reduced, isHighlighted = false, onOpen, onLaunchDemo, onSelectTech }) => {
   const brief = useMemo(() => deriveProjectCaseBrief(proj), [proj]);
   const defaultTab = config.defaultCardTab === 'process' ? 'process' : 'ui';
   const [stageMode, setStageMode] = useState<'ui' | 'process'>(defaultTab);
@@ -741,6 +743,8 @@ const OutcomeCaseCard: React.FC<{
 
   return (
     <motion.article
+      id={`project-${proj.id}`}
+      data-project-slug={proj.slug || ''}
       initial={
         reduced || config.entranceMotion === 'none'
           ? { opacity: 1 }
@@ -753,7 +757,11 @@ const OutcomeCaseCard: React.FC<{
         delay: reduced ? 0 : Math.min(idx * (config.staggerMs / 1000), 0.35),
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group rounded-2xl bg-[#0a0f1d] border border-white/[0.09] hover:border-white/[0.18] transition-colors overflow-hidden shadow-[0_24px_60px_rgba(2,6,23,0.45)]"
+      className={`group scroll-mt-28 rounded-2xl bg-[#0a0f1d] border transition-all overflow-hidden shadow-[0_24px_60px_rgba(2,6,23,0.45)] ${
+        isHighlighted
+          ? 'border-emerald-400/90 ring-2 ring-emerald-400/75 shadow-[0_0_36px_rgba(16,185,129,0.28)]'
+          : 'border-white/[0.09] hover:border-white/[0.18]'
+      }`}
     >
       {/* Top Editorial Hairline Header — Metadata Left + Actions & Mode Switcher Right */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-7 py-3 border-b border-white/[0.08] bg-[#080c17]">
@@ -1102,6 +1110,7 @@ export const OutcomeFirstCasesView: React.FC<EditorialShowcaseViewProps> = ({
   config,
   reduced,
   compactPreview = false,
+  highlightedProjectId = null,
   onOpen,
   onLaunchDemo,
   onSelectTech,
@@ -1117,6 +1126,11 @@ export const OutcomeFirstCasesView: React.FC<EditorialShowcaseViewProps> = ({
           idx={idx}
           config={config}
           reduced={reduced}
+          isHighlighted={
+            highlightedProjectId !== null &&
+            highlightedProjectId !== undefined &&
+            String(proj.id) === String(highlightedProjectId)
+          }
           onOpen={onOpen}
           onLaunchDemo={onLaunchDemo}
           onSelectTech={onSelectTech}
@@ -1135,6 +1149,7 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
   config,
   reduced,
   compactPreview = false,
+  highlightedProjectId = null,
   onOpen,
   onLaunchDemo,
   onSelectTech,
@@ -1145,6 +1160,14 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
   useEffect(() => {
     setActiveIdx(0);
   }, [projects.length]);
+
+  useEffect(() => {
+    if (highlightedProjectId === null || highlightedProjectId === undefined) return;
+    const matchIdx = projects.findIndex((p) => String(p.id) === String(highlightedProjectId));
+    if (matchIdx >= 0) {
+      setActiveIdx(matchIdx);
+    }
+  }, [highlightedProjectId, projects]);
 
   // Sync pinned left brief with whichever visual board is centered on the right
   useEffect(() => {
@@ -1350,16 +1373,24 @@ export const SplitScreenStickyShowcaseView: React.FC<EditorialShowcaseViewProps>
         {(compactPreview ? projects.slice(0, 2) : projects).map((proj, idx) => {
           const brief = deriveProjectCaseBrief(proj);
           const isFocused = idx === safeIdx;
+          const isHighlighted =
+            highlightedProjectId !== null &&
+            highlightedProjectId !== undefined &&
+            String(proj.id) === String(highlightedProjectId);
           return (
             <section
               key={proj.id || proj.slug || idx}
+              id={`project-${proj.id}`}
+              data-project-slug={proj.slug || ''}
               ref={(el) => {
                 boardRefs.current[idx] = el;
               }}
               data-split-idx={idx}
               onMouseEnter={() => setActiveIdx(idx)}
-              className={`rounded-2xl border transition-colors overflow-hidden bg-[#0a0f1d] ${
-                isFocused
+              className={`scroll-mt-28 rounded-2xl border transition-all overflow-hidden bg-[#0a0f1d] ${
+                isHighlighted
+                  ? 'border-emerald-400/90 ring-2 ring-emerald-400/75 shadow-[0_0_36px_rgba(16,185,129,0.28)]'
+                  : isFocused
                   ? 'border-white/[0.22] shadow-[0_28px_70px_rgba(2,6,23,0.55)]'
                   : 'border-white/[0.08]'
               }`}

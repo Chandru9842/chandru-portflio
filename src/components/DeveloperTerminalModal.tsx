@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Terminal, X, Maximize2, Minimize2, 
   Check, Copy, Mail, AlertCircle, Sparkles, Move, Minus,
-  Cpu, Layers, Palette, Compass, Zap, Play
+  Cpu, Layers, Palette, Compass, Zap, Play, ArrowUpRight
 } from 'lucide-react';
 import {
   ProjectItem,
@@ -35,6 +35,8 @@ import {
   initialProfile
 } from '../data/cmsMockData';
 import { notifyCmsUpdate } from '../utils/notifyCmsSync';
+import { fetchAllPortfolioSectionsFromFirestore } from '../services/firestoreSectionsSync';
+import { fetchProfileFromFirestore } from '../services/firestoreProfileSync';
 
 export interface PortfolioStateMutation {
   type:
@@ -74,6 +76,7 @@ export interface DeveloperTerminalModalProps {
   profile?: any;
   currentRoute?: string;
   onNavigate?: (routeOrTab: string) => void;
+  onSelectProject?: (projectId: string | number) => void;
 }
 
 interface CommandHistoryItem {
@@ -95,6 +98,7 @@ const COMMAND_LIST = [
   'status',
   'whoami',
   'projects',
+  'project open',
   'project show',
   'project feature',
   'projects --featured',
@@ -527,7 +531,8 @@ export default function DeveloperTerminalModal({
   metrics: propMetrics,
   profile: propProfile,
   currentRoute,
-  onNavigate
+  onNavigate,
+  onSelectProject
 }: DeveloperTerminalModalProps) {
   const [inputVal, setInputVal] = useState('');
   const [history, setHistory] = useState<CommandHistoryItem[]>([]);
@@ -536,7 +541,7 @@ export default function DeveloperTerminalModal({
   const [windowMode, setWindowMode] = useState<'floating' | 'maximized' | 'minimized'>('floating');
   const [copied, setCopied] = useState(false);
 
-  // Live synchronized portfolio state across EVERY section
+  // Live synchronized portfolio state hydrated strictly from Firestore props
   const [liveProjects, setLiveProjects] = useState<ProjectItem[]>(propProjects ?? initialProjects);
   const [liveSkills, setLiveSkills] = useState<SkillItem[]>(propSkills ?? initialSkills);
   const [liveTools, setLiveTools] = useState<ToolItem[]>(propTools ?? initialTools);
@@ -560,7 +565,7 @@ export default function DeveloperTerminalModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const terminalEndRef = useRef<HTMLDivElement>(null);
 
-  // Keep console state synced whenever props update (including additions & deletions)
+  // Keep console state synced whenever live Firestore props update (including additions, edits & deletions)
   useEffect(() => { if (propProjects !== undefined) setLiveProjects(propProjects); }, [propProjects]);
   useEffect(() => { if (propSkills !== undefined) setLiveSkills(propSkills); }, [propSkills]);
   useEffect(() => { if (propTools !== undefined) setLiveTools(propTools); }, [propTools]);
@@ -578,44 +583,119 @@ export default function DeveloperTerminalModal({
     if (propProfile && Object.keys(propProfile).length > 0) setLiveProfile(propProfile);
   }, [propProfile]);
 
+  const jumpToProject = (project: ProjectItem) => {
+    if (onSelectProject) {
+      onSelectProject(project.id);
+    } else {
+      const cardEl = document.getElementById(`project-${project.id}`) || document.getElementById('projects');
+      cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    onClose();
+  };
+
+  // Live project instant filter for the Command Console input bar (matches newly added Firestore projects immediately)
+  const matchingQuickProjects = useMemo(() => {
+    const q = inputVal.trim().toLowerCase();
+    if (!q || q.length < 2) return [];
+    const normalized = q.replace(/^(search|find|project open|project show|open)\s+/, '').trim();
+    if (!normalized) return [];
+    return liveProjects
+      .filter((p) => {
+        const skillsStr = Array.isArray(p.skills) ? p.skills.join(' ') : '';
+        const haystack = `${p.title || ''} ${p.slug || ''} ${p.category || ''} ${p.description || ''} ${skillsStr}`.toLowerCase();
+        return haystack.includes(normalized);
+      })
+      .slice(0, 6);
+  }, [inputVal, liveProjects]);
+
   const fetchLivePortfolioSnapshot = async () => {
     try {
-      const r = await fetch(`/api/portfolio?t=${Date.now()}`, { cache: 'no-store' });
-      if (!r.ok) return null;
-      const data = await r.json();
-      if (!data) return null;
-      if (Array.isArray(data.projects)) setLiveProjects(data.projects);
-      if (Array.isArray(data.skills)) setLiveSkills(data.skills);
-      if (Array.isArray(data.tools)) setLiveTools(data.tools);
-      if (Array.isArray(data.articles)) setLiveArticles(data.articles);
-      if (Array.isArray(data.experiences)) setLiveExperiences(data.experiences);
-      if (Array.isArray(data.education)) setLiveEducation(data.education);
-      if (Array.isArray(data.certificates)) setLiveCertificates(data.certificates);
-      if (Array.isArray(data.achievements)) setLiveAchievements(data.achievements);
-      if (Array.isArray(data.codingProfiles)) setLiveCodingProfiles(data.codingProfiles);
-      if (Array.isArray(data.testimonials)) setLiveTestimonials(data.testimonials);
-      if (Array.isArray(data.socialLinks)) setLiveSocialLinks(data.socialLinks);
-      if (data.activeResume !== undefined) setLiveResume(data.activeResume);
-      if (Array.isArray(data.portfolioMetrics)) setLiveMetrics(data.portfolioMetrics);
-      if (data.profile && Object.keys(data.profile).length > 0) setLiveProfile(data.profile);
+      const [sectionsResult, remoteProfile] = await Promise.all([
+        fetchAllPortfolioSectionsFromFirestore(),
+        fetchProfileFromFirestore().catch(() => null),
+      ]);
+
+      const lists = sectionsResult.lists;
+      const summary = {
+        projects: liveProjects,
+        skills: liveSkills,
+        tools: liveTools,
+        articles: liveArticles,
+        experiences: liveExperiences,
+        education: liveEducation,
+        certificates: liveCertificates,
+        achievements: liveAchievements,
+        codingProfiles: liveCodingProfiles,
+        testimonials: liveTestimonials,
+      };
+
+      if (lists.projects?.exists) {
+        setLiveProjects(lists.projects.items as ProjectItem[]);
+        summary.projects = lists.projects.items as ProjectItem[];
+      }
+      if (lists.skills?.exists) {
+        setLiveSkills(lists.skills.items as SkillItem[]);
+        summary.skills = lists.skills.items as SkillItem[];
+      }
+      if (lists.tools?.exists) {
+        setLiveTools(lists.tools.items as ToolItem[]);
+        summary.tools = lists.tools.items as ToolItem[];
+      }
+      if (lists.articles?.exists) {
+        setLiveArticles(lists.articles.items as ArticleItem[]);
+        summary.articles = lists.articles.items as ArticleItem[];
+      }
+      if (lists.experience?.exists) {
+        setLiveExperiences(lists.experience.items as ExperienceItem[]);
+        summary.experiences = lists.experience.items as ExperienceItem[];
+      }
+      if (lists.education?.exists) {
+        setLiveEducation(lists.education.items as EducationItem[]);
+        summary.education = lists.education.items as EducationItem[];
+      }
+      if (lists.certificates?.exists) {
+        setLiveCertificates(lists.certificates.items as CertificateItem[]);
+        summary.certificates = lists.certificates.items as CertificateItem[];
+      }
+      if (lists.achievements?.exists) {
+        setLiveAchievements(lists.achievements.items as AchievementItem[]);
+        summary.achievements = lists.achievements.items as AchievementItem[];
+      }
+      if (lists.coding_profiles?.exists) {
+        setLiveCodingProfiles(lists.coding_profiles.items as CodingProfileItem[]);
+        summary.codingProfiles = lists.coding_profiles.items as CodingProfileItem[];
+      }
+      if (lists.testimonials?.exists) {
+        setLiveTestimonials(lists.testimonials.items as TestimonialItem[]);
+        summary.testimonials = lists.testimonials.items as TestimonialItem[];
+      }
+      if (sectionsResult.contact?.exists) {
+        const contactData = sectionsResult.contact.data;
+        if (Array.isArray(contactData.socialLinks)) setLiveSocialLinks(contactData.socialLinks as SocialLinkItem[]);
+        if (Array.isArray(contactData.portfolioMetrics)) setLiveMetrics(contactData.portfolioMetrics as PortfolioMetricItem[]);
+      }
+      if (remoteProfile && Object.keys(remoteProfile).length > 0) {
+        setLiveProfile((prev: any) => ({ ...prev, ...remoteProfile }));
+      }
+
       setLastSyncedAt(new Date().toLocaleTimeString());
-      return data;
+      return summary;
     } catch {
       return null;
     }
   };
 
-  // Auto-fetch fresh live database state on open AND whenever CMS updates occur in same or another tab
+  // Refresh from live Firestore on open AND whenever CMS updates occur in same or another tab
   useEffect(() => {
     if (!isOpen) return;
-    fetchLivePortfolioSnapshot();
+    void fetchLivePortfolioSnapshot();
 
     const handleCmsEvent = () => {
-      fetchLivePortfolioSnapshot();
+      void fetchLivePortfolioSnapshot();
     };
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'cms_update_timestamp') {
-        fetchLivePortfolioSnapshot();
+        void fetchLivePortfolioSnapshot();
       }
     };
     window.addEventListener('cms-data-updated', handleCmsEvent);
@@ -789,7 +869,7 @@ export default function DeveloperTerminalModal({
 
       case 'sync':
       case 'refresh': {
-        badgeText = 'LIVE SYNC';
+        badgeText = 'FIRESTORE SYNC';
         fetchLivePortfolioSnapshot().then((data) => {
           if (!data) return;
           setHistory(prev => [
@@ -802,7 +882,7 @@ export default function DeveloperTerminalModal({
               output: (
                 <div className="text-xs font-mono bg-slate-900/80 border border-emerald-500/30 px-3 py-2 rounded-xl space-y-1">
                   <p className="text-emerald-400 font-bold">
-                    ✓ Synced latest live database snapshot from /api/portfolio
+                    ✓ Synced latest live Firestore portfolio snapshot (portfolio_public/*)
                   </p>
                   <p className="text-[11px] text-slate-300">
                     Projects: <strong className="text-cyan-300">{data.projects?.length ?? 0}</strong> • Skills: <strong className="text-cyan-300">{data.skills?.length ?? 0}</strong> • Tools: <strong className="text-cyan-300">{data.tools?.length ?? 0}</strong> • Articles: <strong className="text-cyan-300">{data.articles?.length ?? 0}</strong> • Certs: <strong className="text-cyan-300">{data.certificates?.length ?? 0}</strong> • Achievements: <strong className="text-cyan-300">{data.achievements?.length ?? 0}</strong> • Testimonials: <strong className="text-cyan-300">{data.testimonials?.length ?? 0}</strong>
@@ -814,7 +894,7 @@ export default function DeveloperTerminalModal({
         });
         outputNode = (
           <p className="text-cyan-300 text-xs font-mono">
-            Fetching latest live portfolio records from backend database...
+            Fetching latest live portfolio records from Firestore...
           </p>
         );
         break;
@@ -832,12 +912,12 @@ export default function DeveloperTerminalModal({
           break;
         }
         const kw = keyword.toLowerCase();
-        const matches: Array<{ section: string; title: string; detail: string; cmd: string }> = [];
+        const matches: Array<{ section: string; title: string; detail: string; cmd: string; project?: ProjectItem }> = [];
 
         liveProjects.forEach(p => {
           const skillsStr = Array.isArray(p.skills) ? p.skills.join(' ') : '';
-          if (`${p.title} ${p.category || ''} ${p.description || ''} ${skillsStr}`.toLowerCase().includes(kw)) {
-            matches.push({ section: 'Project', title: p.title, detail: p.description || p.category || '', cmd: `project show ${p.id}` });
+          if (`${p.title} ${p.slug || ''} ${p.category || ''} ${p.description || ''} ${skillsStr}`.toLowerCase().includes(kw)) {
+            matches.push({ section: 'Project', title: p.title, detail: p.description || p.category || '', cmd: `project open ${p.id}`, project: p });
           }
         });
         liveSkills.forEach(s => {
@@ -904,12 +984,23 @@ export default function DeveloperTerminalModal({
                 <button
                   key={`${m.section}-${i}`}
                   type="button"
-                  onClick={() => handleCommandExecution(m.cmd)}
+                  onClick={() => {
+                    if (m.project) {
+                      jumpToProject(m.project);
+                    } else {
+                      handleCommandExecution(m.cmd);
+                    }
+                  }}
                   className="w-full text-left bg-slate-900/70 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/40 p-2 rounded-xl transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-cyan-300 font-bold">{m.title}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">{m.section}</span>
+                    <span className="text-cyan-300 font-bold flex items-center gap-1.5">
+                      <span>{m.title}</span>
+                      {m.project && <ArrowUpRight className="w-3 h-3 text-emerald-400 shrink-0" />}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      {m.project ? 'Open Project ↗' : m.section}
+                    </span>
                   </div>
                   {m.detail && <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">{m.detail}</p>}
                 </button>
@@ -1135,11 +1226,33 @@ export default function DeveloperTerminalModal({
       }
 
       case 'project': {
+        if (subCmd === 'open' || subCmd === 'goto' || subCmd === 'launch') {
+          const targetQuery = restArgs.trim().toLowerCase();
+          const targetProject = liveProjects.find(
+            (p, idx) =>
+              String(p.id) === targetQuery ||
+              (p.slug || '').toLowerCase() === targetQuery ||
+              String(idx + 1) === targetQuery ||
+              p.title.toLowerCase().includes(targetQuery)
+          );
+          if (!targetQuery || !targetProject) {
+            outputNode = (
+              <p className="text-amber-300 text-xs font-mono">
+                Usage: <span className="text-white font-bold">project open &lt;id or name&gt;</span>. Run <span className="text-emerald-300 font-bold">projects</span> to see all {liveProjects.length} live projects.
+              </p>
+            );
+            break;
+          }
+          setInputVal('');
+          jumpToProject(targetProject);
+          return;
+        }
         if (subCmd === 'show' || subCmd === 'info' || subCmd === 'view') {
           const targetQuery = restArgs.trim().toLowerCase();
           const targetProject = liveProjects.find(
             (p, idx) =>
               String(p.id) === targetQuery ||
+              (p.slug || '').toLowerCase() === targetQuery ||
               String(idx + 1) === targetQuery ||
               p.title.toLowerCase().includes(targetQuery)
           );
@@ -1171,7 +1284,15 @@ export default function DeveloperTerminalModal({
                   ))}
                 </div>
               )}
-              <div className="flex flex-wrap gap-3 pt-1 text-[11px]">
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => jumpToProject(targetProject)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                >
+                  <span>Open Project Modal</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
                 {targetProject.liveUrl && (
                   <a href={targetProject.liveUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline font-bold">
                     Live Demo ↗
@@ -1867,22 +1988,30 @@ export default function DeveloperTerminalModal({
             </div>
             <div className="space-y-2">
               {displayProjects.map((p, idx) => (
-                <div key={p.id} className="bg-slate-900/60 border border-slate-800 p-2.5 rounded-xl">
+                <div key={p.id} className="bg-slate-900/60 border border-slate-800 hover:border-emerald-500/35 p-2.5 rounded-xl transition">
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => handleCommandExecution(`project show ${p.id}`)}
-                      className="text-cyan-300 hover:text-emerald-300 font-bold text-xs text-left cursor-pointer transition"
+                      onClick={() => jumpToProject(p)}
+                      className="text-cyan-300 hover:text-emerald-300 font-bold text-xs text-left cursor-pointer transition inline-flex items-center gap-1.5"
                     >
-                      #{idx + 1} {p.title} {p.isFeatured ? <span className="text-amber-300 text-[10px]">★ Featured</span> : ''}
+                      <span>#{idx + 1} {p.title} {p.isFeatured ? <span className="text-amber-300 text-[10px]">★ Featured</span> : ''}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     </button>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleCommandExecution(`project toggle ${p.id}`)}
-                        className="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 border border-slate-700 cursor-pointer transition"
+                        onClick={() => jumpToProject(p)}
+                        className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold cursor-pointer transition"
                       >
-                        {p.isFeatured ? 'Unfeature' : 'Feature'}
+                        Open ↗
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCommandExecution(`project show ${p.id}`)}
+                        className="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer transition"
+                      >
+                        Details
                       </button>
                       <span className="text-[10px] text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded font-mono">
                         {p.category || 'Production'}
@@ -2034,13 +2163,63 @@ export default function DeveloperTerminalModal({
         setInputVal('');
         return;
 
-      default:
+      default: {
+        // Check if the user typed a live project title, slug, or tech stack keyword directly
+        const queryLower = trimmed.toLowerCase();
+        const directProjectMatches = liveProjects.filter((p) => {
+          const skillsStr = Array.isArray(p.skills) ? p.skills.join(' ') : '';
+          return `${p.title || ''} ${p.slug || ''} ${p.category || ''} ${skillsStr}`
+            .toLowerCase()
+            .includes(queryLower);
+        });
+
+        if (directProjectMatches.length === 1) {
+          setInputVal('');
+          jumpToProject(directProjectMatches[0]);
+          return;
+        }
+
+        if (directProjectMatches.length > 1) {
+          badgeText = `${directProjectMatches.length} PROJECTS`;
+          outputNode = (
+            <div className="space-y-2 text-xs font-mono py-1">
+              <p className="text-emerald-400 font-bold uppercase tracking-wider text-[11px]">
+                Matching Live Projects ({directProjectMatches.length}) — click to open:
+              </p>
+              <div className="space-y-1.5">
+                {directProjectMatches.map((proj) => (
+                  <button
+                    key={proj.id}
+                    type="button"
+                    onClick={() => jumpToProject(proj)}
+                    className="w-full text-left bg-slate-900/70 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/40 p-2 rounded-xl transition cursor-pointer flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-cyan-300 font-bold block truncate">{proj.title}</span>
+                      {Array.isArray(proj.skills) && proj.skills.length > 0 && (
+                        <span className="text-[10px] text-slate-400 truncate block">
+                          {proj.skills.slice(0, 5).join(' · ')}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                      Open ↗
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+          break;
+        }
+
         outputNode = (
           <p className="text-red-400 font-mono text-xs">
-            zsh: command not found: <span className="text-slate-200 font-bold">{trimmed}</span>. Type <span className="text-emerald-300 font-bold">help</span> or <span className="text-cyan-300 font-bold">state</span> to interact with portfolio state.
+            zsh: command not found: <span className="text-slate-200 font-bold">{trimmed}</span>. Type <span className="text-emerald-300 font-bold">projects</span>, <span className="text-cyan-300 font-bold">search &lt;keyword&gt;</span>, or <span className="text-emerald-300 font-bold">help</span>.
           </p>
         );
         break;
+      }
     }
 
     setHistory(prev => [
@@ -2269,6 +2448,39 @@ export default function DeveloperTerminalModal({
                 </div>
               ))}
 
+              {/* Instant Live Firestore Project Matches (click to scroll & open modal immediately) */}
+              {matchingQuickProjects.length > 0 && (
+                <div className="mt-2 p-2 rounded-xl bg-slate-900/90 border border-emerald-500/30 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-emerald-400 font-bold uppercase tracking-wider px-1">
+                    <span>Live Projects ({matchingQuickProjects.length} match{matchingQuickProjects.length === 1 ? '' : 'es'})</span>
+                    <span className="text-slate-400 normal-case font-normal">Click to jump &amp; open</span>
+                  </div>
+                  <div className="space-y-1">
+                    {matchingQuickProjects.map((proj) => (
+                      <button
+                        key={proj.id}
+                        type="button"
+                        onClick={() => jumpToProject(proj)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950/90 hover:bg-emerald-500/15 border border-slate-800 hover:border-emerald-500/40 flex items-center justify-between gap-2 transition cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-cyan-300 font-bold text-xs block truncate">{proj.title}</span>
+                          {Array.isArray(proj.skills) && proj.skills.length > 0 && (
+                            <span className="text-[10px] text-slate-400 block truncate">
+                              {proj.skills.slice(0, 4).join(' · ')}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold inline-flex items-center gap-1 shrink-0">
+                          <span>Open</span>
+                          <ArrowUpRight className="w-3 h-3" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Active Command Input Line */}
               <div className="flex items-center gap-2 pt-1">
                 <span className="text-emerald-400 font-bold shrink-0">chandru@console</span>
@@ -2283,7 +2495,7 @@ export default function DeveloperTerminalModal({
                   onKeyDown={handleKeyDown}
                   className="flex-1 bg-transparent border-none outline-none text-emerald-300 font-mono text-xs caret-emerald-400"
                   autoFocus
-                  placeholder="Run CLI command ('state', 'theme cyan', 'badge set ...', 'project feature 1', 'help')..."
+                  placeholder="Type a project name, tech stack, or CLI command ('projects', 'search', 'whoami', 'help')..."
                 />
               </div>
 

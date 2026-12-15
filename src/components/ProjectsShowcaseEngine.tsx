@@ -32,6 +32,7 @@ interface ProjectsShowcaseEngineProps {
   projects: ProjectItem[];
   showcaseConfig?: Partial<ProjectsShowcaseConfig> | null;
   carouselConfig?: Partial<CircularCarouselConfig> | null;
+  highlightedProjectId?: string | number | null;
   onOpenProjectModal: (project: ProjectItem) => void;
   onSelectTechTag: (tag: string) => void;
   trackProjectView?: (slug: string, title: string) => void | Promise<void>;
@@ -201,9 +202,10 @@ const StickyDepthDeckView: React.FC<{
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (p: ProjectItem) => void;
   onSelectTech: (t: string) => void;
-}> = ({ projects, config, reduced, compactPreview, onOpen, onSelectTech }) => {
+}> = ({ projects, config, reduced, compactPreview, highlightedProjectId = null, onOpen, onSelectTech }) => {
   const duration = getMotionDuration(config.motionSpeed);
   const entrance = getEntranceVariants(config.entranceMotion, reduced);
   const list = compactPreview ? projects.slice(0, 3) : projects;
@@ -213,10 +215,16 @@ const StickyDepthDeckView: React.FC<{
       {list.map((proj, idx) => {
         const skills = getProjectSkills(proj);
         const topOffset = compactPreview ? 12 + idx * 14 : 96 + Math.min(idx, 4) * 20;
+        const isHighlighted =
+          highlightedProjectId !== null &&
+          highlightedProjectId !== undefined &&
+          String(proj.id) === String(highlightedProjectId);
 
         return (
           <motion.article
             key={proj.id || idx}
+            id={`project-${proj.id}`}
+            data-project-slug={proj.slug || ''}
             initial={entrance.initial}
             whileInView={entrance.animate}
             viewport={{ once: true, amount: 0.15 }}
@@ -225,6 +233,7 @@ const StickyDepthDeckView: React.FC<{
               delay: reduced ? 0 : Math.min(idx * (config.staggerMs / 1000), 0.32),
               ease: SMOOTH_EASE,
             }}
+            className="scroll-mt-28"
             style={
               !compactPreview
                 ? {
@@ -238,7 +247,11 @@ const StickyDepthDeckView: React.FC<{
             <MagneticTiltSurface
               enabled={!reduced}
               hoverPhysics={config.hoverPhysics}
-              className="group rounded-2xl bg-[#0a0e18] border border-white/[0.09] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+              className={`group rounded-2xl bg-[#0a0e18] border shadow-[0_24px_60px_rgba(0,0,0,0.65)] ${
+                isHighlighted
+                  ? 'border-emerald-400/90 ring-2 ring-emerald-400/75 shadow-[0_0_36px_rgba(16,185,129,0.28)]'
+                  : 'border-white/[0.09]'
+              }`}
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
                 {/* Visual Artwork Side */}
@@ -366,13 +379,20 @@ const EditorialHoverIndexView: React.FC<{
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (p: ProjectItem) => void;
   onSelectTech: (t: string) => void;
-}> = ({ projects, config, reduced, compactPreview, onOpen, onSelectTech }) => {
+}> = ({ projects, config, reduced, compactPreview, highlightedProjectId = null, onOpen, onSelectTech }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [pointerShift, setPointerShift] = useState({ x: 0, y: 0 });
   const duration = getMotionDuration(config.motionSpeed);
   const entrance = getEntranceVariants(config.entranceMotion, reduced);
+
+  useEffect(() => {
+    if (highlightedProjectId === null || highlightedProjectId === undefined) return;
+    const matchIdx = projects.findIndex((p) => String(p.id) === String(highlightedProjectId));
+    if (matchIdx >= 0) setActiveIdx(matchIdx);
+  }, [highlightedProjectId, projects]);
 
   const safeIdx = Math.min(activeIdx, Math.max(0, projects.length - 1));
   const activeProj = projects[safeIdx] || projects[0];
@@ -392,9 +412,15 @@ const EditorialHoverIndexView: React.FC<{
       <div className="lg:col-span-7 divide-y divide-white/[0.08] border-y border-white/[0.08]">
         {projects.map((proj, idx) => {
           const isActive = idx === safeIdx;
+          const isHighlighted =
+            highlightedProjectId !== null &&
+            highlightedProjectId !== undefined &&
+            String(proj.id) === String(highlightedProjectId);
           return (
             <motion.div
               key={proj.id || idx}
+              id={`project-${proj.id}`}
+              data-project-slug={proj.slug || ''}
               initial={entrance.initial}
               whileInView={entrance.animate}
               viewport={{ once: true, amount: 0.1 }}
@@ -415,8 +441,12 @@ const EditorialHoverIndexView: React.FC<{
                   onOpen(proj);
                 }
               }}
-              className={`group py-5 sm:py-6 px-3 sm:px-4 flex items-center justify-between gap-4 cursor-pointer transition-colors duration-200 outline-none focus-visible:bg-white/[0.04] ${
-                isActive ? 'bg-white/[0.03]' : 'hover:bg-white/[0.02]'
+              className={`group scroll-mt-28 py-5 sm:py-6 px-3 sm:px-4 flex items-center justify-between gap-4 cursor-pointer transition-all duration-200 outline-none focus-visible:bg-white/[0.04] ${
+                isHighlighted
+                  ? 'bg-emerald-500/10 ring-1 ring-emerald-400/75 rounded-xl'
+                  : isActive
+                  ? 'bg-white/[0.03]'
+                  : 'hover:bg-white/[0.02]'
               }`}
             >
               <div className="flex items-baseline gap-4 sm:gap-6 min-w-0">
@@ -567,14 +597,22 @@ const KineticAccordionView: React.FC<{
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (p: ProjectItem) => void;
   onSelectTech: (t: string) => void;
-}> = ({ projects, config, reduced, compactPreview, onOpen, onSelectTech }) => {
+}> = ({ projects, config, reduced, compactPreview, highlightedProjectId = null, onOpen, onSelectTech }) => {
   const visibleSlice = useMemo(
     () => projects.slice(0, compactPreview ? 5 : 7),
     [projects, compactPreview]
   );
   const [expandedIdx, setExpandedIdx] = useState(0);
+
+  useEffect(() => {
+    if (highlightedProjectId === null || highlightedProjectId === undefined) return;
+    const matchIdx = visibleSlice.findIndex((p) => String(p.id) === String(highlightedProjectId));
+    if (matchIdx >= 0) setExpandedIdx(matchIdx);
+  }, [highlightedProjectId, visibleSlice]);
+
   const safeIdx = Math.min(expandedIdx, Math.max(0, visibleSlice.length - 1));
   const duration = getMotionDuration(config.motionSpeed);
 
@@ -587,11 +625,17 @@ const KineticAccordionView: React.FC<{
       >
         {visibleSlice.map((proj, idx) => {
           const isExpanded = idx === safeIdx;
+          const isHighlighted =
+            highlightedProjectId !== null &&
+            highlightedProjectId !== undefined &&
+            String(proj.id) === String(highlightedProjectId);
           const skills = getProjectSkills(proj);
 
           return (
             <motion.div
               key={proj.id || idx}
+              id={`project-${proj.id}`}
+              data-project-slug={proj.slug || ''}
               layout={!reduced}
               onMouseEnter={() => setExpandedIdx(idx)}
               onClick={() => {
@@ -609,8 +653,10 @@ const KineticAccordionView: React.FC<{
                 flexGrow: isExpanded ? 4.2 : 1,
                 flexBasis: '0%',
               }}
-              className={`group relative rounded-2xl overflow-hidden border cursor-pointer transition-colors duration-300 min-h-[110px] lg:min-h-0 ${
-                isExpanded
+              className={`group scroll-mt-28 relative rounded-2xl overflow-hidden border cursor-pointer transition-all duration-300 min-h-[110px] lg:min-h-0 ${
+                isHighlighted
+                  ? 'border-emerald-400/90 ring-2 ring-emerald-400/75 bg-[#0b101c] min-h-[340px]'
+                  : isExpanded
                   ? 'border-white/[0.2] bg-[#0b101c] min-h-[340px]'
                   : 'border-white/[0.08] bg-[#080b13] hover:border-white/[0.15]'
               }`}
@@ -742,9 +788,10 @@ const MagneticBentoView: React.FC<{
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (p: ProjectItem) => void;
   onSelectTech: (t: string) => void;
-}> = ({ projects, config, reduced, compactPreview, onOpen, onSelectTech }) => {
+}> = ({ projects, config, reduced, compactPreview, highlightedProjectId = null, onOpen, onSelectTech }) => {
   const duration = getMotionDuration(config.motionSpeed);
   const entrance = getEntranceVariants(config.entranceMotion, reduced);
   const list = compactPreview ? projects.slice(0, 4) : projects;
@@ -759,10 +806,16 @@ const MagneticBentoView: React.FC<{
           ? 'md:col-span-2 lg:col-span-4'
           : 'md:col-span-1 lg:col-span-4';
         const skills = getProjectSkills(proj);
+        const isHighlighted =
+          highlightedProjectId !== null &&
+          highlightedProjectId !== undefined &&
+          String(proj.id) === String(highlightedProjectId);
 
         return (
           <motion.article
             key={proj.id || idx}
+            id={`project-${proj.id}`}
+            data-project-slug={proj.slug || ''}
             initial={entrance.initial}
             whileInView={entrance.animate}
             viewport={{ once: true, amount: 0.12 }}
@@ -771,13 +824,17 @@ const MagneticBentoView: React.FC<{
               delay: reduced ? 0 : Math.min(idx * (config.staggerMs / 1000), 0.36),
               ease: SMOOTH_EASE,
             }}
-            className={`${spanClass} flex`}
+            className={`${spanClass} flex scroll-mt-28`}
           >
             <MagneticTiltSurface
               enabled={!reduced}
               hoverPhysics={config.hoverPhysics}
               onClick={() => onOpen(proj)}
-              className="group w-full rounded-2xl bg-[#0a0e18] border border-white/[0.08] flex flex-col justify-between cursor-pointer"
+              className={`group w-full rounded-2xl bg-[#0a0e18] border flex flex-col justify-between cursor-pointer ${
+                isHighlighted
+                  ? 'border-emerald-400/90 ring-2 ring-emerald-400/75 shadow-[0_0_36px_rgba(16,185,129,0.28)]'
+                  : 'border-white/[0.08]'
+              }`}
             >
               {/* Artwork */}
               <div
@@ -893,13 +950,23 @@ const CinemaSplitStageView: React.FC<{
   config: ProjectsShowcaseConfig;
   reduced: boolean;
   compactPreview: boolean;
+  highlightedProjectId?: string | number | null;
   onOpen: (p: ProjectItem) => void;
   onSelectTech: (t: string) => void;
-}> = ({ projects, config, reduced, compactPreview, onOpen, onSelectTech }) => {
+}> = ({ projects, config, reduced, compactPreview, highlightedProjectId = null, onOpen, onSelectTech }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isPlaying, setIsPlaying] = useState(true);
   const duration = getMotionDuration(config.motionSpeed);
+
+  useEffect(() => {
+    if (highlightedProjectId === null || highlightedProjectId === undefined) return;
+    const matchIdx = projects.findIndex((p) => String(p.id) === String(highlightedProjectId));
+    if (matchIdx >= 0) {
+      setIsPlaying(false);
+      setActiveIdx(matchIdx);
+    }
+  }, [highlightedProjectId, projects]);
 
   const safeIdx = Math.min(activeIdx, Math.max(0, projects.length - 1));
   const activeProj = projects[safeIdx] || projects[0];
@@ -923,8 +990,12 @@ const CinemaSplitStageView: React.FC<{
   if (!activeProj) return null;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl bg-[#0a0e18] border border-white/[0.09] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+    <div id={`project-${activeProj.id}`} className="space-y-4 scroll-mt-28">
+      <div className={`rounded-2xl bg-[#0a0e18] border overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.6)] transition-all ${
+        highlightedProjectId !== null && highlightedProjectId !== undefined && String(activeProj.id) === String(highlightedProjectId)
+          ? 'border-emerald-400/90 ring-2 ring-emerald-400/75'
+          : 'border-white/[0.09]'
+      }`}>
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left: Cinema Media Frame with Directional Clip-Slide */}
           <div
@@ -1134,6 +1205,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
   projects,
   showcaseConfig,
   carouselConfig,
+  highlightedProjectId = null,
   onOpenProjectModal,
   onSelectTechTag,
   trackProjectView,
@@ -1214,6 +1286,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onLaunchDemo={handleLaunchDemo}
             onSelectTech={onSelectTechTag}
@@ -1226,6 +1299,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onLaunchDemo={handleLaunchDemo}
             onSelectTech={onSelectTechTag}
@@ -1249,6 +1323,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onSelectTech={onSelectTechTag}
           />
@@ -1260,6 +1335,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onSelectTech={onSelectTechTag}
           />
@@ -1271,6 +1347,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onSelectTech={onSelectTechTag}
           />
@@ -1282,6 +1359,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onSelectTech={onSelectTechTag}
           />
@@ -1293,6 +1371,7 @@ const ProjectsShowcaseEngine: React.FC<ProjectsShowcaseEngineProps> = ({
             config={sanitized}
             reduced={prefersReducedMotion}
             compactPreview={compactPreview}
+            highlightedProjectId={highlightedProjectId}
             onOpen={handleOpenProject}
             onSelectTech={onSelectTechTag}
           />
