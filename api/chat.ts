@@ -313,7 +313,30 @@ function extractMentionedProjectIds(replyText: string, projects: Array<Record<st
   }
 
   hits.sort((a, b) => a.index - b.index);
-  return hits.slice(0, 6).map((h) => h.id);
+  return hits.slice(0, 15).map((h) => h.id);
+}
+
+function serializeBoundedPortfolioJson(liveContext: SanitizedPortfolioContext): string {
+  const full = JSON.stringify(liveContext);
+  if (full.length <= 90000) return full;
+
+  // Preserve profile and ALL projects intact while trimming secondary prose fields if needed
+  const compact: SanitizedPortfolioContext = {
+    ...liveContext,
+    articles: liveContext.articles.slice(0, 15).map((a) => ({
+      title: a.title,
+      category: a.category,
+      tags: a.tags,
+      publishedAt: a.publishedAt,
+    })),
+    testimonials: liveContext.testimonials.slice(0, 10).map((t) => ({
+      name: t.name,
+      role: t.role,
+      company: t.company,
+      rating: t.rating,
+    })),
+  };
+  return JSON.stringify(compact);
 }
 
 export async function handlePortfolioChatRequest(body: any): Promise<{
@@ -338,7 +361,7 @@ export async function handlePortfolioChatRequest(body: any): Promise<{
       };
     }
 
-    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
     if (!apiKey) {
       return {
         status: 503,
@@ -363,15 +386,14 @@ export async function handlePortfolioChatRequest(body: any): Promise<{
 
     const ownerName = liveContext.profile.fullName || 'Chandru Mohan';
     const ownerEmail = liveContext.contact.email || liveContext.profile.email || 'chandrumohan550@gmail.com';
-
-    // Serialize compact live Firestore JSON strictly within safe prompt bounds
-    let serializedPortfolioJson = JSON.stringify(liveContext);
-    if (serializedPortfolioJson.length > 90000) {
-      serializedPortfolioJson = serializedPortfolioJson.slice(0, 90000);
-    }
+    const liveProjectTitles = liveContext.projects.map((p) => p.title).filter(Boolean);
+    const serializedPortfolioJson = serializeBoundedPortfolioJson(liveContext);
 
     const systemInstruction = `You are ${ownerName}'s official AI Portfolio & Career Assistant.
 You answer questions from recruiters, hiring managers, clients, and visitors STRICTLY and EXCLUSIVELY from the live Firestore portfolio JSON below (synced from database ai-studio-chandrudev-fba7ae6f-6676-4785-9018-51e02c6e1104).
+
+LIVE PROJECTS INDEX (${liveProjectTitles.length} live projects in Firestore):
+${liveProjectTitles.length > 0 ? liveProjectTitles.map((t, i) => `${i + 1}. ${t}`).join('\n') : '(No projects currently stored in live Firestore payload)'}
 
 LIVE FIRESTORE PORTFOLIO JSON:
 ${serializedPortfolioJson}
@@ -380,9 +402,9 @@ Strict Grounding & Formatting Rules:
 1. Treat the JSON above as your ONLY source of truth. Every live profile field, project, work experience, skill, tool, education entry, certificate, achievement, coding profile, article, testimonial, resume, and contact detail is already inside that JSON.
 2. NEVER invent, guess, or fabricate projects, metrics, dates, companies, roles, skills, or URLs that are not present in the JSON above.
 3. Whenever you mention or recommend any project from "projects", write its EXACT "title" verbatim (for example **Exact Project Title**) so the UI can attach a direct one-click button that opens that project.
-4. If the visitor asks to list projects or asks about any specific section (projects, experience, skills, tools, education, certificates, achievements, coding profiles, articles, or contact), quote the exact live items present in the JSON above.
+4. If the visitor asks to list all live projects, list EVERY SINGLE project from LIVE PROJECTS INDEX above with its exact title, short overview, tech stack (\`skills\`), and live/GitHub links when present.
 5. If a requested detail is not present in the JSON (or if a section array is currently empty), state honestly that it is not listed in the live portfolio yet and share ${ownerEmail} for direct follow-up.
-6. Be concise, accurate, and recruiter-ready. Use clean markdown (bullet points, **bold** highlights, \`inline code\` for tech stack, and markdown links for URLs present in the JSON). Keep responses crisp (2-4 short paragraphs or a clean bulleted list).`;
+6. Be concise, accurate, and recruiter-ready. Use clean markdown (bullet points, **bold** highlights, \`inline code\` for tech stack, and markdown links for URLs present in the JSON).`;
 
     const historyTurns: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
     if (Array.isArray(messages) && messages.length > 0) {
@@ -476,6 +498,9 @@ export default async function handler(req: any, res: any) {
   }
 
   let parsedBody = req.body;
+  if (Buffer.isBuffer(parsedBody)) {
+    parsedBody = parsedBody.toString('utf8');
+  }
   if (typeof parsedBody === 'string') {
     try {
       parsedBody = JSON.parse(parsedBody);

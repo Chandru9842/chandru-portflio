@@ -15,6 +15,7 @@ import {
   compareExperiencesChronologically,
   isExperienceCurrent,
 } from '../utils/experienceDates';
+import { fetchSectionListFromFirestore } from '../services/firestoreSectionsSync';
 import type {
   ProjectItem,
   SkillItem,
@@ -122,7 +123,7 @@ function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
   };
 
   const cleanProjects = (props.projects || [])
-    .filter((proj) => proj && proj.isVisible !== false)
+    .filter((proj) => proj && proj.isVisible !== false && (proj as any).visibility !== false)
     .slice(0, 50)
     .map((proj) => ({
       id: String(proj.id),
@@ -351,16 +352,19 @@ function matchMentionedProjects(
     pushUnique(item.proj);
   }
 
-  return found.slice(0, 6);
+  return found.slice(0, 15);
 }
 
 export default function AIPortfolioChat(props: AIPortfolioChatProps) {
   const {
     profile,
-    projects = [],
+    projects: propProjects = [],
     onSelectProject,
     initialOpen = false,
   } = props;
+
+  const [fallbackProjects, setFallbackProjects] = useState<ProjectItem[]>([]);
+  const projects = propProjects.length > 0 ? propProjects : fallbackProjects;
 
   const ownerName = profile?.fullName || profile?.heroName || 'Chandru Mohan';
   const ownerFirstName = ownerName.split(' ')[0] || 'Chandru';
@@ -383,10 +387,10 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const livePortfolioContext = useMemo(
-    () => buildCompactPortfolioContext(props),
+    () => buildCompactPortfolioContext({ ...props, projects }),
     [
       props.profile,
-      props.projects,
+      projects,
       props.experiences,
       props.skills,
       props.tools,
@@ -454,6 +458,21 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
           content: m.content,
         }));
 
+      let activeProjects = projects;
+      let contextPayload = livePortfolioContext;
+      if (activeProjects.length === 0) {
+        try {
+          const snap = await fetchSectionListFromFirestore<ProjectItem>('projects');
+          if (snap.exists && Array.isArray(snap.items) && snap.items.length > 0) {
+            activeProjects = snap.items;
+            setFallbackProjects(snap.items);
+            contextPayload = buildCompactPortfolioContext({ ...props, projects: snap.items });
+          }
+        } catch {
+          // Proceed with current hydrated context if on-demand refresh fails
+        }
+      }
+
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -461,7 +480,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
         body: JSON.stringify({
           message: query,
           messages: conversationHistory,
-          portfolioContext: livePortfolioContext,
+          portfolioContext: contextPayload,
         }),
       });
 
@@ -471,7 +490,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
         const matchedProjects = matchMentionedProjects(
           data.reply,
           Array.isArray(data.mentionedProjectIds) ? data.mentionedProjectIds : undefined,
-          projects
+          activeProjects
         );
 
         const assistantMessage: ChatMessage = {
@@ -491,7 +510,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
         const offlineMessage: ChatMessage = {
           id: `error-${Date.now()}`,
           role: 'assistant',
-          content: `${serverMsg}\n\nYou can still browse all **${projects.length} live projects** on this page, open the **Command Console (Ctrl+K)**, or reach out directly at [${ownerEmail}](mailto:${ownerEmail}).`,
+          content: `${serverMsg}\n\nYou can still browse all **${activeProjects.length} live projects** on this page, open the **Command Console (Ctrl+K)**, or reach out directly at [${ownerEmail}](mailto:${ownerEmail}).`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           source: 'offline',
           isOfflineNotice: true,
