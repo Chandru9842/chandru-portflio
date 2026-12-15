@@ -1,3 +1,5 @@
+import { GoogleGenAI } from '@google/genai';
+
 interface ChatTurnInput {
   role?: string;
   content?: string;
@@ -21,16 +23,81 @@ interface SanitizedPortfolioContext {
   activeResume: Record<string, any> | null;
 }
 
-const GEMINI_REST_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-const GEMINI_TIMEOUT_MS = 25000;
+const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
+const GEMINI_TIMEOUT_MS = 22000;
+const MAX_ATTEMPTS_PER_MODEL = 2;
 
 function cleanApiKey(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw
     .trim()
     .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/[\r\n\t\s]+/g, '')
     .trim();
+}
+
+function parseGeminiErrorDetails(err: any): {
+  httpStatus: number;
+  statusCode: string;
+  rawMessage: string;
+} {
+  let httpStatus = Number(err?.status ?? err?.statusCode ?? err?.code ?? 0) || 0;
+  let statusCode = typeof err?.error?.status === 'string' ? err.error.status : '';
+  let rawMessage = typeof err?.message === 'string' ? err.message : '';
+
+  // @google/genai sometimes embeds the JSON error body inside err.message
+  if (rawMessage.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawMessage);
+      if (parsed?.error) {
+        if (!httpStatus && parsed.error.code) httpStatus = Number(parsed.error.code) || 0;
+        if (!statusCode && parsed.error.status) statusCode = String(parsed.error.status);
+        if (parsed.error.message) rawMessage = String(parsed.error.message);
+      }
+    } catch {
+      // Keep rawMessage
+    }
+  }
+
+  return { httpStatus, statusCode, rawMessage };
+}
+
+function isInvalidKeyError(httpStatus: number, statusCode: string, rawMessage: string): boolean {
+  const upper = `${statusCode} ${rawMessage}`.toUpperCase();
+  return (
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    upper.includes('API_KEY_INVALID') ||
+    upper.includes('API KEY NOT VALID') ||
+    upper.includes('PERMISSION_DENIED') ||
+    upper.includes('API KEY EXPIRED') ||
+    upper.includes('UNAUTHENTICATED')
+  );
+}
+
+function isRateLimitError(httpStatus: number, statusCode: string, rawMessage: string): boolean {
+  const upper = `${statusCode} ${rawMessage}`.toUpperCase();
+  return httpStatus === 429 || upper.includes('RESOURCE_EXHAUSTED') || upper.includes('QUOTA');
+}
+
+function isModelUnavailableOrRetryable(httpStatus: number, statusCode: string, rawMessage: string): boolean {
+  const upper = `${statusCode} ${rawMessage}`.toUpperCase();
+  return (
+    httpStatus === 404 ||
+    httpStatus === 500 ||
+    httpStatus === 502 ||
+    httpStatus === 503 ||
+    httpStatus === 504 ||
+    upper.includes('NOT_FOUND') ||
+    upper.includes('UNAVAILABLE') ||
+    upper.includes('OVERLOADED') ||
+    upper.includes('HIGH DEMAND') ||
+    upper.includes('DEADLINE_EXCEEDED')
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function cleanStr(val: unknown, maxLen = 500): string {
@@ -357,20 +424,6 @@ function serializeBoundedPortfolioJson(liveContext: SanitizedPortfolioContext): 
   return JSON.stringify(compact);
 }
 
-function extractGeminiRestReply(data: any): string {
-  const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
-  for (const candidate of candidates) {
-    const parts = candidate?.content?.parts;
-    if (!Array.isArray(parts)) continue;
-    const text = parts
-      .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
-      .filter(Boolean)
-      .join('\n')
-      .trim();
-    if (text) return text;
-  }
-  return '';
-}
 
 export async function handlePortfolioChatRequest(body: any): Promise<{
   status: number;
@@ -457,59 +510,124 @@ Strict Grounding & Formatting Rules:
       historyTurns.push({ role: 'user', parts: [{ text: userQuery }] });
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-
-    let upstreamRes: Response;
-    try {
-      upstreamRes = await fetch(GEMINI_REST_URL, {
-        method: 'POST',
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
         headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
           'User-Agent': 'aistudio-build',
         },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: historyTurns,
-        }),
-        signal: controller.signal,
-      });
-    } finally {
-      clearTimeout(timeoutId);
+        timeout: GEMINI_TIMEOUT_MS,
+      },
+    });
+
+    let replyText = '';
+    let lastErrorInfo: { httpStatus: number; statusCode: string; rawMessage: string } | null = null;
+
+    outerLoop: for (let i = 0; i < GEMINI_MODELS.length; i++) {
+      const model = GEMINI_MODELS[i];
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS_PER_MODEL; attempt++) {
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: historyTurns,
+            config: {
+              systemInstruction,
+            },
+          });
+          const candidateText = (response.text ?? '').trim();
+          if (candidateText) {
+            replyText = candidateText;
+            break outerLoop;
+          }
+        } catch (err: any) {
+          const details = parseGeminiErrorDetails(err);
+          lastErrorInfo = details;
+
+          // Do not retry if the API key itself is invalid/unauthorized or quota is exhausted
+          if (isInvalidKeyError(details.httpStatus, details.statusCode, details.rawMessage)) {
+            console.error(
+              `[POST /api/chat] Gemini authentication failed (HTTP ${details.httpStatus || 'ERR'} ${details.statusCode || ''})`
+            );
+            return {
+              status: 503,
+              body: {
+                status: 'offline',
+                offline: true,
+                error:
+                  "Ask CHANDRU's AI could not authenticate with Gemini (API key rejected or restricted). Please check GEMINI_API_KEY in Vercel Environment Variables or Settings > Secrets.",
+              },
+            };
+          }
+
+          if (isRateLimitError(details.httpStatus, details.statusCode, details.rawMessage)) {
+            console.error(
+              `[POST /api/chat] Gemini rate/quota limit reached (HTTP ${details.httpStatus || 429} ${details.statusCode || ''})`
+            );
+            return {
+              status: 429,
+              body: {
+                status: 'offline',
+                offline: true,
+                error:
+                  "Ask CHANDRU's AI hit a Gemini rate/quota limit (HTTP 429). Please wait a few seconds and try again, or verify your API key's quota.",
+              },
+            };
+          }
+
+          const retryable = isModelUnavailableOrRetryable(
+            details.httpStatus,
+            details.statusCode,
+            details.rawMessage
+          );
+
+          // Immediately move to fallback model on 404 NOT_FOUND
+          if (details.httpStatus === 404 || details.statusCode.toUpperCase().includes('NOT_FOUND')) {
+            console.warn(
+              `[POST /api/chat] Model "${model}" unavailable (404), trying fallback model.`
+            );
+            break;
+          }
+
+          // Exponential backoff on transient 503/5xx overload before retrying or falling back
+          if (retryable && attempt < MAX_ATTEMPTS_PER_MODEL) {
+            console.warn(
+              `[POST /api/chat] Transient error on "${model}" (HTTP ${details.httpStatus || 'ERR'} ${details.statusCode || ''}), retrying...`
+            );
+            await sleep(500 * attempt);
+            continue;
+          }
+
+          if (retryable && i < GEMINI_MODELS.length - 1) {
+            console.warn(
+              `[POST /api/chat] Model "${model}" temporarily overloaded (HTTP ${details.httpStatus || 'ERR'}), switching to fallback model.`
+            );
+            await sleep(300);
+            break;
+          }
+
+          break;
+        }
+      }
     }
 
-    const upstreamJson = await upstreamRes.json().catch(() => null);
-
-    if (!upstreamRes.ok) {
-      const upstreamStatus = upstreamRes.status;
-      console.error(`[POST /api/chat] Gemini REST error HTTP ${upstreamStatus}`);
-      const errorMsg =
-        upstreamStatus === 401 || upstreamStatus === 403
-          ? "Ask CHANDRU's AI could not authenticate with Gemini. Please verify GEMINI_API_KEY in Vercel environment variables."
-          : upstreamStatus === 429
-          ? "Ask CHANDRU's AI hit a temporary Gemini rate limit. Please try again in a few seconds."
-          : "Ask CHANDRU's AI is temporarily unable to reach Gemini. Please try again shortly.";
-      return {
-        status: 503,
-        body: {
-          status: 'offline',
-          offline: true,
-          error: errorMsg,
-        },
-      };
-    }
-
-    const replyText = extractGeminiRestReply(upstreamJson);
     if (!replyText) {
+      const diagTag = lastErrorInfo
+        ? [
+            lastErrorInfo.httpStatus ? `HTTP ${lastErrorInfo.httpStatus}` : '',
+            lastErrorInfo.statusCode || '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
+      console.error(`[POST /api/chat] All Gemini model attempts failed (${diagTag || 'unknown error'})`);
       return {
         status: 503,
         body: {
           status: 'offline',
           offline: true,
-          error: "Ask CHANDRU's AI did not receive a response from Gemini. Please try again in a moment.",
+          error: diagTag
+            ? `Ask CHANDRU's AI could not complete the Gemini request (${diagTag}). Please try again shortly.`
+            : "Ask CHANDRU's AI is temporarily unable to reach Gemini. Please try again shortly.",
         },
       };
     }

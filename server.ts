@@ -7073,15 +7073,27 @@ app.get(["/health", "/api/health"], (req, res) => {
         userPrompt += `\nExisting Text to Polish:\n"""\n${existingText}\n"""`;
       }
 
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: userPrompt,
-        config: {
-          systemInstruction,
-        }
-      });
+      let resultText = "";
+      try {
+        const response = await ai.models.generateContent({
+          model: "gemini-4-hydrogen",
+          contents: userPrompt,
+          config: {
+            systemInstruction,
+          }
+        });
+        resultText = response.text || "";
+      } catch (primaryErr: any) {
+        const fallbackRes = await ai.models.generateContent({
+          model: "gemini-3.5-flash-lite",
+          contents: userPrompt,
+          config: {
+            systemInstruction,
+          }
+        });
+        resultText = fallbackRes.text || "";
+      }
 
-      const resultText = response.text || "";
       res.json({ status: "success", result: resultText });
     } catch (err: any) {
       console.error("AI Generation Endpoint Error:", err);
