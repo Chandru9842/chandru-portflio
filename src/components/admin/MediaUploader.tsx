@@ -127,8 +127,8 @@ export default function MediaUploader({
             assetType === 'favicon'
               ? 128
               : assetType === 'profile' || assetType === 'hero-avatar' || assetType === 'footer' || assetType === 'about' || assetType === 'website-logo'
-              ? 640
-              : 1440;
+              ? 960
+              : 1600;
           let targetW = img.width || maxDim;
           let targetH = img.height || maxDim;
           if (targetW > maxDim || targetH > maxDim) {
@@ -149,8 +149,10 @@ export default function MediaUploader({
             resolve(rawDataUrl);
             return;
           }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, targetW, targetH);
-          const webpUrl = canvas.toDataURL('image/webp', 0.86);
+          const webpUrl = canvas.toDataURL('image/webp', 0.88);
           if (webpUrl && webpUrl.startsWith('data:image/webp') && webpUrl.length < rawDataUrl.length) {
             const origBytes = file.size || Math.round((rawDataUrl.length * 3) / 4);
             const compBytes = Math.round((webpUrl.length * 3) / 4);

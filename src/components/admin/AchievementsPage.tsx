@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { AchievementItem } from '../../data/cmsMockData';
 import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
+import { optimizeHighResImageFile } from '../../utils/highResImageUpload';
 
 interface AchievementsPageProps {
   achievements: AchievementItem[];
@@ -1363,25 +1364,40 @@ function AchievementsMediaUploader({ currentUrl, onUploaded, onCleared, aspectRa
 
     try {
       setProgress(30);
-      const reader = new FileReader();
+      let resultUrl: string;
+      if (!cropCenter) {
+        const optimized = await optimizeHighResImageFile(file, {
+          maxLongestSide: 1600,
+          quality: Math.max(quality, 0.88),
+          maxBytes: 440 * 1024,
+        });
+        const savedPercent = Math.max(
+          0,
+          Math.round(((optimized.originalKb - optimized.compressedKb) / Math.max(optimized.originalKb, 1)) * 100)
+        );
+        setCompressionStats({
+          originalKb: optimized.originalKb,
+          compressedKb: optimized.compressedKb,
+          savedPercent,
+        });
+        resultUrl = optimized.dataUrl;
+      } else {
+        const reader = new FileReader();
+        resultUrl = await new Promise<string>((resolve, reject) => {
+          reader.onerror = () => reject(new Error('Failed to read image file.'));
+          reader.onload = (event) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Failed to load image element.'));
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const w = img.naturalWidth || img.width;
+              const h = img.naturalHeight || img.height;
 
-      const resultUrl = await new Promise<string>((resolve, reject) => {
-        reader.onerror = () => reject(new Error('Failed to read image file.'));
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('Failed to load image element.'));
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            let w = img.width;
-            let h = img.height;
+              let sourceX = 0;
+              let sourceY = 0;
+              let sourceWidth = w;
+              let sourceHeight = h;
 
-            // Apply Cropping aspect ratio logic if required
-            let sourceX = 0;
-            let sourceY = 0;
-            let sourceWidth = w;
-            let sourceHeight = h;
-
-            if (cropCenter) {
               if (aspectRatio === '16:9') {
                 const targetRatio = 16 / 9;
                 if (w / h > targetRatio) {
@@ -1392,7 +1408,6 @@ function AchievementsMediaUploader({ currentUrl, onUploaded, onCleared, aspectRa
                   sourceY = (h - sourceHeight) / 2;
                 }
               } else if (aspectRatio === '1:1') {
-                const targetRatio = 1;
                 if (w > h) {
                   sourceWidth = h;
                   sourceX = (w - h) / 2;
@@ -1401,50 +1416,48 @@ function AchievementsMediaUploader({ currentUrl, onUploaded, onCleared, aspectRa
                   sourceY = (h - w) / 2;
                 }
               }
-            }
 
-            // Bound canvas output dimensions
-            const maxDimension = aspectRatio === '16:9' ? 800 : 400;
-            if (aspectRatio === '16:9') {
-              canvas.width = maxDimension;
-              canvas.height = Math.round(maxDimension * (9 / 16));
-            } else {
-              canvas.width = maxDimension;
-              canvas.height = maxDimension;
-            }
+              const longestSource = Math.max(sourceWidth, sourceHeight);
+              const scale = longestSource > 1600 ? 1600 / longestSource : 1;
+              canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+              canvas.height = Math.max(1, Math.round(sourceHeight * scale));
 
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.imageSmoothingEnabled = true;
-              ctx.imageSmoothingQuality = 'high';
-              ctx.drawImage(
-                img,
-                sourceX, sourceY, sourceWidth, sourceHeight, // crop bounds
-                0, 0, canvas.width, canvas.height // output bounds
-              );
-              
-              // Compress to JPEG with customizable slider quality
-              const compressed = canvas.toDataURL('image/jpeg', quality);
-              
-              const originalKb = Math.round(file.size / 1024);
-              const compressedKb = Math.round((compressed.length * 0.75) / 1024);
-              const savedPercent = Math.max(0, Math.round(((originalKb - compressedKb) / originalKb) * 100));
+              const ctx = canvas.getContext('2d');
+              if (ctx) {
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(
+                  img,
+                  sourceX, sourceY, sourceWidth, sourceHeight,
+                  0, 0, canvas.width, canvas.height
+                );
 
-              setCompressionStats({
-                originalKb,
-                compressedKb,
-                savedPercent
-              });
+                const exportQ = Math.max(quality, 0.88);
+                let compressed = canvas.toDataURL('image/webp', exportQ);
+                if (!compressed.startsWith('data:image/webp')) {
+                  compressed = canvas.toDataURL('image/jpeg', exportQ);
+                }
 
-              resolve(compressed);
-            } else {
-              resolve(event.target?.result as string);
-            }
+                const originalKb = Math.max(1, Math.round(file.size / 1024));
+                const compressedKb = Math.max(1, Math.round((compressed.length * 0.75) / 1024));
+                const savedPercent = Math.max(0, Math.round(((originalKb - compressedKb) / originalKb) * 100));
+
+                setCompressionStats({
+                  originalKb,
+                  compressedKb,
+                  savedPercent
+                });
+
+                resolve(compressed);
+              } else {
+                resolve(event.target?.result as string);
+              }
+            };
+            img.src = event.target?.result as string;
           };
-          img.src = event.target?.result as string;
-        };
-        reader.readAsDataURL(file);
-      });
+          reader.readAsDataURL(file);
+        });
+      }
 
       setProgress(80);
       setTimeout(() => {

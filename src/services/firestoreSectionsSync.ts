@@ -104,8 +104,8 @@ export function sanitizeForFirestoreSection(value: unknown, depth = 0): unknown 
 
   if (typeof value === 'string') {
     if (value.startsWith('data:')) {
-      // Protect Firestore 1MB document limit against huge uncompressed inline images inside lists
-      if (value.length > 160000) {
+      // Allow high-clarity ~250-450 KB WebP/JPEG certificate & project images while protecting Firestore's 1 MiB ceiling
+      if (value.length > 620000) {
         return '';
       }
       return value;
@@ -166,24 +166,35 @@ function estimatePayloadBytes(payload: unknown): number {
 }
 
 function stripLargeDataUrlsIfOversized(items: Record<string, unknown>[]): Record<string, unknown>[] {
-  if (estimatePayloadBytes(items) < 850000) {
+  if (estimatePayloadBytes(items) < 940000) {
     return items;
   }
-  const strip = (val: unknown): unknown => {
-    if (typeof val === 'string' && val.startsWith('data:') && val.length > 35000) {
-      return '';
-    }
-    if (Array.isArray(val)) return val.map(strip);
-    if (val && typeof val === 'object') {
-      const next: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
-        next[k] = strip(v);
+  const stripOverThreshold = (list: Record<string, unknown>[], threshold: number): Record<string, unknown>[] => {
+    const strip = (val: unknown): unknown => {
+      if (typeof val === 'string' && val.startsWith('data:') && val.length > threshold) {
+        return '';
       }
-      return next;
-    }
-    return val;
+      if (Array.isArray(val)) return val.map(strip);
+      if (val && typeof val === 'object') {
+        const next: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+          next[k] = strip(v);
+        }
+        return next;
+      }
+      return val;
+    };
+    return list.map((item) => strip(item) as Record<string, unknown>);
   };
-  return items.map((item) => strip(item) as Record<string, unknown>);
+
+  let trimmed = stripOverThreshold(items, 420000);
+  if (estimatePayloadBytes(trimmed) >= 940000) {
+    trimmed = stripOverThreshold(trimmed, 180000);
+  }
+  if (estimatePayloadBytes(trimmed) >= 940000) {
+    trimmed = stripOverThreshold(trimmed, 45000);
+  }
+  return trimmed;
 }
 
 function extractUpdatedAtIso(docData: Record<string, any> | undefined): string {

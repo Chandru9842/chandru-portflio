@@ -9,6 +9,7 @@ import {
 import { ProjectItem } from '../../data/cmsMockData';
 import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
 import ImageUploader from '../ImageUploader';
+import { optimizeHighResImageFile } from '../../utils/highResImageUpload';
 import MediaLibraryModal from './MediaLibraryModal';
 import { readLocalProfileOverrides, saveProfilePatch } from '../../utils/profileSync';
 import {
@@ -537,46 +538,12 @@ export default function ProjectsPage({
       if (!file.type.startsWith('image/')) continue;
 
       try {
-        const compressedBase64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject();
-          reader.onload = (e) => {
-            const img = new Image();
-            img.onerror = () => reject();
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              let width = img.width;
-              let height = img.height;
-
-              const MAX_DIM = 800;
-              if (width > height) {
-                if (width > MAX_DIM) {
-                  height *= MAX_DIM / width;
-                  width = MAX_DIM;
-                }
-              } else {
-                if (height > MAX_DIM) {
-                  width *= MAX_DIM / height;
-                  height = MAX_DIM;
-                }
-              }
-
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.drawImage(img, 0, 0, width, height);
-                resolve(canvas.toDataURL('image/jpeg', 0.7));
-              } else {
-                resolve(e.target?.result as string);
-              }
-            };
-            img.src = e.target?.result as string;
-          };
-          reader.readAsDataURL(file);
+        const optimized = await optimizeHighResImageFile(file, {
+          maxLongestSide: 1600,
+          quality: 0.88,
+          maxBytes: 440 * 1024,
         });
-
-        compressedUrls.push(compressedBase64);
+        compressedUrls.push(optimized.dataUrl);
       } catch (err) {
         console.error('Gallery compression failed:', err);
       }

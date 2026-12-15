@@ -422,9 +422,12 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 1: Precision 1px Hairline Developer Desk (5-6 Column Desktop Grid, Compact Logo + Name + Category + Experience) */}
+      {/* VIEW 1: Precision 1px Hairline Developer Desk (3-Col Phone, 5-6 Col Desktop Grid) */}
       {activeViewMode === 'desk' && filteredTools.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden">
+        <div
+          data-preserve-grid="true"
+          className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-px bg-white/[0.08] border border-white/[0.08] rounded-2xl overflow-hidden"
+        >
           {filteredTools.map((tool) => {
             const dossier = deriveToolDossier(tool);
             const isSelected = activeTool?.id === tool.id;
@@ -433,24 +436,24 @@ export default function ToolsEcosystemWorkbench({
                 key={tool.id}
                 onMouseEnter={() => setActiveToolId(tool.id)}
                 onClick={() => setActiveToolId(tool.id)}
-                className={`group text-left p-2.5 sm:p-3.5 lg:p-4 transition-colors duration-150 flex flex-col justify-between gap-2 sm:gap-3 min-w-0 ${
+                className={`group text-center sm:text-left p-2 sm:p-3.5 lg:p-4 transition-colors duration-150 flex flex-col items-center sm:items-stretch justify-between gap-1.5 sm:gap-3 min-w-0 overflow-hidden ${
                   isSelected
                     ? 'bg-[#0f172a]'
                     : 'bg-[#070b14] hover:bg-[#0c1322]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-1.5">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 shrink-0 transition-transform duration-150 group-hover:scale-105">
+                <div className="flex items-start justify-center sm:justify-between gap-1.5 w-full">
+                  <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1 sm:p-1.5 shrink-0 transition-transform duration-150 group-hover:scale-105">
                     <ToolIconRenderer tool={tool} />
                   </div>
                   {tool.isFeatured && (
-                    <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                    <Star className="hidden sm:block w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
                   )}
                 </div>
 
-                <div className="space-y-0.5 min-w-0">
+                <div className="space-y-0.5 min-w-0 w-full">
                   <h3
-                    className={`text-xs sm:text-[13px] font-semibold tracking-tight truncate transition-colors ${
+                    className={`text-[11px] sm:text-[13px] font-semibold tracking-tight truncate transition-colors ${
                       isSelected
                         ? 'text-white'
                         : 'text-slate-200 group-hover:text-white'
@@ -459,10 +462,10 @@ export default function ToolsEcosystemWorkbench({
                     {tool.name}
                   </h3>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[10px] font-mono text-slate-400 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[9.5px] sm:text-[10px] font-mono text-slate-400 min-w-0">
                     <span className="truncate leading-tight">{tool.category}</span>
                     <span className="hidden sm:inline shrink-0" aria-hidden="true">·</span>
-                    <span className="tabular-nums shrink-0 leading-tight">
+                    <span className="hidden sm:inline tabular-nums shrink-0 leading-tight">
                       {dossier.yearsLabel}
                     </span>
                   </div>
@@ -550,32 +553,35 @@ export default function ToolsEcosystemWorkbench({
         </div>
       )}
 
-      {/* VIEW 3: Minimal Dock (5-6 Column Desktop Studio Cards Grid) */}
+      {/* VIEW 3: Minimal Dock (3-Col Phone, 5-6 Col Desktop Studio Cards Grid) */}
       {activeViewMode === 'compact-dock' && filteredTools.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3">
+        <div
+          data-preserve-grid="true"
+          className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3"
+        >
           {filteredTools.map((tool) => {
             const dossier = deriveToolDossier(tool);
             return (
               <div
                 key={tool.id}
-                className="group text-left rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.18] p-2.5 sm:p-3.5 lg:p-4 flex flex-col justify-between gap-2 sm:gap-3 min-w-0 transition-colors"
+                className="group text-center sm:text-left rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.18] p-2 sm:p-3.5 lg:p-4 flex flex-col items-center sm:items-stretch justify-between gap-1.5 sm:gap-3 min-w-0 overflow-hidden transition-colors"
               >
-                <div className="flex items-start justify-between gap-1.5">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1.5 shrink-0">
+                <div className="flex items-start justify-center sm:justify-between gap-1.5 w-full">
+                  <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.09] flex items-center justify-center p-1 sm:p-1.5 shrink-0">
                     <ToolIconRenderer tool={tool} />
                   </div>
                   {tool.isFeatured && (
-                    <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
+                    <Star className="hidden sm:block w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0 mt-0.5" />
                   )}
                 </div>
-                <div className="space-y-0.5 min-w-0">
-                  <h3 className="text-xs sm:text-[13px] font-bold text-white truncate">
+                <div className="space-y-0.5 min-w-0 w-full">
+                  <h3 className="text-[11px] sm:text-[13px] font-bold text-white truncate">
                     {tool.name}
                   </h3>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[10px] font-mono text-slate-400 min-w-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1 text-[9.5px] sm:text-[10px] font-mono text-slate-400 min-w-0">
                     <span className="truncate leading-tight">{tool.category}</span>
                     <span className="hidden sm:inline shrink-0" aria-hidden="true">·</span>
-                    <span className="tabular-nums shrink-0 leading-tight">
+                    <span className="hidden sm:inline tabular-nums shrink-0 leading-tight">
                       {dossier.yearsLabel}
                     </span>
                   </div>

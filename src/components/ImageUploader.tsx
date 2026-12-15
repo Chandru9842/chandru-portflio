@@ -4,6 +4,8 @@ import {
   Folder, Link as LinkIcon, Search, Check, RefreshCw 
 } from 'lucide-react';
 import SkillMediaRenderer from './SkillMediaRenderer';
+import { optimizeHighResImageFile } from '../utils/highResImageUpload';
+import { getStoredAdminToken } from '../utils/adminAuthSession';
 
 interface MediaLibraryItem {
   id: number;
@@ -59,7 +61,7 @@ export default function ImageUploader({
   const fetchMediaItems = async () => {
     setMediaLoading(true);
     try {
-      const token = localStorage.getItem('alex_dev_jwt_token') || localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token') || '';
+      const token = getStoredAdminToken();
       const res = await fetch('/api/media', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
@@ -133,56 +135,16 @@ export default function ImageUploader({
         });
       } else {
         setProgress(30);
-        compressedData = await new Promise<{ dataUrl: string; originalKb: number; compressedKb: number }>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error("Failed to read image file."));
-          reader.onload = (event) => {
-            const img = new Image();
-            img.onerror = () => reject(new Error("Failed to load image element."));
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              let width = img.width;
-              let height = img.height;
-
-              const MAX_WIDTH = 1000;
-              const MAX_HEIGHT = 1000;
-              if (width > height) {
-                if (width > MAX_WIDTH) {
-                  height *= MAX_WIDTH / width;
-                  width = MAX_WIDTH;
-                }
-              } else {
-                if (height > MAX_HEIGHT) {
-                  width *= MAX_HEIGHT / height;
-                  height = MAX_HEIGHT;
-                }
-              }
-
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              if (ctx) {
-                ctx.drawImage(img, 0, 0, width, height);
-                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
-                const originalKb = Math.round(file.size / 1024);
-                const compressedKb = Math.round((compressedDataUrl.length * 0.75) / 1024);
-                resolve({
-                  dataUrl: compressedDataUrl,
-                  originalKb,
-                  compressedKb
-                });
-              } else {
-                resolve({
-                  dataUrl: event.target?.result as string,
-                  originalKb: Math.round(file.size / 1024),
-                  compressedKb: Math.round(file.size / 1024)
-                });
-              }
-            };
-            img.src = event.target?.result as string;
-          };
-          reader.readAsDataURL(file);
+        const optimized = await optimizeHighResImageFile(file, {
+          maxLongestSide: 1600,
+          quality: 0.88,
+          maxBytes: 440 * 1024,
         });
+        compressedData = {
+          dataUrl: optimized.dataUrl,
+          originalKb: optimized.originalKb,
+          compressedKb: optimized.compressedKb,
+        };
       }
 
       setProgress(80);
@@ -476,7 +438,7 @@ export default function ImageUploader({
               type="url"
               value={manualUrl}
               onChange={(e) => setManualUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/photo-... or CDN link"
+              placeholder="Paste Google Drive, Cloudinary, GitHub raw, or direct HD image URL (zero compression)"
               className="min-h-[44px] flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
             />
             <button
@@ -492,6 +454,9 @@ export default function ImageUploader({
               Apply
             </button>
           </div>
+          <p className="text-[10px] text-slate-500 font-mono">
+            Direct URLs (Cloudinary, GitHub raw, Google Drive) are stored as-is with zero compression.
+          </p>
         </div>
       )}
 

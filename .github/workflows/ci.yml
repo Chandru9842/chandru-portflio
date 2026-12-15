@@ -48,9 +48,19 @@ jobs:
             exit 1
           fi
 
-          if [ ! -f "api/index.js" ]; then
-            echo "Error: Vercel serverless bundle api/index.js is missing!"
+          if [ ! -f "api/index.ts" ] && [ ! -f "api/index.js" ]; then
+            echo "Error: Vercel serverless entry api/index.ts is missing!"
             exit 1
           fi
 
-          echo "Success: Production bundle built and validated perfectly."
+          if [ ! -f "api/chat.ts" ]; then
+            echo "Error: Vercel serverless function api/chat.ts is missing!"
+            exit 1
+          fi
+
+          if [ ! -f "api/coding-stats.ts" ]; then
+            echo "Error: Vercel serverless function api/coding-stats.ts is missing!"
+            exit 1
+          fi
+
+          echo "Success: Production bundle and Vercel serverless endpoints validated perfectly."

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { CertificateItem } from '../../data/cmsMockData';
 import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
+import { optimizeHighResImageFile } from '../../utils/highResImageUpload';
 
 interface CertificatesPageProps {
   certificates: CertificateItem[];
@@ -336,17 +337,20 @@ export default function CertificatesPage({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
-                          if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            if (typeof reader.result === 'string') {
-                              setIssuerLogo(reader.result);
-                            }
-                          };
-                          reader.readAsDataURL(file);
                           e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const optimized = await optimizeHighResImageFile(file, {
+                              maxLongestSide: 1600,
+                              quality: 0.88,
+                              maxBytes: 440 * 1024,
+                            });
+                            setIssuerLogo(optimized.dataUrl);
+                          } catch {
+                            // Ignore unreadable file
+                          }
                         }}
                       />
                     </label>

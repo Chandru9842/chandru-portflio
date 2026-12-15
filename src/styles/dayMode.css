@@ -321,7 +321,7 @@ html[data-theme="light"] .portfolio-root #tools .gap-px > div:hover {
 }
 
 /* Tool & Skill icon boxes -> Crisp subtle slate inset */
-html[data-theme="light"] .portfolio-root :where(#tools, #skills) .bg-slate-950:where(.w-8, .w-9, .w-10) {
+html[data-theme="light"] .portfolio-root :where(#tools, #skills) .bg-slate-950:where(.w-7, .w-8, .w-9, .w-10) {
   background-color: #f8fafc !important;
   border-color: #e2e8f0 !important;
   box-shadow: none !important;

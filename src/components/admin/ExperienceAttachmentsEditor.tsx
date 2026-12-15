@@ -16,6 +16,7 @@ import {
   ExperienceAttachmentType,
 } from '../../data/cmsMockData';
 import { getAttachmentPreviewMeta } from '../ExperienceAttachmentLightbox';
+import { optimizeHighResImageFile } from '../../utils/highResImageUpload';
 
 export const EXPERIENCE_ATTACHMENT_TYPES: ExperienceAttachmentType[] = [
   'Offer Letter',
@@ -97,39 +98,48 @@ export default function ExperienceAttachmentsEditor({
     onChange(copy);
   };
 
-  const handleThumbnailUpload = (index: number, file: File | undefined) => {
-    if (!file) return;
-    if (file.size > 150 * 1024) {
-      // Compress large images onto a small canvas so Firestore stays well under 1 MiB
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string') return;
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 960;
-          const scale = Math.min(1, maxW / img.width);
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return;
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.8);
-          handleUpdateField(index, 'thumbnailUrl', compressed);
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-      return;
-    }
+  const [uploadStats, setUploadStats] = React.useState<Record<number, string>>({});
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        handleUpdateField(index, 'thumbnailUrl', reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+  const handleHighResImageUpload = async (
+    index: number,
+    targetField: 'url' | 'thumbnailUrl',
+    file: File | undefined
+  ) => {
+    if (!file) return;
+    try {
+      const optimized = await optimizeHighResImageFile(file, {
+        maxLongestSide: 1600,
+        quality: 0.88,
+        maxBytes: 440 * 1024,
+      });
+
+      const next = attachments.map((item, idx) => {
+        if (idx !== index) return item;
+        if (targetField === 'url') {
+          return {
+            ...item,
+            url: optimized.dataUrl,
+            // Also keep thumbnail in sync if blank so card preview renders cleanly
+            thumbnailUrl: item.thumbnailUrl || optimized.dataUrl,
+          };
+        }
+        return {
+          ...item,
+          thumbnailUrl: optimized.dataUrl,
+          // If no document URL is set yet, link the crisp uploaded image as the main document too
+          url: item.url || optimized.dataUrl,
+        };
+      });
+      onChange(next);
+
+      const dims = optimized.width && optimized.height ? `${optimized.width}×${optimized.height}px · ` : '';
+      setUploadStats((prev) => ({
+        ...prev,
+        [index]: `${dims}${optimized.compressedKb} KB (${optimized.format.toUpperCase()})`,
+      }));
+    } catch (err) {
+      console.error('High-resolution attachment upload failed:', err);
+    }
   };
 
   return (
@@ -267,16 +277,44 @@ export default function ExperienceAttachmentsEditor({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-mono uppercase text-slate-400">
-                      Document / Drive / Media URL *
-                    </label>
-                    <input
-                      type="url"
-                      value={att.url}
-                      onChange={(e) => handleUpdateField(idx, 'url', e.target.value)}
-                      placeholder="https://drive.google.com/file/d/.../view or PDF / Image URL"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500/50"
-                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[10px] font-mono uppercase text-slate-400">
+                        Document / High-Res Image / Drive URL *
+                      </label>
+                      {uploadStats[idx] && (
+                        <span className="text-[10px] font-mono text-emerald-400">
+                          {uploadStats[idx]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={att.url}
+                        onChange={(e) => handleUpdateField(idx, 'url', e.target.value)}
+                        placeholder="Paste Google Drive, Cloudinary, GitHub raw, or PDF/Image URL (zero compression)"
+                        className="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500/50"
+                      />
+                      <label
+                        title="Upload High-Res Certificate / Document Image (up to 1600px WebP/JPEG 0.88)"
+                        className="px-2.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-mono font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">HD Image</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleHighResImageUpload(idx, 'url', e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <p className="text-[10px] text-slate-500">
+                      Paste a direct Google Drive / Cloudinary / GitHub raw URL for zero compression, or upload an HD image (preserved up to 1600px at 0.88 WebP/JPEG).
+                    </p>
                   </div>
 
                   <div className="space-y-1">
@@ -295,11 +333,11 @@ export default function ExperienceAttachmentsEditor({
                         type="text"
                         value={att.thumbnailUrl || ''}
                         onChange={(e) => handleUpdateField(idx, 'thumbnailUrl', e.target.value)}
-                        placeholder="Leave blank for LinkedIn PDF/Cert card badge"
+                        placeholder="Direct high-res image URL or upload crisp preview"
                         className="flex-1 min-w-0 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500/50"
                       />
                       <label
-                        title="Upload Thumbnail Image"
+                        title="Upload High-Res Preview Image (up to 1600px)"
                         className="px-2.5 py-2 rounded-lg bg-slate-950 hover:bg-emerald-500/15 border border-slate-800 hover:border-emerald-500/35 text-slate-300 hover:text-emerald-300 text-xs inline-flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Upload className="w-3.5 h-3.5" />
@@ -308,7 +346,7 @@ export default function ExperienceAttachmentsEditor({
                           accept="image/*"
                           className="hidden"
                           onChange={(e) => {
-                            handleThumbnailUpload(idx, e.target.files?.[0]);
+                            handleHighResImageUpload(idx, 'thumbnailUrl', e.target.files?.[0]);
                             e.target.value = '';
                           }}
                         />

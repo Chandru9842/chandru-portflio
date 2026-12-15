@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { CertificateItem, AchievementItem } from '../../data/cmsMockData';
 import { deduplicateSectionItems } from '../../services/firestoreSectionsSync';
+import { optimizeHighResImageFile } from '../../utils/highResImageUpload';
 import CertificatesPage from './CertificatesPage';
 import AchievementsPage from './AchievementsPage';
 
@@ -1353,20 +1354,23 @@ export default function CertificationsAchievementsManagerPage({
                             type="file"
                             accept="image/*"
                             className="hidden"
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = () => {
-                                if (typeof reader.result === 'string') {
-                                  setCertForm((prev) => ({
-                                    ...prev,
-                                    issuerLogo: reader.result as string,
-                                  }));
-                                }
-                              };
-                              reader.readAsDataURL(file);
                               e.target.value = '';
+                              if (!file) return;
+                              try {
+                                const optimized = await optimizeHighResImageFile(file, {
+                                  maxLongestSide: 1600,
+                                  quality: 0.88,
+                                  maxBytes: 440 * 1024,
+                                });
+                                setCertForm((prev) => ({
+                                  ...prev,
+                                  issuerLogo: optimized.dataUrl,
+                                }));
+                              } catch {
+                                // Ignore unreadable file
+                              }
                             }}
                           />
                         </label>

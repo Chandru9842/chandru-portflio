@@ -747,30 +747,32 @@ export default function SkillsArchitectureShowcase({
         </div>
       )}
 
-      {/* VIEW 2: Full-Stack Architecture Layer Map (Clean Horizontal System Bands) */}
+      {/* VIEW 2: Full-Stack Architecture Layer Map (Clean 3-Column Mobile Grid + Horizontal System Bands on Desktop) */}
       {activeViewMode === 'layers' && filteredSkills.length > 0 && (
         <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
           {groupedByDomain.map((group, gIdx) => (
             <div
               key={group.domain}
-              className="py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+              className="py-5 md:py-7 grid grid-cols-1 lg:grid-cols-12 gap-3.5 md:gap-6 items-start"
             >
-              <div className="lg:col-span-3 space-y-1">
-                <div className="text-xs font-mono text-emerald-400 tabular-nums">
-                  Layer {String(gIdx + 1).padStart(2, '0')}
+              <div className="lg:col-span-3 flex items-baseline justify-between md:block md:space-y-1">
+                <div className="flex items-baseline gap-2 md:block md:space-y-1">
+                  <div className="text-[11px] md:text-xs font-mono text-emerald-400 tabular-nums">
+                    Layer {String(gIdx + 1).padStart(2, '0')}
+                  </div>
+                  <h3 className="text-sm md:text-base font-bold text-white tracking-tight">
+                    {group.domain}
+                  </h3>
                 </div>
-                <h3 className="text-base font-bold text-white tracking-tight">
-                  {group.domain}
-                </h3>
-                <p className="text-xs text-slate-400 tabular-nums">
+                <p className="text-[11px] md:text-xs text-slate-400 tabular-nums shrink-0">
                   {group.items.length}{' '}
-                  {group.items.length === 1 ? 'technology' : 'technologies'}
+                  {group.items.length === 1 ? 'tech' : 'techs'}
                 </p>
               </div>
 
               <div
                 data-preserve-grid="true"
-                className="lg:col-span-9 grid grid-cols-3 md:grid-cols-2 xl:grid-cols-3 gap-px bg-white/[0.07] border border-white/[0.08] rounded-xl overflow-hidden"
+                className="lg:col-span-9 grid grid-cols-3 md:grid-cols-2 xl:grid-cols-3 gap-2 md:gap-px md:bg-white/[0.07] md:border md:border-white/[0.08] md:rounded-xl md:overflow-hidden"
               >
                 {group.items.map((skill) => {
                   const dossier = deriveSkillDossier(skill);
@@ -785,9 +787,9 @@ export default function SkillsArchitectureShowcase({
                         soundFx.playModalOpen();
                       }}
                       onMouseEnter={() => soundFx.playHover()}
-                      className="bg-[#070b14] hover:bg-[#0d1424] min-h-[76px] md:min-h-0 px-2 py-2.5 md:p-4 text-center md:text-left transition-colors cursor-pointer group flex flex-col items-center md:items-stretch justify-center md:justify-between gap-1.5 md:gap-3"
+                      className="min-w-0 w-full rounded-xl md:rounded-none border border-white/[0.08] md:border-0 bg-[#070b14] hover:bg-[#0d1424] min-h-[84px] md:min-h-0 px-2 py-2.5 md:p-4 text-center md:text-left transition-colors cursor-pointer group flex flex-col items-center md:items-stretch justify-center md:justify-between gap-1.5 md:gap-3 overflow-hidden"
                     >
-                      <div className="flex flex-col md:flex-row items-center md:items-start justify-center md:justify-between gap-1.5 md:gap-3 w-full">
+                      <div className="flex flex-col md:flex-row items-center md:items-start justify-center md:justify-between gap-1.5 md:gap-3 w-full min-w-0">
                         <div className="flex flex-col md:flex-row items-center gap-1.5 md:gap-3 min-w-0 w-full">
                           <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1 md:p-1.5 shrink-0">
                             <SkillMediaRenderer
@@ -825,9 +827,9 @@ export default function SkillsArchitectureShowcase({
         </div>
       )}
 
-      {/* VIEW 3: Capability Matrix (Compact 2-Col Mobile / Structured 3-Column Desktop Engineering Cards) */}
+      {/* VIEW 3: Capability Matrix (Compact 3-Col Mobile / Structured 3-Column Desktop Engineering Cards) */}
       {activeViewMode === 'proficiency-matrix' && filteredSkills.length > 0 && (
-        <div data-preserve-grid="true" className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5">
+        <div data-preserve-grid="true" className="grid grid-cols-3 sm:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-5">
           {filteredSkills.map((skill) => {
             const dossier = deriveSkillDossier(skill);
             const matched = projectsBySkillId.get(skill.id) || [];
@@ -839,12 +841,12 @@ export default function SkillsArchitectureShowcase({
                   soundFx.playModalOpen();
                 }}
                 onMouseEnter={() => soundFx.playHover()}
-                className="group rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-5 cursor-pointer transition-colors"
+                className="min-w-0 group rounded-xl sm:rounded-2xl bg-[#090e1a] border border-white/[0.08] hover:border-white/[0.2] p-2.5 sm:p-5 flex flex-col items-center sm:items-stretch justify-center sm:justify-between gap-2 sm:gap-5 text-center sm:text-left cursor-pointer transition-colors overflow-hidden"
               >
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-950 border border-white/[0.08] flex items-center justify-center p-2 shrink-0">
+                <div className="space-y-2 sm:space-y-4 w-full min-w-0">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start justify-center sm:justify-between gap-1.5 sm:gap-3">
+                    <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 min-w-0 w-full">
+                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1.5 sm:p-2 shrink-0">
                         <SkillMediaRenderer
                           src={skill.iconUrl}
                           customSvg={skill.customSvg}
@@ -854,23 +856,27 @@ export default function SkillsArchitectureShowcase({
                           alt={skill.name}
                         />
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-mono text-emerald-400 truncate">
+                      <div className="min-w-0 w-full">
+                        <div className="hidden sm:block text-[11px] font-mono text-emerald-400 truncate">
                           {skill.category}
                         </div>
-                        <h3 className="text-base font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
+                        <h3 className="text-[11px] sm:text-base font-bold text-white group-hover:text-emerald-300 transition-colors truncate">
                           {skill.name}
                         </h3>
+                        <div className="sm:hidden text-[9.5px] font-mono text-slate-400 truncate mt-0.5 tabular-nums">
+                          {dossier.years}+ yrs
+                          {matched.length > 0 ? ` · ${matched.length}p` : ''}
+                        </div>
                       </div>
                     </div>
-                    <ArrowUpRight className="w-4 h-4 text-slate-600 group-hover:text-emerald-400 shrink-0 transition-colors" />
+                    <ArrowUpRight className="hidden sm:block w-4 h-4 text-slate-600 group-hover:text-emerald-400 shrink-0 transition-colors" />
                   </div>
 
-                  <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">
+                  <p className="hidden sm:block text-xs text-slate-400 leading-relaxed line-clamp-2">
                     {dossier.summary}
                   </p>
 
-                  <ul className="space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-slate-300">
+                  <ul className="hidden sm:block space-y-1.5 border-t border-white/[0.06] pt-3 text-xs text-slate-300">
                     {dossier.capabilities.slice(0, 3).map((cap, idx) => (
                       <li key={idx} className="truncate">
                         — {cap}
@@ -879,7 +885,7 @@ export default function SkillsArchitectureShowcase({
                   </ul>
                 </div>
 
-                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-slate-400">
+                <div className="hidden sm:flex pt-3 border-t border-white/[0.06] items-center justify-between text-[11px] font-mono text-slate-400">
                   <span className="tabular-nums">{dossier.years}+ yrs · {dossier.roleLabel}</span>
                   {matched.length > 0 && (
                     <span className="text-emerald-400 tabular-nums">
@@ -893,13 +899,13 @@ export default function SkillsArchitectureShowcase({
         </div>
       )}
 
-      {/* VIEW 4: Compact Directory (Dense Typographic Domain Index) */}
+      {/* VIEW 4: Compact Directory (3-Column Grid on Phone / Dense Typographic Domain Index on Desktop) */}
       {activeViewMode === 'compact-directory' && filteredSkills.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {groupedByDomain.map((group, gIdx) => (
             <div
               key={group.domain}
-              className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-5 space-y-3"
+              className="rounded-2xl bg-[#070b14] border border-white/[0.08] p-4 md:p-5 space-y-3"
             >
               <div className="flex items-baseline justify-between pb-2.5 border-b border-white/[0.08]">
                 <h3 className="text-xs font-mono text-white font-semibold">
@@ -912,7 +918,10 @@ export default function SkillsArchitectureShowcase({
                   {group.items.length}
                 </span>
               </div>
-              <div className="divide-y divide-white/[0.05]">
+              <div
+                data-preserve-grid="true"
+                className="grid grid-cols-3 gap-2 md:block md:divide-y md:divide-white/[0.05]"
+              >
                 {group.items.map((skill) => {
                   const dossier = deriveSkillDossier(skill);
                   const matched = projectsBySkillId.get(skill.id) || [];
@@ -920,14 +929,15 @@ export default function SkillsArchitectureShowcase({
                     <button
                       key={skill.id}
                       type="button"
+                      data-compact-btn="true"
                       onClick={() => {
                         onSelectSkillForModal(skill);
                         soundFx.playModalOpen();
                       }}
-                      className="w-full py-2.5 flex items-center justify-between gap-3 text-left group cursor-pointer"
+                      className="min-w-0 w-full rounded-xl md:rounded-none border border-white/[0.07] md:border-0 bg-white/[0.02] md:bg-transparent p-2 md:px-0 md:py-2.5 flex flex-col md:flex-row items-center justify-center md:justify-between gap-1.5 md:gap-3 text-center md:text-left group cursor-pointer overflow-hidden"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-6 h-6 rounded-md bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1 shrink-0">
+                      <div className="flex flex-col md:flex-row items-center gap-1.5 md:gap-2.5 min-w-0 w-full">
+                        <div className="w-7 h-7 md:w-6 md:h-6 rounded-md bg-slate-950 border border-white/[0.08] flex items-center justify-center p-1 shrink-0">
                           <SkillMediaRenderer
                             src={skill.iconUrl}
                             customSvg={skill.customSvg}
@@ -937,16 +947,16 @@ export default function SkillsArchitectureShowcase({
                             alt={skill.name}
                           />
                         </div>
-                        <span className="text-sm font-medium text-slate-200 group-hover:text-emerald-300 transition-colors truncate">
+                        <span className="text-[11px] md:text-sm font-medium text-slate-200 group-hover:text-emerald-300 transition-colors truncate w-full">
                           {skill.name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2.5 text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
+                      <div className="flex items-center justify-center md:justify-end gap-1.5 md:gap-2.5 text-[9.5px] md:text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
                         <span>{dossier.years}+ yrs</span>
                         {matched.length > 0 && (
                           <span className="text-emerald-400">{matched.length}p</span>
                         )}
-                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400" />
+                        <ArrowUpRight className="hidden md:block w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400" />
                       </div>
                     </button>
                   );

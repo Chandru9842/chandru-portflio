@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   ExternalLink,
@@ -6,7 +6,10 @@ import {
   FileText,
   Link2,
   Maximize2,
+  RotateCcw,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   ExperienceAttachment,
@@ -44,7 +47,7 @@ export function getAttachmentPreviewMeta(url?: string): {
   }
 
   if (raw.startsWith('data:image/')) {
-    return { kind: 'image', embedUrl: raw, hostLabel: 'Embedded Image' };
+    return { kind: 'image', embedUrl: raw, hostLabel: 'High-Res Image' };
   }
   if (raw.startsWith('data:application/pdf')) {
     return { kind: 'pdf', embedUrl: raw, hostLabel: 'PDF Document' };
@@ -54,6 +57,14 @@ export function getAttachmentPreviewMeta(url?: string): {
     const parsed = new URL(raw);
     const host = parsed.hostname.toLowerCase();
     const pathLower = parsed.pathname.toLowerCase();
+
+    // Direct Google User Content / Drive image links -> crisp native <img> preview
+    if (
+      host.includes('lh3.googleusercontent.com') ||
+      (host.includes('drive.google.com') && pathLower === '/uc' && parsed.searchParams.get('id'))
+    ) {
+      return { kind: 'image', embedUrl: raw, hostLabel: 'Google Drive Image' };
+    }
 
     // Google Drive file links -> /preview embed
     if (host.includes('drive.google.com')) {
@@ -81,7 +92,12 @@ export function getAttachmentPreviewMeta(url?: string): {
       }
     }
 
-    if (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(pathLower)) {
+    // Cloudinary image delivery URLs or direct image extensions (including GitHub raw)
+    if (
+      /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(pathLower) ||
+      (host.includes('res.cloudinary.com') && pathLower.includes('/image/upload/')) ||
+      (host.includes('raw.githubusercontent.com') && /\.(png|jpe?g|webp|gif|svg|avif)/i.test(pathLower))
+    ) {
       return { kind: 'image', embedUrl: raw, hostLabel: host.replace(/^www\./, '') };
     }
 
@@ -130,6 +146,27 @@ function getAttachmentBadgeStyle(type: ExperienceAttachmentType | string) {
   }
 }
 
+function dataUrlToBlobUrl(dataUrl: string): string | null {
+  if (!dataUrl.startsWith('data:')) return null;
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return null;
+    const header = dataUrl.slice(5, commaIdx);
+    const mime = header.split(';')[0] || 'image/webp';
+    const isBase64 = header.includes(';base64');
+    const body = dataUrl.slice(commaIdx + 1);
+    const byteString = isBase64 ? atob(body) : decodeURIComponent(body);
+    const bytes = new Uint8Array(byteString.length);
+    for (let i = 0; i < byteString.length; i++) {
+      bytes[i] = byteString.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mime });
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
 const AttachmentThumb: React.FC<{ attachment: ExperienceAttachment }> = ({ attachment }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const meta = getAttachmentPreviewMeta(attachment.url);
@@ -155,7 +192,7 @@ const AttachmentThumb: React.FC<{ attachment: ExperienceAttachment }> = ({ attac
           alt={attachment.title}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
+          className="w-full h-full object-contain [image-rendering:auto] transition-transform duration-200 group-hover:scale-[1.03]"
         />
       </div>
     );
@@ -180,7 +217,7 @@ export const ExperienceAttachmentRow: React.FC<{
   onSelect: (preview: ActiveAttachmentPreview) => void;
 }> = ({ attachments, company, role, onSelect }) => {
   const valid = (Array.isArray(attachments) ? attachments : []).filter(
-    (att) => att && (att.title || att.url)
+    (att) => att && (att.title || att.url || att.thumbnailUrl)
   );
   if (valid.length === 0) return null;
 
@@ -222,43 +259,91 @@ export const ExperienceAttachmentLightbox: React.FC<{
   onClose: () => void;
 }> = ({ active, onClose }) => {
   const [imageError, setImageError] = useState(false);
+  const [zoom, setZoom] = useState<number>(1);
+  const [blobOpenUrl, setBlobOpenUrl] = useState<string | null>(null);
+
+  const safeUrl = active && isSafeAttachmentUrl(active.attachment.url)
+    ? active.attachment.url.trim()
+    : '';
+  const safeThumbUrl = active && isSafeAttachmentUrl(active.attachment.thumbnailUrl)
+    ? active.attachment.thumbnailUrl!.trim()
+    : '';
+  const meta = useMemo(() => getAttachmentPreviewMeta(safeUrl), [safeUrl]);
+
+  const displayedImageSrc =
+    meta.kind === 'image' && safeUrl
+      ? safeUrl
+      : meta.kind !== 'gdrive' && meta.kind !== 'iframe' && meta.kind !== 'pdf' && safeThumbUrl
+      ? safeThumbUrl
+      : '';
 
   useEffect(() => {
     setImageError(false);
+    setZoom(1);
   }, [active?.attachment.url, active?.attachment.thumbnailUrl]);
+
+  // Create a clean native Blob URL for data:image/* links so "Open Full Size" opens in a new tab reliably
+  useEffect(() => {
+    const targetSrc = displayedImageSrc || safeUrl;
+    if (targetSrc && targetSrc.startsWith('data:')) {
+      const created = dataUrlToBlobUrl(targetSrc);
+      setBlobOpenUrl(created);
+      return () => {
+        if (created) URL.revokeObjectURL(created);
+      };
+    }
+    setBlobOpenUrl(null);
+    return undefined;
+  }, [displayedImageSrc, safeUrl]);
 
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (displayedImageSrc && (e.key === '+' || e.key === '=')) {
+        setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))));
+      }
+      if (displayedImageSrc && e.key === '-') {
+        setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))));
+      }
+      if (displayedImageSrc && e.key === '0') {
+        setZoom(1);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active, onClose]);
+  }, [active, onClose, displayedImageSrc]);
 
   if (!active) return null;
 
   const { attachment, company, role } = active;
-  const safeUrl = isSafeAttachmentUrl(attachment.url) ? attachment.url.trim() : '';
-  const meta = getAttachmentPreviewMeta(safeUrl);
   const style = getAttachmentBadgeStyle(attachment.type);
   const Icon = style.Icon;
+  const isImagePreview = Boolean(displayedImageSrc && !imageError);
+  const fullSizeHref =
+    safeUrl && !safeUrl.startsWith('data:')
+      ? safeUrl
+      : blobOpenUrl || (displayedImageSrc && !displayedImageSrc.startsWith('data:') ? displayedImageSrc : '');
+
+  const handleZoomIn = () => setZoom((z) => Math.min(2.5, Number((z + 0.25).toFixed(2))));
+  const handleZoomOut = () => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))));
+  const handleZoomToggle = () => setZoom((z) => (z > 1 ? 1 : 1.5));
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-slate-950/85 backdrop-blur-md"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/90 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={attachment.title || 'Experience Attachment Preview'}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] rounded-2xl bg-[#090f1d] border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-[#090f1d] border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-0.5">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
               <span className="text-emerald-400 font-medium">{attachment.type}</span>
               <span aria-hidden="true">·</span>
@@ -278,15 +363,54 @@ export const ExperienceAttachmentLightbox: React.FC<{
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {safeUrl && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {isImagePreview && (
+              <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-white/[0.05] border border-white/[0.1]">
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  disabled={zoom <= 1}
+                  title="Zoom Out"
+                  aria-label="Zoom Out"
+                  className="w-8 h-8 rounded-lg hover:bg-white/[0.1] text-slate-300 hover:text-white disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="min-w-[44px] text-center text-[11px] font-mono font-semibold text-slate-200 select-none">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  disabled={zoom >= 2.5}
+                  title="Zoom In"
+                  aria-label="Zoom In"
+                  className="w-8 h-8 rounded-lg hover:bg-white/[0.1] text-slate-300 hover:text-white disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                {zoom > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setZoom(1)}
+                    title="Reset Zoom"
+                    aria-label="Reset Zoom"
+                    className="w-8 h-8 rounded-lg hover:bg-white/[0.1] text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {fullSizeHref && (
               <a
-                href={safeUrl}
+                href={fullSizeHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
-                <span>Open in New Tab</span>
+                <span>{isImagePreview ? 'Open Full Size' : 'Open in New Tab'}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
@@ -301,11 +425,11 @@ export const ExperienceAttachmentLightbox: React.FC<{
           </div>
         </div>
 
-        {/* Viewer Body */}
-        <div className="flex-1 min-h-0 overflow-auto bg-[#060a14] flex flex-col items-center justify-center p-4 sm:p-5">
+        {/* Viewer Body — Full available modal area without shrinking inner card */}
+        <div className="flex-1 min-h-0 overflow-auto bg-[#060a14] flex flex-col items-center justify-center p-3 sm:p-5">
           {(meta.kind === 'gdrive' || meta.kind === 'iframe' || meta.kind === 'pdf') && safeUrl ? (
             <div className="w-full space-y-3">
-              <div className="w-full h-[64vh] sm:h-[70vh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
+              <div className="w-full h-[72vh] sm:h-[78vh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
                 <iframe
                   src={meta.embedUrl}
                   title={attachment.title || 'Document Preview'}
@@ -326,35 +450,31 @@ export const ExperienceAttachmentLightbox: React.FC<{
                 .
               </p>
             </div>
-          ) : meta.kind === 'image' && safeUrl && !imageError ? (
-            <div
-              data-exp-doc-stage="true"
-              className="max-w-4xl w-full max-h-[82vh] flex items-center justify-center bg-slate-900 rounded-xl p-3 border border-white/[0.08]"
-            >
-              <img
-                src={safeUrl}
-                alt={attachment.title}
-                referrerPolicy="no-referrer"
-                onError={() => setImageError(true)}
-                className="w-auto h-auto max-w-full max-h-[75vh] object-contain rounded-lg"
-              />
-            </div>
-          ) : attachment.thumbnailUrl && !imageError ? (
-            <div className="max-w-4xl w-full flex flex-col items-center justify-center gap-3">
-              <div
-                data-exp-doc-stage="true"
-                className="max-w-4xl w-full max-h-[82vh] flex items-center justify-center bg-slate-900 rounded-xl p-3 border border-white/[0.08]"
-              >
+          ) : isImagePreview ? (
+            <div className="w-full flex flex-col items-center justify-center gap-3">
+              <div className="w-full flex items-center justify-center overflow-auto">
                 <img
-                  src={attachment.thumbnailUrl}
+                  src={displayedImageSrc}
                   alt={attachment.title}
                   referrerPolicy="no-referrer"
                   onError={() => setImageError(true)}
-                  className="w-auto h-auto max-w-full max-h-[70vh] object-contain rounded-lg"
+                  onClick={handleZoomToggle}
+                  title={zoom > 1 ? 'Click to fit modal' : 'Click to zoom in for sharp detail'}
+                  style={
+                    zoom > 1
+                      ? { width: `${Math.round(zoom * 100)}%`, maxWidth: 'none' }
+                      : undefined
+                  }
+                  className={
+                    zoom > 1
+                      ? 'h-auto object-contain rounded-lg [image-rendering:auto] cursor-zoom-out transition-all duration-200 shadow-2xl'
+                      : 'w-full max-h-[78vh] object-contain rounded-lg [image-rendering:auto] cursor-zoom-in transition-all duration-200 shadow-2xl'
+                  }
                 />
               </div>
-              {safeUrl && (
-                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+
+              {safeUrl && meta.kind !== 'image' && (
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400 pt-1">
                   {meta.hostLabel && (
                     <span className="font-mono text-slate-500">{meta.hostLabel}</span>
                   )}
