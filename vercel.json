@@ -36,7 +36,7 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
+      "source": "/api/((?!(?:coding-stats|chat)(?:/|$)).*)",
       "destination": "/api"
     },
     {

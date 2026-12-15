@@ -106,7 +106,7 @@ export default function ExperienceAttachmentsEditor({
         if (typeof reader.result !== 'string') return;
         const img = new Image();
         img.onload = () => {
-          const maxW = 360;
+          const maxW = 960;
           const scale = Math.min(1, maxW / img.width);
           const canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -114,7 +114,7 @@ export default function ExperienceAttachmentsEditor({
           const ctx = canvas.getContext('2d');
           if (!ctx) return;
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.78);
+          const compressed = canvas.toDataURL('image/jpeg', 0.8);
           handleUpdateField(index, 'thumbnailUrl', compressed);
         };
         img.src = reader.result;
@@ -288,7 +288,7 @@ export default function ExperienceAttachmentsEditor({
                         <img
                           src={att.thumbnailUrl}
                           alt="Thumb preview"
-                          className="w-10 h-8 rounded object-cover border border-slate-700 shrink-0"
+                          className="w-12 h-9 rounded object-contain bg-slate-50 p-0.5 border border-slate-700 shrink-0"
                         />
                       ) : null}
                       <input

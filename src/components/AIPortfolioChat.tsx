@@ -11,6 +11,10 @@ import {
   ArrowUpRight,
   AlertCircle,
 } from 'lucide-react';
+import {
+  compareExperiencesChronologically,
+  isExperienceCurrent,
+} from '../utils/experienceDates';
 import type {
   ProjectItem,
   SkillItem,
@@ -56,6 +60,15 @@ export interface AIPortfolioChatProps {
   achievements?: AchievementItem[];
   codingProfiles?: CodingProfileItem[];
   articles?: ArticleItem[];
+  contact?: {
+    email?: string;
+    phone?: string;
+    whatsapp?: string;
+    location?: string;
+    availability?: string;
+    siteTitle?: string;
+    footerContactInfo?: string;
+  };
   testimonials?: TestimonialItem[];
   socialLinks?: SocialLinkItem[];
   activeResume?: ResumeItem | null;
@@ -135,6 +148,7 @@ function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
 
   const cleanExperiences = (props.experiences || [])
     .filter((e) => e && e.isVisible !== false)
+    .sort(compareExperiencesChronologically)
     .slice(0, 30)
     .map((e) => ({
       id: String(e.id),
@@ -145,7 +159,7 @@ function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
       locationType: e.locationType || '',
       startDate: e.startDate || '',
       endDate: e.endDate || '',
-      isCurrent: Boolean(e.isCurrent),
+      isCurrent: isExperienceCurrent(e),
       description: e.description || '',
       skills: Array.isArray(e.skills) ? e.skills.slice(0, 12) : [],
     }));
@@ -263,6 +277,17 @@ function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
       }
     : null;
 
+  const c = props.contact || {};
+  const cleanContact = {
+    email: c.email || cleanProfile.email || 'chandrumohan550@gmail.com',
+    phone: c.phone || cleanProfile.phone || '',
+    whatsapp: c.whatsapp || cleanProfile.whatsapp || '',
+    location: c.location || cleanProfile.location || '',
+    availability: c.availability || cleanProfile.availability || '',
+    siteTitle: c.siteTitle || '',
+    footerContactInfo: c.footerContactInfo || '',
+  };
+
   return {
     profile: cleanProfile,
     projects: cleanProjects,
@@ -274,6 +299,7 @@ function buildCompactPortfolioContext(props: AIPortfolioChatProps) {
     achievements: cleanAchievements,
     codingProfiles: cleanCodingProfiles,
     articles: cleanArticles,
+    contact: cleanContact,
     testimonials: cleanTestimonials,
     socialLinks: cleanSocialLinks,
     portfolioMetrics: cleanMetrics,
@@ -338,7 +364,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
 
   const ownerName = profile?.fullName || profile?.heroName || 'Chandru Mohan';
   const ownerFirstName = ownerName.split(' ')[0] || 'Chandru';
-  const ownerEmail = profile?.email || 'chandrumohan550@gmail.com';
+  const ownerEmail = props.contact?.email || profile?.email || 'chandrumohan550@gmail.com';
 
   const [isOpen, setIsOpen] = useState(initialOpen);
   const [inputQuery, setInputQuery] = useState('');
@@ -369,6 +395,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
       props.achievements,
       props.codingProfiles,
       props.articles,
+      props.contact,
       props.testimonials,
       props.socialLinks,
       props.activeResume,
@@ -427,7 +454,7 @@ export default function AIPortfolioChat(props: AIPortfolioChatProps) {
           content: m.content,
         }));
 
-      const response = await fetch('/api/ai/portfolio-chat', {
+      const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',

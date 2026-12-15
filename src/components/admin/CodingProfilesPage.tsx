@@ -11,10 +11,9 @@ import { fetchProfileFromFirestore, mergeProfileRevisions } from '../../services
 import {
   buildCanonicalProfileUrl,
   extractIntegerFromLabel,
-  fetchLiveCodingStatsClientFallback,
+  fetchLiveCodingStatsWithFallback,
   hasValidLiveMetrics,
   mergeCodingProfileWithLiveStats,
-  parseCodingProfileUrlClient,
 } from '../../utils/clientCodingStatsFallback';
 
 // Platform Lucide Icon mapping helper
@@ -238,111 +237,52 @@ export default function CodingProfilesPage({
   ): Promise<{
     parsed?: { platform: string; username: string; canonicalUrl: string } | null;
     liveStats?: LiveCodingStatsSnapshot | null;
+    source?: 'api' | 'direct' | 'fallback';
+    fallbackRequired?: boolean;
     error?: string;
   }> => {
-    const normalizedUrl = targetUrl.trim().startsWith('http')
-      ? targetUrl.trim()
-      : `https://${targetUrl.trim()}`;
+    const rawInput = targetUrl.trim();
+    const normalizedUrl = rawInput
+      ? rawInput.startsWith('http')
+        ? rawInput
+        : `https://${rawInput}`
+      : '';
 
-    let serverError: string | undefined;
-    try {
-      const token = getAdminAuthToken();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      try {
-        const res = await fetch('/api/coding-profiles/resolve-url', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            profileUrl: normalizedUrl,
-            hintPlatform: hintPlatform || undefined,
-            platformType: hintPlatform || undefined,
-            hintUsername: hintUsername || undefined,
-            username: hintUsername || undefined,
-          }),
-          signal: controller.signal,
-        });
-
-        const rawText = await res.text();
-        let data: any = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : null;
-        } catch {
-          data = null;
-        }
-
-        if (res.ok && data) {
-          const live: LiveCodingStatsSnapshot | null = data.liveStats || null;
-          if (live && (live.syncStatus === 'live' || live.syncStatus === 'cached')) {
-            return { parsed: data.parsed || null, liveStats: live };
-          }
-          // Server parsed URL but upstream returned unavailable — try direct browser fallback before giving up
-          const fallback = await fetchLiveCodingStatsClientFallback(
-            normalizedUrl,
-            data.parsed?.platform || hintPlatform,
-            data.parsed?.username || hintUsername
-          );
-          if (fallback.liveStats && fallback.liveStats.syncStatus === 'live') {
-            return {
-              parsed: data.parsed || fallback.parsed,
-              liveStats: fallback.liveStats,
-            };
-          }
-          return {
-            parsed: data.parsed || fallback.parsed,
-            liveStats: live || fallback.liveStats,
-            error: live?.errorNote || data.error,
-          };
-        }
-
-        serverError =
-          data?.error ||
-          (res.status === 404
-            ? 'Live stats backend endpoint not deployed (using direct browser fetch).'
-            : `Server returned HTTP ${res.status}`);
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch (err: any) {
-      serverError =
-        err?.name === 'AbortError'
-          ? 'Live stats server timed out; trying direct browser fetch.'
-          : err?.message || 'Backend proxy unreachable.';
-    }
-
-    // Automatic client-side fallback when backend proxy fails / times out / returns HTML
-    const clientFallback = await fetchLiveCodingStatsClientFallback(
+    const outcome = await fetchLiveCodingStatsWithFallback(
       normalizedUrl,
       hintPlatform,
       hintUsername
     );
-    if (clientFallback.liveStats) {
+
+    if (outcome.liveStats && hasValidLiveMetrics(outcome.liveStats)) {
       return {
-        parsed: clientFallback.parsed,
-        liveStats: clientFallback.liveStats,
+        parsed: outcome.parsed,
+        liveStats: outcome.liveStats,
+        source: outcome.source,
+        fallbackRequired: false,
       };
     }
 
-    const parsedOnly =
-      clientFallback.parsed ||
-      parseCodingProfileUrlClient(normalizedUrl, hintPlatform, hintUsername);
-    if (parsedOnly) {
+    if (outcome.parsed) {
       return {
-        parsed: parsedOnly,
+        parsed: outcome.parsed,
         liveStats: null,
-        error: `Profile recognized (${parsedOnly.platform} · @${parsedOnly.username}), but live stats could not be fetched right now (${serverError || 'platform API unavailable'}). You can save now or fill metrics manually.`,
+        source: 'fallback',
+        fallbackRequired: true,
+        error:
+          outcome.reason ||
+          `Profile recognized (${outcome.parsed.platform} · @${outcome.parsed.username}), but live API returned no public metrics right now. Existing verified fallback metrics remain active.`,
       };
     }
 
     return {
       parsed: null,
       liveStats: null,
+      source: 'fallback',
+      fallbackRequired: true,
       error:
-        serverError ||
-        'Could not fetch live stats. Verify the profile URL starts with https:// and belongs to a supported coding platform.',
+        outcome.reason ||
+        'Could not recognize platform or username. Select a platform and enter your handle or full profile URL.',
     };
   };
 
@@ -350,61 +290,33 @@ export default function CodingProfilesPage({
     setIsSyncingAll(true);
     setSyncAllFeedback(null);
     try {
-      const token = getAdminAuthToken();
-      let syncedViaServer = false;
-      try {
-        const res = await fetch('/api/coding-profiles/sync-all', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-        });
-        const rawText = await res.text();
-        let data: any = null;
-        try {
-          data = rawText ? JSON.parse(rawText) : null;
-        } catch {
-          data = null;
+      let liveCount = 0;
+      let fallbackCount = 0;
+
+      for (const prof of profiles) {
+        const resolved = await resolveSingleProfileLive(
+          prof.profileUrl,
+          prof.platformType || prof.displayName,
+          prof.username
+        );
+        if (resolved.liveStats && hasValidLiveMetrics(resolved.liveStats)) {
+          liveCount += 1;
+          const merged = mergeCodingProfileWithLiveStats(prof, resolved.liveStats);
+          await onUpdate(merged);
+        } else {
+          fallbackCount += 1;
         }
-        if (res.ok && data && Array.isArray(data.profiles)) {
-          syncedViaServer = true;
-          const syncedList = data.profiles as CodingProfileItem[];
-          const liveCount = syncedList.filter(
-            (p) =>
-              p.liveStats?.syncStatus === 'live' || p.liveStats?.syncStatus === 'cached'
-          ).length;
-          setSyncAllFeedback(
-            `Synced ${liveCount} of ${syncedList.length} platforms with live stats.`
-          );
-          await onRefresh?.();
-          notifyCmsUpdate();
-        }
-      } catch {
-        syncedViaServer = false;
       }
 
-      if (!syncedViaServer) {
-        let liveCount = 0;
-        for (const prof of profiles) {
-          const resolved = await resolveSingleProfileLive(
-            prof.profileUrl,
-            prof.platformType,
-            prof.username
-          );
-          if (resolved.liveStats && hasValidLiveMetrics(resolved.liveStats) && resolved.liveStats.syncStatus === 'live') {
-            liveCount += 1;
-            const merged = mergeCodingProfileWithLiveStats(prof, resolved.liveStats);
-            await onUpdate(merged);
-          }
-        }
-        setSyncAllFeedback(
-          `Synced ${liveCount} of ${profiles.length} platforms with live stats (existing verified counts preserved).`
-        );
-        notifyCmsUpdate();
-      }
+      setSyncAllFeedback(
+        fallbackCount > 0
+          ? `Live-synced ${liveCount} of ${profiles.length} platforms (${fallbackCount} using saved verified Firestore overrides).`
+          : `Live-synced all ${liveCount} platforms and persisted updated metrics to Firestore.`
+      );
+      await onRefresh?.();
+      notifyCmsUpdate();
     } catch {
-      setSyncAllFeedback('Could not reach live coding stats service right now.');
+      setSyncAllFeedback('Live sync encountered a temporary network issue. Existing verified stats were preserved.');
     } finally {
       setIsSyncingAll(false);
       setTimeout(() => setSyncAllFeedback(null), 5000);
@@ -420,7 +332,7 @@ export default function CodingProfilesPage({
         setProfileUrl(built);
       }
     }
-    if (!targetUrl) {
+    if (!targetUrl && !username.trim()) {
       setResolveMessage('Enter a Username / Handle or Profile URL first to test live fetch.');
       return;
     }
@@ -447,13 +359,23 @@ export default function CodingProfilesPage({
           typeof live.solvedCount === 'number' && live.solvedCount > 0
             ? live.solvedCount
             : extractIntegerFromLabel(live.problemsSolvedLabel);
+
+        // Auto-populate Fallback Problems Solved & KPI label only when live value is non-zero
         if (fetchedSolved > 0) {
           setVerifiedSolvedInput(String(fetchedSolved));
           setProblemsSolved(
             live.problemsSolvedLabel ||
               (live.platform === 'GitHub' ? `${fetchedSolved} Public Repos` : `${fetchedSolved} Solved`)
           );
+        } else if (
+          live.problemsSolvedLabel &&
+          live.problemsSolvedLabel !== '—' &&
+          !problemsSolved.trim()
+        ) {
+          setProblemsSolved(live.problemsSolvedLabel);
         }
+
+        // Auto-populate Fallback Rating / Rank & KPI label when live value is meaningful
         if (live.rankLabel && live.rankLabel !== 'Unrated' && live.rankLabel !== '—') {
           setVerifiedRatingInput(live.rankLabel);
           setRatingOrRank(live.rankLabel);
@@ -461,21 +383,33 @@ export default function CodingProfilesPage({
         if (live.streakOrPercentile) setStreakOrPercentile(live.streakOrPercentile);
         if (live.primaryLanguage) setPrimaryLanguage(live.primaryLanguage);
         if (live.badgeLabel) setBadgeLabel(live.badgeLabel);
+
+        const summaryParts = [
+          fetchedSolved > 0
+            ? live.platform === 'GitHub'
+              ? `${fetchedSolved} repos`
+              : `${fetchedSolved} solved`
+            : live.problemsSolvedLabel,
+          live.rankLabel && live.rankLabel !== '—' ? live.rankLabel : '',
+        ].filter(Boolean);
+
+        const sourceTag =
+          result.source === 'direct' ? 'direct API' : 'live serverless API';
         setResolveMessage(
-          live.syncStatus === 'live'
-            ? `Live API responded for ${live.platform} (@${live.username}) and auto-filled verified metrics.`
-            : `Loaded verified ${live.platform} metrics for @${live.username}. You can edit or save directly to Firestore.`
+          `Fetched live ${live.platform} stats for @${live.username} via ${sourceTag}${
+            summaryParts.length > 0 ? ` (${summaryParts.join(' · ')})` : ''
+          }. Fallback & KPI fields auto-populated — click Save to persist to Firestore.`
         );
       } else {
         setResolveMessage(
           result.error ||
-            'Live API did not return non-zero metrics right now (CORS or rate limit). Your verified fallback numbers below were kept intact — save directly to Firestore.'
+            'Platform live API returned fallback-required (rate limit or anti-bot block). Your saved non-zero Fallback / Verified Override metrics below were kept intact.'
         );
       }
     } catch (err: any) {
       setResolveMessage(
         err?.message ||
-          'Live fetch timed out (5s limit). Your verified fallback numbers were kept intact — save directly to Firestore.'
+          'Live fetch timed out (5s limit). Your saved non-zero Fallback / Verified Override metrics were kept intact.'
       );
     } finally {
       setIsResolvingUrl(false);

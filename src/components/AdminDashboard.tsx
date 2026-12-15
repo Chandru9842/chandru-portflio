@@ -22,6 +22,10 @@ import {
 } from '../services/firestoreProfileSync';
 import { mergeProfileObjects } from '../utils/profileSync';
 import {
+  compareExperiencesChronologically,
+  normalizeExperienceDateFields,
+} from '../utils/experienceDates';
+import {
   cleanDuplicateSectionItemsInFirestore,
   ContactSectionData,
   DEDUPLICATED_LIST_SECTIONS,
@@ -1322,18 +1326,19 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     if (checkDemoRestriction('Add Experience')) return;
     const nowIso = new Date().toISOString();
     const safeNextId = nextItemId(experiences);
+    const normalizedInput = normalizeExperienceDateFields(exp);
     let created: ExperienceItem = {
-      ...exp,
+      ...normalizedInput,
       id: safeNextId,
-      displayOrder: exp.displayOrder ?? experiences.length + 1,
-      createdAt: (exp as any).createdAt || nowIso,
+      displayOrder: normalizedInput.displayOrder ?? experiences.length + 1,
+      createdAt: (normalizedInput as any).createdAt || nowIso,
       updatedAt: nowIso,
     } as ExperienceItem;
     try {
       const res = await fetch('/api/experiences', {
         method: 'POST',
         headers: getJsonHeaders(),
-        body: JSON.stringify(exp)
+        body: JSON.stringify(normalizedInput)
       });
       if (res.ok) {
         const apiCreated = await res.json();
@@ -1342,28 +1347,33 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
           apiCreated?.id !== undefined &&
           apiCreated?.id !== null &&
           String(apiCreated.id).trim() !== '';
-        created = {
+        created = normalizeExperienceDateFields({
           ...apiCreated,
-          ...exp,
+          ...normalizedInput,
           id: collides || !hasValidApiId ? safeNextId : apiCreated.id,
-          displayOrder: exp.displayOrder ?? apiCreated?.displayOrder ?? experiences.length + 1,
+          displayOrder: normalizedInput.displayOrder ?? apiCreated?.displayOrder ?? experiences.length + 1,
           createdAt: apiCreated?.createdAt || nowIso,
           updatedAt: nowIso,
-        };
+        });
       }
     } catch {}
-    const nextList = deduplicateSectionItems<ExperienceItem>('experience', [...experiences, created], {
+    const dedupedList = deduplicateSectionItems<ExperienceItem>('experience', [...experiences, created], {
       dedupeByContent: false,
     }).items;
+    const nextList = [...dedupedList]
+      .map((item) => normalizeExperienceDateFields(item))
+      .sort(compareExperiencesChronologically)
+      .map((item, idx) => ({ ...item, displayOrder: idx + 1, order: idx + 1 }));
     setExperiences(nextList);
-    await publishListSection('experience', nextList, 'Experience', `Saved work experience at "${exp.company}"`);
+    await publishListSection('experience', nextList, 'Experience', `Saved work experience at "${normalizedInput.company}"`);
   };
 
   const handleUpdateExperience = async (exp: ExperienceItem) => {
     if (checkDemoRestriction('Update Experience')) return;
     const nowIso = new Date().toISOString();
+    const normalizedInput = normalizeExperienceDateFields(exp);
     const updatedExp: ExperienceItem = {
-      ...exp,
+      ...normalizedInput,
       id: exp.id,
       updatedAt: nowIso,
     } as ExperienceItem;
@@ -1378,9 +1388,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps = {}) {
     const updatedList = experiences.map((e) =>
       String(e.id) === targetKey ? { ...e, ...updatedExp, id: e.id } : e
     );
-    const nextList = deduplicateSectionItems<ExperienceItem>('experience', updatedList, {
+    const dedupedList = deduplicateSectionItems<ExperienceItem>('experience', updatedList, {
       dedupeByContent: false,
     }).items;
+    const nextList = [...dedupedList]
+      .map((item) => normalizeExperienceDateFields(item))
+      .sort(compareExperiencesChronologically)
+      .map((item, idx) => ({ ...item, displayOrder: idx + 1, order: idx + 1 }));
     setExperiences(nextList);
     await publishListSection('experience', nextList, 'Experience', `Updated experience at "${updatedExp.company}"`);
   };

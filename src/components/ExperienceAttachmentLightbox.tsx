@@ -146,13 +146,16 @@ const AttachmentThumb: React.FC<{ attachment: ExperienceAttachment }> = ({ attac
 
   if (directImageSrc && !imgFailed) {
     return (
-      <div className="w-[100px] h-[62px] rounded-lg overflow-hidden bg-slate-950 border border-white/[0.1] shrink-0 relative">
+      <div
+        data-exp-thumb-frame="true"
+        className="w-[100px] h-[64px] rounded-lg overflow-hidden bg-slate-50 border border-slate-200/80 p-1 shrink-0 relative flex items-center justify-center"
+      >
         <img
           src={directImageSrc}
           alt={attachment.title}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+          className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-[1.03]"
         />
       </div>
     );
@@ -299,10 +302,10 @@ export const ExperienceAttachmentLightbox: React.FC<{
         </div>
 
         {/* Viewer Body */}
-        <div className="flex-1 min-h-0 overflow-auto bg-[#060a14] flex flex-col items-center justify-center p-4 sm:p-6">
+        <div className="flex-1 min-h-0 overflow-auto bg-[#060a14] flex flex-col items-center justify-center p-4 sm:p-5">
           {(meta.kind === 'gdrive' || meta.kind === 'iframe' || meta.kind === 'pdf') && safeUrl ? (
             <div className="w-full space-y-3">
-              <div className="w-full h-[62vh] sm:h-[68vh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
+              <div className="w-full h-[64vh] sm:h-[70vh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
                 <iframe
                   src={meta.embedUrl}
                   title={attachment.title || 'Document Preview'}
@@ -324,30 +327,56 @@ export const ExperienceAttachmentLightbox: React.FC<{
               </p>
             </div>
           ) : meta.kind === 'image' && safeUrl && !imageError ? (
-            <img
-              src={safeUrl}
-              alt={attachment.title}
-              referrerPolicy="no-referrer"
-              onError={() => setImageError(true)}
-              className="max-h-[70vh] max-w-full rounded-xl object-contain border border-white/[0.08]"
-            />
-          ) : (
-            <div className="max-w-lg w-full py-8 px-6 rounded-2xl bg-[#0b1222] border border-white/[0.09] text-center space-y-4">
-              {attachment.thumbnailUrl && !imageError ? (
+            <div
+              data-exp-doc-stage="true"
+              className="max-w-4xl w-full max-h-[82vh] flex items-center justify-center bg-slate-900 rounded-xl p-3 border border-white/[0.08]"
+            >
+              <img
+                src={safeUrl}
+                alt={attachment.title}
+                referrerPolicy="no-referrer"
+                onError={() => setImageError(true)}
+                className="w-auto h-auto max-w-full max-h-[75vh] object-contain rounded-lg"
+              />
+            </div>
+          ) : attachment.thumbnailUrl && !imageError ? (
+            <div className="max-w-4xl w-full flex flex-col items-center justify-center gap-3">
+              <div
+                data-exp-doc-stage="true"
+                className="max-w-4xl w-full max-h-[82vh] flex items-center justify-center bg-slate-900 rounded-xl p-3 border border-white/[0.08]"
+              >
                 <img
                   src={attachment.thumbnailUrl}
                   alt={attachment.title}
                   referrerPolicy="no-referrer"
                   onError={() => setImageError(true)}
-                  className="w-full max-h-56 object-cover rounded-xl border border-white/[0.08]"
+                  className="w-auto h-auto max-w-full max-h-[70vh] object-contain rounded-lg"
                 />
-              ) : (
-                <div
-                  className={`w-16 h-16 mx-auto rounded-2xl border flex items-center justify-center ${style.bg}`}
-                >
-                  <Icon className={`w-7 h-7 ${style.accent}`} />
+              </div>
+              {safeUrl && (
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
+                  {meta.hostLabel && (
+                    <span className="font-mono text-slate-500">{meta.hostLabel}</span>
+                  )}
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors"
+                  >
+                    <span>Open Original Document</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
                 </div>
               )}
+            </div>
+          ) : (
+            <div className="max-w-lg w-full py-8 px-6 rounded-2xl bg-[#0b1222] border border-white/[0.09] text-center space-y-4">
+              <div
+                className={`w-16 h-16 mx-auto rounded-2xl border flex items-center justify-center ${style.bg}`}
+              >
+                <Icon className={`w-7 h-7 ${style.accent}`} />
+              </div>
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-white">{attachment.title}</p>
                 {attachment.subtitle && (

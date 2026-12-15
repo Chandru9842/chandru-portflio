@@ -40,6 +40,13 @@ import ExperienceAttachmentsEditor, {
   EXPERIENCE_EMPLOYMENT_TYPES,
   EXPERIENCE_LOCATION_TYPES,
 } from './ExperienceAttachmentsEditor';
+import {
+  compareExperiencesChronologically,
+  hasValidEndDate,
+  isExperienceCurrent,
+  normalizeExperienceDateFields,
+  parseFlexibleExperienceDate,
+} from '../../utils/experienceDates';
 
 interface EducationExperienceManagerPageProps {
   experiences: ExperienceItem[];
@@ -190,8 +197,8 @@ export default function EducationExperienceManagerPage({
       locationType: exp.locationType || exp.workMode || 'On-site',
       companyUrl: exp.companyUrl || '',
       startDate: exp.startDate || '',
-      endDate: exp.endDate || '',
-      isCurrent: Boolean(exp.isCurrent),
+      endDate: hasValidEndDate(exp.endDate) ? (exp.endDate || '').trim() : '',
+      isCurrent: isExperienceCurrent(exp),
       impactMetrics: exp.impactMetrics || '',
       architectureRole: exp.architectureRole || '',
       description: exp.description || '',
@@ -284,6 +291,10 @@ export default function EducationExperienceManagerPage({
       }));
 
     const logoVal = expForm.companyLogoUrl.trim();
+    const normalizedDates = normalizeExperienceDateFields({
+      endDate: expForm.endDate,
+      isCurrent: expForm.isCurrent,
+    });
     const payload: Omit<ExperienceItem, 'id'> = {
       role: expForm.role.trim(),
       company: expForm.company.trim(),
@@ -295,9 +306,9 @@ export default function EducationExperienceManagerPage({
       locationType: expForm.locationType.trim(),
       workMode: expForm.locationType.trim(),
       companyUrl: expForm.companyUrl.trim(),
-      startDate: expForm.startDate,
-      endDate: expForm.isCurrent ? '' : expForm.endDate,
-      isCurrent: expForm.isCurrent,
+      startDate: expForm.startDate.trim(),
+      endDate: normalizedDates.endDate,
+      isCurrent: normalizedDates.isCurrent,
       impactMetrics: expForm.impactMetrics.trim(),
       architectureRole: expForm.architectureRole.trim(),
       description: expForm.description.trim(),
@@ -365,23 +376,43 @@ export default function EducationExperienceManagerPage({
 
   // Unified chronological biography items
   const unifiedTimelineItems = useMemo(() => {
-    const expEntries = uniqueExperiences.map((exp, idx) => ({
-      type: 'experience' as const,
-      key: `exp-${String(exp.id)}`,
-      id: exp.id,
-      index: idx,
-      sortDate: exp.isCurrent ? '9999-12-31' : exp.endDate || exp.startDate || '2020-01-01',
-      exp,
-    }));
+    const expEntries = [...uniqueExperiences]
+      .sort(compareExperiencesChronologically)
+      .map((exp, idx) => {
+        const active = isExperienceCurrent(exp);
+        const startTs = parseFlexibleExperienceDate(exp.startDate)?.getTime() ?? 0;
+        const endTs = active
+          ? Number.MAX_SAFE_INTEGER
+          : parseFlexibleExperienceDate(exp.endDate)?.getTime() ?? startTs;
+        return {
+          type: 'experience' as const,
+          key: `exp-${String(exp.id)}`,
+          id: exp.id,
+          index: idx,
+          isActive: active,
+          sortEndTs: endTs,
+          sortStartTs: startTs,
+          exp,
+        };
+      });
 
-    const eduEntries = education.map((edu, idx) => ({
-      type: 'education' as const,
-      key: `edu-${edu.id}`,
-      id: edu.id,
-      index: idx,
-      sortDate: edu.isCurrent ? '9999-11-30' : edu.endDate || edu.startDate || '2018-01-01',
-      edu,
-    }));
+    const eduEntries = education.map((edu, idx) => {
+      const active = isExperienceCurrent(edu);
+      const startTs = parseFlexibleExperienceDate(edu.startDate)?.getTime() ?? 0;
+      const endTs = active
+        ? Number.MAX_SAFE_INTEGER - 1
+        : parseFlexibleExperienceDate(edu.endDate)?.getTime() ?? startTs;
+      return {
+        type: 'education' as const,
+        key: `edu-${edu.id}`,
+        id: edu.id,
+        index: idx,
+        isActive: active,
+        sortEndTs: endTs,
+        sortStartTs: startTs,
+        edu,
+      };
+    });
 
     const combined = [...expEntries, ...eduEntries].filter((item) => {
       if (timelineFilter === 'experience' && item.type !== 'experience') return false;
@@ -407,7 +438,13 @@ export default function EducationExperienceManagerPage({
       }
     });
 
-    return combined.sort((a, b) => b.sortDate.localeCompare(a.sortDate));
+    return combined.sort((a, b) => {
+      if (a.type === 'experience' && b.type === 'experience') {
+        return compareExperiencesChronologically(a.exp, b.exp);
+      }
+      if (b.sortEndTs !== a.sortEndTs) return b.sortEndTs - a.sortEndTs;
+      return b.sortStartTs - a.sortStartTs;
+    });
   }, [uniqueExperiences, education, timelineFilter, searchQuery]);
 
   const moveExpItem = (index: number, direction: 'up' | 'down') => {
@@ -698,7 +735,7 @@ export default function EducationExperienceManagerPage({
                   className={`relative rounded-2xl p-5 sm:p-6 backdrop-blur-xl border transition-colors duration-300 ${
                     exp.isVisible === false
                       ? 'bg-slate-950/50 border-slate-800/70 opacity-65'
-                      : exp.isCurrent
+                      : isExperienceCurrent(exp)
                       ? 'bg-gradient-to-br from-emerald-950/40 via-slate-900/90 to-slate-950/95 border-emerald-500/45 shadow-xl'
                       : 'bg-slate-900/75 hover:bg-slate-900/95 border-white/[0.08] hover:border-emerald-500/35 shadow-lg'
                   }`}
@@ -707,7 +744,7 @@ export default function EducationExperienceManagerPage({
                   <div className="absolute -left-[37px] sm:-left-[49px] top-6 flex items-center justify-center">
                     <span
                       className={`w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all ${
-                        exp.isCurrent
+                        isExperienceCurrent(exp)
                           ? 'bg-slate-950 border-emerald-400 shadow-[0_0_14px_#34d399]'
                           : 'bg-slate-950 border-emerald-500/70'
                       }`}
@@ -741,7 +778,7 @@ export default function EducationExperienceManagerPage({
                           </span>
                           <span>·</span>
                           <span>
-                            {exp.startDate} — {exp.isCurrent ? 'Present' : exp.endDate}
+                            {exp.startDate} — {isExperienceCurrent(exp) ? 'Present' : exp.endDate}
                           </span>
                           {exp.location && (
                             <>
@@ -1466,11 +1503,21 @@ export default function EducationExperienceManagerPage({
                   </label>
                   <input
                     type="text"
-                    disabled={expForm.isCurrent}
-                    value={expForm.isCurrent ? 'Present' : expForm.endDate}
-                    onChange={(e) => setExpForm({ ...expForm, endDate: e.target.value })}
-                    placeholder="YYYY-MM-DD or Present"
-                    className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/[0.08] text-xs text-white disabled:opacity-50 focus:outline-none focus:border-emerald-500"
+                    value={expForm.endDate}
+                    onChange={(e) => {
+                      const nextEnd = e.target.value;
+                      setExpForm((prev) => ({
+                        ...prev,
+                        endDate: nextEnd,
+                        isCurrent: hasValidEndDate(nextEnd) ? false : prev.isCurrent,
+                      }));
+                    }}
+                    placeholder={
+                      expForm.isCurrent
+                        ? 'Present (enter date like Aug 2025 to mark completed)'
+                        : 'e.g., Aug 2025 or YYYY-MM-DD'
+                    }
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/[0.08] text-xs text-white focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
@@ -1480,10 +1527,17 @@ export default function EducationExperienceManagerPage({
                   <input
                     type="checkbox"
                     checked={expForm.isCurrent}
-                    onChange={(e) => setExpForm({ ...expForm, isCurrent: e.target.checked })}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setExpForm((prev) => ({
+                        ...prev,
+                        isCurrent: checked,
+                        endDate: checked ? '' : prev.endDate,
+                      }));
+                    }}
                     className="rounded accent-emerald-500"
                   />
-                  <span>Current Active Position</span>
+                  <span>Currently working here / Present</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">

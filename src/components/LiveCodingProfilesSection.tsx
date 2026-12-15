@@ -23,7 +23,7 @@ import {
   CodingProfilesLayoutStyle,
 } from '../utils/sectionLayoutsConfig';
 import {
-  fetchLiveCodingStatsClientFallback,
+  fetchLiveCodingStatsWithFallback,
   hasValidLiveMetrics,
   mergeCodingProfileWithLiveStats,
 } from '../utils/clientCodingStatsFallback';
@@ -165,89 +165,25 @@ const LiveCodingProfilesSection: React.FC<LiveCodingProfilesSectionProps> = ({
     const nextStatsById: Record<number, LiveCodingStatsSnapshot> = {};
 
     try {
-      // 1. Try server-side live aggregator first (strict 5s timeout)
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      try {
-        const endpoint = forceRefresh
-          ? '/api/coding-profiles/live?refresh=1'
-          : '/api/coding-profiles/live';
-        const res = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
-        if (res.ok) {
-          const data: LiveApiResponse = await res.json();
-          if (Array.isArray(data.profiles)) {
-            for (const item of data.profiles) {
-              const live = item?.liveStats;
-              if (!live || !hasValidLiveMetrics(live)) continue;
-              const match = currentProfiles.find(
-                (p) =>
-                  p.id === item.id ||
-                  p.profileUrl?.trim().toLowerCase() === item.profileUrl?.trim().toLowerCase() ||
-                  (p.platformType?.toLowerCase() === item.platformType?.toLowerCase() &&
-                    p.username?.toLowerCase() === item.username?.toLowerCase())
-              );
-              if (match) {
-                nextStatsById[match.id] = live;
-              }
-            }
-          }
-        }
-      } catch {
-        // Backend unavailable or timed out; fall through to per-profile client fetcher
-      } finally {
-        clearTimeout(timer);
-      }
-
-      // 2. For any profile not yet live-synced (e.g. Firestore-only profiles or timed-out server),
-      //    fetch via client-side CORS-safe live APIs (each enforces its own strict 5s timeout)
-      const missingProfiles = currentProfiles.filter((p) => {
-        const existing = nextStatsById[p.id];
-        return !(existing && existing.syncStatus === 'live' && hasValidLiveMetrics(existing));
-      });
-
-      if (missingProfiles.length > 0) {
+      // Query Vercel serverless /api/coding-stats?platform=...&username=... per profile
+      // with automatic direct browser fallback for Codeforces (and CORS-friendly APIs)
+      // and clean preservation of Firestore Verified Overrides on fallbackRequired: true.
+      if (currentProfiles.length > 0) {
         await Promise.allSettled(
-          missingProfiles.map(async (prof) => {
-            // Try backend resolve-url (for CORS-restricted platforms like GFG/CodeChef) + client fallback
-            let resolvedLive: LiveCodingStatsSnapshot | null = null;
-
-            const clientResult = await fetchLiveCodingStatsClientFallback(
+          currentProfiles.map(async (prof) => {
+            const outcome = await fetchLiveCodingStatsWithFallback(
               prof.profileUrl,
               prof.platformType || prof.displayName,
               prof.username
-            ).catch(() => ({ parsed: null, liveStats: null }));
+            ).catch(() => ({
+              parsed: null,
+              liveStats: null,
+              source: 'fallback' as const,
+              fallbackRequired: true,
+            }));
 
-            if (clientResult.liveStats && hasValidLiveMetrics(clientResult.liveStats)) {
-              resolvedLive = clientResult.liveStats;
-            } else {
-              const resolveCtrl = new AbortController();
-              const resolveTimer = setTimeout(() => resolveCtrl.abort(), 5000);
-              try {
-                const r = await fetch('/api/coding-profiles/resolve-url', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    profileUrl: prof.profileUrl,
-                    hintPlatform: prof.platformType || prof.displayName,
-                    hintUsername: prof.username,
-                  }),
-                  signal: resolveCtrl.signal,
-                });
-                if (r.ok) {
-                  const payload = await r.json().catch(() => null);
-                  if (payload?.liveStats && hasValidLiveMetrics(payload.liveStats)) {
-                    resolvedLive = payload.liveStats;
-                  }
-                }
-              } catch {
-                // Keep saved Firestore/manual stats safely
-              } finally {
-                clearTimeout(resolveTimer);
-              }
-            }
-
-            if (resolvedLive && hasValidLiveMetrics(resolvedLive)) {
-              nextStatsById[prof.id] = resolvedLive;
+            if (outcome.liveStats && hasValidLiveMetrics(outcome.liveStats)) {
+              nextStatsById[prof.id] = outcome.liveStats;
             }
           })
         );

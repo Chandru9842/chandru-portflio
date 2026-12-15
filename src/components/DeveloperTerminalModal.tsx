@@ -6,6 +6,10 @@ import {
   Cpu, Layers, Palette, Compass, Zap, Play, ArrowUpRight
 } from 'lucide-react';
 import {
+  compareExperiencesChronologically,
+  isExperienceCurrent,
+} from '../utils/experienceDates';
+import {
   ProjectItem,
   SkillItem,
   ToolItem,
@@ -2043,11 +2047,13 @@ export default function DeveloperTerminalModal({
               Professional Experience Timeline ({liveExperiences.length} live):
             </p>
             <div className="space-y-2">
-              {liveExperiences.map((exp) => (
+              {[...liveExperiences].sort(compareExperiencesChronologically).map((exp) => (
                 <div key={exp.id} className="border-l-2 border-emerald-500/50 pl-3 py-1">
                   <div className="flex items-center justify-between text-slate-200">
                     <span className="font-bold text-cyan-300">{exp.role}</span>
-                    <span className="text-[10px] text-slate-500">{exp.startDate} - {exp.isCurrent ? 'Present' : (exp.endDate || 'Present')}</span>
+                    <span className="text-[10px] text-slate-500">
+                      {exp.startDate} - {isExperienceCurrent(exp) ? 'Present' : (exp.endDate || 'Completed')}
+                    </span>
                   </div>
                   <p className="text-[11px] text-emerald-400/80 font-medium">{exp.company}{exp.location ? ` • ${exp.location}` : ''}</p>
                   <p className="text-[11px] text-slate-400 mt-1">{exp.description}</p>

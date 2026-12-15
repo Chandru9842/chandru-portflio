@@ -813,6 +813,105 @@ async function fetchAtCoderDirect(username: string, canonicalUrl: string): Promi
   };
 }
 
+export interface LiveCodingFetchOutcome {
+  parsed: ParsedCodingProfileClient | null;
+  liveStats: LiveCodingStatsSnapshot | null;
+  source: 'api' | 'direct' | 'fallback';
+  fallbackRequired: boolean;
+  reason?: string;
+}
+
+/**
+ * Calls the Vercel Serverless Function / Express endpoint:
+ * GET /api/coding-stats?platform=<platform>&username=<username>
+ */
+export async function fetchCodingStatsViaApi(
+  platform: string,
+  username: string,
+  timeoutMs = 6000
+): Promise<{
+  endpointAvailable: boolean;
+  ok: boolean;
+  fallbackRequired: boolean;
+  liveStats: LiveCodingStatsSnapshot | null;
+  reason?: string;
+}> {
+  const safeHandle = sanitizeCodingHandle(username);
+  if (!platform || !safeHandle) {
+    return {
+      endpointAvailable: false,
+      ok: false,
+      fallbackRequired: true,
+      liveStats: null,
+      reason: 'Missing platform or valid username.',
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = `/api/coding-stats?platform=${encodeURIComponent(platform)}&username=${encodeURIComponent(
+      safeHandle
+    )}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    const rawText = await res.text();
+    let data: any = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    // If endpoint returned HTML (e.g. SPA fallback 404 in static preview), mark unavailable
+    if (!data || typeof data !== 'object') {
+      return {
+        endpointAvailable: false,
+        ok: false,
+        fallbackRequired: true,
+        liveStats: null,
+        reason: res.status === 404 ? 'API endpoint unreachable in current environment.' : `Unexpected non-JSON response (HTTP ${res.status}).`,
+      };
+    }
+
+    const liveStats: LiveCodingStatsSnapshot | null = data.liveStats || null;
+    if (data.ok === true && liveStats && hasValidLiveMetrics(liveStats)) {
+      return {
+        endpointAvailable: true,
+        ok: true,
+        fallbackRequired: false,
+        liveStats,
+      };
+    }
+
+    return {
+      endpointAvailable: true,
+      ok: false,
+      fallbackRequired: data.fallbackRequired !== false,
+      liveStats: null,
+      reason: typeof data.reason === 'string' ? data.reason : undefined,
+    };
+  } catch (err: any) {
+    return {
+      endpointAvailable: false,
+      ok: false,
+      fallbackRequired: true,
+      liveStats: null,
+      reason:
+        err?.name === 'AbortError'
+          ? 'Live stats API request timed out.'
+          : err?.message || 'Could not reach /api/coding-stats.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Browser-side live stats fetcher with a strict 5s timeout per upstream API.
  */
@@ -858,6 +957,80 @@ export async function fetchLiveCodingStatsClientFallback(
   }
 
   return { parsed, liveStats };
+}
+
+/**
+ * Unified live stats resolver:
+ * 1. Calls Vercel serverless endpoint `/api/coding-stats?platform=...&username=...`.
+ * 2. If `/api/coding-stats` is unavailable in local preview (or Codeforces needs browser CORS retry),
+ *    runs direct browser-side fetch for CORS-enabled platforms (especially Codeforces, GitHub, LeetCode, GFG).
+ * 3. For HackerRank, CodeChef, and Coding Ninjas when live fetch returns 0 or `fallbackRequired: true`,
+ *    returns `fallbackRequired: true` cleanly so saved Firestore verified overrides are displayed without ever zeroing out.
+ */
+export async function fetchLiveCodingStatsWithFallback(
+  rawUrl: string,
+  hintPlatform?: string,
+  hintUsername?: string
+): Promise<LiveCodingFetchOutcome> {
+  const parsed = parseCodingProfileUrlClient(rawUrl, hintPlatform, hintUsername);
+  if (!parsed) {
+    return {
+      parsed: null,
+      liveStats: null,
+      source: 'fallback',
+      fallbackRequired: true,
+      reason: 'Could not recognize platform and username from the provided URL/handle.',
+    };
+  }
+
+  // Step 1: Try serverless /api/coding-stats first
+  const apiRes = await fetchCodingStatsViaApi(parsed.platform, parsed.username);
+  if (apiRes.ok && apiRes.liveStats && hasValidLiveMetrics(apiRes.liveStats)) {
+    return {
+      parsed,
+      liveStats: apiRes.liveStats,
+      source: 'api',
+      fallbackRequired: false,
+    };
+  }
+
+  // Step 2: Direct browser-side fallback for CORS-compatible APIs
+  // Always allow Codeforces direct browser fallback (supports native CORS JSON);
+  // allow GitHub/LeetCode/GFG/AtCoder/CodeChef direct fallback when API endpoint is unavailable or timed out.
+  const canTryDirectBrowser =
+    parsed.platform === 'Codeforces' ||
+    parsed.platform === 'GitHub' ||
+    parsed.platform === 'LeetCode' ||
+    parsed.platform === 'GeeksforGeeks' ||
+    parsed.platform === 'AtCoder' ||
+    (!apiRes.endpointAvailable && parsed.platform === 'CodeChef');
+
+  if (canTryDirectBrowser) {
+    const direct = await fetchLiveCodingStatsClientFallback(
+      parsed.canonicalUrl,
+      parsed.platform,
+      parsed.username
+    );
+    if (direct.liveStats && hasValidLiveMetrics(direct.liveStats)) {
+      return {
+        parsed,
+        liveStats: direct.liveStats,
+        source: 'direct',
+        fallbackRequired: false,
+      };
+    }
+  }
+
+  // Step 3: Clean fallbackRequired result -> caller merges & displays saved Firestore verified overrides
+  return {
+    parsed,
+    liveStats: null,
+    source: 'fallback',
+    fallbackRequired: true,
+    reason:
+      apiRes.reason ||
+      `${parsed.platform} live API is currently rate-limited or restricted; displaying saved verified Firestore metrics.`,
+  };
 }
 
 /**

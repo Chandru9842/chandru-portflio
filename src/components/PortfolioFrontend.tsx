@@ -7282,6 +7282,15 @@ export default function PortfolioFrontend({ onEnterCMS }: PortfolioFrontendProps
             achievements={achievements}
             codingProfiles={codingProfiles}
             articles={articles}
+            contact={{
+              email: activeContactEmail || profile?.email,
+              phone: profile?.phone || (profile as any)?.phoneNumber,
+              whatsapp: (profile as any)?.whatsapp,
+              location: profile?.location,
+              availability: (profile as any)?.availability || (profile as any)?.availabilityStatus,
+              siteTitle: (settings as any)?.siteTitle,
+              footerContactInfo: (footer as any)?.contactInfo,
+            }}
             testimonials={testimonials}
             socialLinks={socialLinks}
             activeResume={activeResume}

@@ -425,6 +425,17 @@ html[data-theme="light"] .portfolio-root #experience button.min-h-\[76px\]:hover
   transform: translate3d(0, -1px, 0);
 }
 
+/* Uncropped Experience Document Stage & Thumbnail Frame in Daylight Mode */
+html[data-theme="light"] .portfolio-root [data-exp-doc-stage="true"] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .portfolio-root [data-exp-thumb-frame="true"] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
 /* Attachment Badge Thumbnails (Offer Letter, Certificate, Experience Letter, Project Link) */
 html[data-theme="light"] .portfolio-root .bg-emerald-500\/\[0\.09\],
 html[data-theme="light"] .portfolio-root .bg-emerald-500\/\[0\.08\] {

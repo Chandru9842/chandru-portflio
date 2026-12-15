@@ -1,91 +1,5 @@
 {
-  "projects": [
-    {
-      "id": 1,
-      "title": "AI-Powered Meeting Summarizer",
-      "slug": "ai-meeting-summarizer",
-      "description": "Full-stack enterprise application with a clean, responsive layout utilizing Gemini API to transcribe, summarize, and categorize workspace calls.",
-      "liveUrl": "https://example.com/summarizer",
-      "githubUrl": "https://github.com/admin/summarizer",
-      "startDate": "2026-01-15",
-      "endDate": "2026-04-30",
-      "isFeatured": true,
-      "displayOrder": 2,
-      "skills": [
-        "React",
-        "Spring Boot",
-        "MySQL",
-        "Gemini API"
-      ],
-      "imageUrl": "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=480&q=75&fm=webp",
-      "category": "Full-Stack",
-      "status": "Completed",
-      "videoUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",
-      "gallery": [
-        "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=480&q=75&fm=webp",
-        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp"
-      ],
-      "createdAt": "2026-01-15T09:00:00Z",
-      "updatedAt": "2026-08-30T03:59:13.085Z",
-      "order": 2
-    },
-    {
-      "id": 2,
-      "title": "Real-time Collaborative Board",
-      "slug": "collab-board-realtime",
-      "description": "Multiplayer interactive canvas with custom room locks, vector toolkits, and server-authoritative state replication using WebSockets.",
-      "liveUrl": "https://example.com/collab",
-      "githubUrl": "https://github.com/admin/collab",
-      "startDate": "2025-08-10",
-      "endDate": "2025-12-20",
-      "isFeatured": true,
-      "displayOrder": 3,
-      "skills": [
-        "React",
-        "Node.js",
-        "WebSocket",
-        "TailwindCSS"
-      ],
-      "imageUrl": "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp",
-      "category": "Frontend",
-      "status": "Maintained",
-      "videoUrl": "",
-      "gallery": [
-        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=480&q=75&fm=webp"
-      ],
-      "createdAt": "2025-08-10T10:00:00Z",
-      "updatedAt": "2026-08-30T03:59:13.085Z",
-      "order": 3
-    },
-    {
-      "id": 3,
-      "title": "Personal FinTech Dashboard",
-      "slug": "fintech-dashboard-pro",
-      "description": "Financial statistics suite with D3 charts tracking banking transaction streams, user goals, and dynamic tax forecasting engines.",
-      "liveUrl": "https://example.com/fintech",
-      "githubUrl": "https://github.com/admin/fintech",
-      "startDate": "2025-03-01",
-      "endDate": "2025-07-15",
-      "isFeatured": false,
-      "displayOrder": 4,
-      "skills": [
-        "React",
-        "D3.js",
-        "Spring Boot",
-        "MySQL"
-      ],
-      "imageUrl": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=480&q=75&fm=webp",
-      "category": "Full-Stack",
-      "status": "Completed",
-      "videoUrl": "",
-      "gallery": [
-        "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=480&q=75&fm=webp"
-      ],
-      "createdAt": "2025-03-01T08:00:00Z",
-      "updatedAt": "2026-08-30T03:59:13.085Z",
-      "order": 4
-    }
-  ],
+  "projects": [],
   "skills": [
     {
       "id": 1,
@@ -388,28 +302,7 @@
         "count": 100
       }
     ],
-    "projectsViewed": [
-      {
-        "projectTitle": "AI-Powered Meeting Summarizer",
-        "count": 1240,
-        "slug": "ai-meeting-summarizer"
-      },
-      {
-        "projectTitle": "Distributed Redis Clone",
-        "count": 980,
-        "slug": "distributed-redis-clone"
-      },
-      {
-        "projectTitle": "Enterprise Cloud Security Mesh",
-        "count": 720,
-        "slug": "cloud-security-mesh"
-      },
-      {
-        "projectTitle": "Real-time Collaborative Board",
-        "count": 4,
-        "slug": "collab-board-realtime"
-      }
-    ],
+    "projectsViewed": [],
     "clicks": [
       {
         "elementId": "github_profile",

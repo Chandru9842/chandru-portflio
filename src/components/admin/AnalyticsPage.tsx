@@ -49,7 +49,7 @@ export default function AnalyticsPage({ analytics }: AnalyticsPageProps) {
       "INFO  [SkillsController] - Purged cached skills mapping lists from memory buffer - Refreshing spec",
       "INFO  [SettingsController] - Admin configuration values saved successfully",
       "INFO  [AnalyticsController] - Tracked Click Event: 'resume_download_hero' -> Success (Persisted)",
-      "INFO  [AnalyticsController] - Project details viewed for slug: 'ai-meeting-summarizer'",
+      "INFO  [AnalyticsController] - Project details viewed from live Firestore catalog",
       "INFO  [AnalyticsController] - Extracted UserAgent metadata - Platform: Desktop / Chrome"
     ];
 

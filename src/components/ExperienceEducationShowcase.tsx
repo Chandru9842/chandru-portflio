@@ -25,6 +25,15 @@ import {
   ExperienceAttachmentLightbox,
   ExperienceAttachmentRow,
 } from './ExperienceAttachmentLightbox';
+import {
+  calculateExperienceDurationLabel,
+  compareExperiencesChronologically,
+  formatExperienceDatePart,
+  formatExperienceDateRange,
+  hasValidEndDate,
+  isExperienceCurrent,
+  parseFlexibleExperienceDate,
+} from '../utils/experienceDates';
 
 interface ExperienceEducationShowcaseProps {
   experiences: ExperienceItem[];
@@ -57,62 +66,12 @@ function isSafeExternalUrl(url?: string): boolean {
   }
 }
 
-function parseFlexibleDate(val?: string): Date | null {
-  if (!val) return null;
-  const trimmed = val.trim();
-  if (!trimmed || trimmed.toLowerCase() === 'present') return null;
-
-  // YYYY-MM-DD
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const [y, m, d] = trimmed.split('-').map(Number);
-    return new Date(y, m - 1, d);
-  }
-  // YYYY-MM
-  if (/^\d{4}-\d{2}$/.test(trimmed)) {
-    const [y, m] = trimmed.split('-').map(Number);
-    return new Date(y, m - 1, 1);
-  }
-  // YYYY only
-  if (/^\d{4}$/.test(trimmed)) {
-    return new Date(Number(trimmed), 0, 1);
-  }
-  // "Jun 2025", "June 2025", etc.
-  const parsed = new Date(trimmed);
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed;
-  }
-  const withDay = new Date(`1 ${trimmed}`);
-  if (!Number.isNaN(withDay.getTime())) {
-    return withDay;
-  }
-  return null;
-}
-
 function calculateDurationLabel(
   startDate?: string,
   endDate?: string,
   isCurrent?: boolean
 ): string {
-  if (!startDate) return isCurrent ? 'Current' : '';
-  const start = parseFlexibleDate(startDate);
-  if (!start) return '';
-  const end = isCurrent || !endDate ? new Date() : parseFlexibleDate(endDate);
-  if (!end) return '';
-
-  const totalMonths = Math.max(
-    1,
-    (end.getFullYear() - start.getFullYear()) * 12 +
-      (end.getMonth() - start.getMonth()) +
-      1
-  );
-  const years = Math.floor(totalMonths / 12);
-  const months = totalMonths % 12;
-
-  if (years > 0 && months > 0) {
-    return `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`;
-  }
-  if (years > 0) return `${years} yr${years > 1 ? 's' : ''}`;
-  return `${months} mo${months > 1 ? 's' : ''}`;
+  return calculateExperienceDurationLabel(startDate, endDate, isCurrent);
 }
 
 function formatReadablePeriod(
@@ -120,22 +79,13 @@ function formatReadablePeriod(
   endDate?: string,
   isCurrent?: boolean
 ): string {
-  const formatPart = (val?: string) => {
-    if (!val) return '';
-    if (/^\d{4}-\d{2}(-\d{2})?$/.test(val.trim())) {
-      const d = parseFlexibleDate(val);
-      if (d) {
-        return d.toLocaleDateString('en-US', {
-          month: 'short',
-          year: 'numeric',
-        });
-      }
-    }
-    return val;
-  };
-
-  const s = formatPart(startDate) || 'Start';
-  const e = isCurrent ? 'Present' : formatPart(endDate) || 'Completed';
+  const effectiveCurrent = isExperienceCurrent({ endDate, isCurrent });
+  const s = formatExperienceDatePart(startDate) || 'Start';
+  const e = effectiveCurrent
+    ? 'Present'
+    : hasValidEndDate(endDate)
+    ? formatExperienceDatePart(endDate)
+    : 'Completed';
   return `${s} — ${e}`;
 }
 
@@ -272,20 +222,7 @@ function formatLinkedInDateRange(
   endDate?: string,
   isCurrent?: boolean
 ): string {
-  const fmt = (val?: string) => {
-    if (!val) return '';
-    if (/^\d{4}-\d{2}(-\d{2})?$/.test(val.trim())) {
-      const d = parseFlexibleDate(val);
-      if (d) {
-        return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-      }
-    }
-    return val;
-  };
-  const s = fmt(startDate);
-  const e = isCurrent ? 'Present' : fmt(endDate);
-  if (s && e) return `${s} – ${e}`;
-  return s || e || '';
+  return formatExperienceDateRange(startDate, endDate, isCurrent, ' – ');
 }
 
 function formatYearRange(startDate?: string, endDate?: string, isCurrent?: boolean): string {
@@ -294,27 +231,29 @@ function formatYearRange(startDate?: string, endDate?: string, isCurrent?: boole
     const match = val.match(/\d{4}/);
     return match ? match[0] : val;
   };
+  const effectiveCurrent = isExperienceCurrent({ endDate, isCurrent });
   const s = toYear(startDate);
-  const e = isCurrent ? 'Present' : toYear(endDate);
+  const e = effectiveCurrent ? 'Present' : hasValidEndDate(endDate) ? toYear(endDate) : '';
   if (s && e) return `${s} – ${e}`;
   return s || e || '';
 }
 
 function calculateGroupTenureLabel(roles: ExperienceItem[]): string {
   const validStarts = roles
-    .map((r) => parseFlexibleDate(r.startDate)?.getTime() ?? NaN)
+    .map((r) => parseFlexibleExperienceDate(r.startDate)?.getTime() ?? NaN)
     .filter((t) => !Number.isNaN(t));
   if (validStarts.length === 0) return '';
   const earliest = new Date(Math.min(...validStarts));
-  const hasCurrent = roles.some((r) => r.isCurrent);
+  const hasCurrent = roles.some((r) => isExperienceCurrent(r));
   const validEnds = roles
     .map((r) =>
-      r.isCurrent || !r.endDate
+      isExperienceCurrent(r)
         ? Date.now()
-        : (parseFlexibleDate(r.endDate)?.getTime() ?? NaN)
+        : (parseFlexibleExperienceDate(r.endDate)?.getTime() ?? NaN)
     )
     .filter((t) => !Number.isNaN(t));
-  const latest = hasCurrent || validEnds.length === 0 ? new Date() : new Date(Math.max(...validEnds));
+  const latest =
+    hasCurrent || validEnds.length === 0 ? new Date() : new Date(Math.max(...validEnds));
 
   const totalMonths = Math.max(
     1,
@@ -383,10 +322,7 @@ export default function ExperienceEducationShowcase({
   const visibleExperiences = useMemo(() => {
     const list = (Array.isArray(experiences) ? experiences : [])
       .filter((e) => e && e.isVisible !== false)
-      .sort(
-        (a, b) =>
-          (a.displayOrder ?? a.order ?? 999) - (b.displayOrder ?? b.order ?? 999)
-      );
+      .sort(compareExperiencesChronologically);
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase();
     return list.filter(
@@ -496,6 +432,11 @@ export default function ExperienceEducationShowcase({
         groups.push(entry);
       }
     });
+
+    groups.forEach((g) => {
+      g.roles.sort(compareExperiencesChronologically);
+    });
+    groups.sort((a, b) => compareExperiencesChronologically(a.roles[0], b.roles[0]));
 
     return groups;
   }, [visibleExperiences]);
@@ -721,7 +662,7 @@ export default function ExperienceEducationShowcase({
                               </div>
                             </div>
 
-                            {exp.isCurrent && (
+                            {isExperienceCurrent(exp) && (
                               <span className="text-xs font-medium text-emerald-400 shrink-0 tabular-nums">
                                 Present
                               </span>
@@ -912,7 +853,7 @@ export default function ExperienceEducationShowcase({
                               <div className="w-12 shrink-0 flex flex-col items-center">
                                 <span
                                   className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${
-                                    exp.isCurrent
+                                    isExperienceCurrent(exp)
                                       ? 'bg-emerald-400 ring-4 ring-emerald-500/15'
                                       : 'bg-slate-500'
                                   }`}
@@ -928,7 +869,7 @@ export default function ExperienceEducationShowcase({
                                   <h5 className="text-[15px] sm:text-base font-bold text-white leading-snug">
                                     {exp.role}
                                   </h5>
-                                  {exp.isCurrent && (
+                                  {isExperienceCurrent(exp) && (
                                     <span className="text-xs font-medium text-emerald-400 shrink-0 tabular-nums">
                                       Present
                                     </span>
@@ -1233,7 +1174,7 @@ export default function ExperienceEducationShowcase({
                       {dossier.durationLabel && (
                         <span className="tabular-nums">{dossier.durationLabel}</span>
                       )}
-                      {exp.isCurrent && (
+                      {isExperienceCurrent(exp) && (
                         <>
                           {dossier.durationLabel && <span aria-hidden="true">·</span>}
                           <span className="text-emerald-400 font-semibold">Current</span>

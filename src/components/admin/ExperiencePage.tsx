@@ -33,6 +33,12 @@ import ExperienceAttachmentsEditor, {
   EXPERIENCE_EMPLOYMENT_TYPES,
   EXPERIENCE_LOCATION_TYPES,
 } from './ExperienceAttachmentsEditor';
+import {
+  compareExperiencesChronologically,
+  hasValidEndDate,
+  isExperienceCurrent,
+  normalizeExperienceDateFields,
+} from '../../utils/experienceDates';
 
 interface ExperiencePageProps {
   experiences: ExperienceItem[];
@@ -92,10 +98,13 @@ export default function ExperiencePage({
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Deduplicate defensively by canonical id so two cards never share the same React key or selection state
+  // Deduplicate defensively by canonical id and sort chronologically like LinkedIn
   const uniqueExperiences = useMemo(() => {
     const list = Array.isArray(experiences) ? experiences : [];
-    return deduplicateSectionItems<ExperienceItem>('experience', list, { dedupeByContent: false }).items;
+    const deduped = deduplicateSectionItems<ExperienceItem>('experience', list, {
+      dedupeByContent: false,
+    }).items;
+    return [...deduped].sort(compareExperiencesChronologically);
   }, [experiences]);
 
   // Filters
@@ -174,8 +183,9 @@ export default function ExperiencePage({
     setImpactMetrics(exp.impactMetrics || '');
     setArchitectureRole(exp.architectureRole || '');
     setStartDate(exp.startDate || '');
-    setEndDate(exp.endDate || '');
-    setIsCurrent(Boolean(exp.isCurrent));
+    const cleanEnd = hasValidEndDate(exp.endDate) ? (exp.endDate || '').trim() : '';
+    setEndDate(cleanEnd);
+    setIsCurrent(isExperienceCurrent(exp));
     setDescription(exp.description || '');
     setAchievementsText(
       Array.isArray(exp.achievements) ? exp.achievements.join('\n') : ''
@@ -233,7 +243,8 @@ export default function ExperiencePage({
     if (!location.trim()) tempErrors.location = 'Office location is required.';
     if (!startDate.trim()) tempErrors.startDate = 'Start date is required.';
 
-    if (!isCurrent && !endDate.trim()) {
+    const effectiveCurrent = isCurrent && !hasValidEndDate(endDate);
+    if (!effectiveCurrent && !endDate.trim()) {
       tempErrors.endDate =
         'End date is required unless this is your current role.';
     }
@@ -268,6 +279,10 @@ export default function ExperiencePage({
         thumbnailUrl: (att.thumbnailUrl || '').trim(),
       }));
 
+    const normalizedDates = normalizeExperienceDateFields({
+      endDate,
+      isCurrent,
+    });
     const cleanLogo = companyLogoUrl.trim();
     const payload: Omit<ExperienceItem, 'id'> = {
       company: company.trim(),
@@ -283,8 +298,8 @@ export default function ExperiencePage({
       impactMetrics: impactMetrics.trim(),
       architectureRole: architectureRole.trim(),
       startDate: startDate.trim(),
-      endDate: isCurrent ? '' : endDate.trim(),
-      isCurrent,
+      endDate: normalizedDates.endDate,
+      isCurrent: normalizedDates.isCurrent,
       description: description.trim(),
       achievements: parsedAchievements,
       skills: parsedSkills,
@@ -680,10 +695,19 @@ export default function ExperiencePage({
                 <input
                   type="text"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  disabled={isCurrent}
-                  placeholder={isCurrent ? 'Present (Active Role)' : 'YYYY-MM-DD or 2024'}
-                  className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 disabled:opacity-45 ${
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setEndDate(nextVal);
+                    if (hasValidEndDate(nextVal)) {
+                      setIsCurrent(false);
+                    }
+                  }}
+                  placeholder={
+                    isCurrent
+                      ? 'Present (enter e.g. Aug 2025 to mark completed)'
+                      : 'e.g. Aug 2025 or YYYY-MM-DD'
+                  }
+                  className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 ${
                     errors.endDate ? 'border-rose-500/50' : 'border-slate-800'
                   }`}
                 />
@@ -748,8 +772,9 @@ export default function ExperiencePage({
                   type="checkbox"
                   checked={isCurrent}
                   onChange={(e) => {
-                    setIsCurrent(e.target.checked);
-                    if (e.target.checked) setEndDate('');
+                    const checked = e.target.checked;
+                    setIsCurrent(checked);
+                    if (checked) setEndDate('');
                   }}
                   className="w-4 h-4 rounded text-emerald-500 bg-slate-900 border-slate-800 cursor-pointer"
                 />
@@ -757,7 +782,7 @@ export default function ExperiencePage({
                   htmlFor="currentExpCheck"
                   className="text-xs font-mono text-slate-300 cursor-pointer select-none"
                 >
-                  Active / Ongoing Position (Shows pulsing ACTIVE badge)
+                  Currently working here / Present (clears End Date when enabled)
                 </label>
               </div>
 
@@ -1056,7 +1081,7 @@ export default function ExperiencePage({
                                 {exp.attachments.length} {exp.attachments.length === 1 ? 'Attachment' : 'Attachments'}
                               </span>
                             )}
-                            {exp.isCurrent && (
+                            {isExperienceCurrent(exp) && (
                               <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-emerald-400 text-slate-950">
                                 ACTIVE
                               </span>
@@ -1077,7 +1102,7 @@ export default function ExperiencePage({
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3 text-cyan-400" />
                               {exp.startDate} —{' '}
-                              {exp.isCurrent ? 'Present' : exp.endDate}
+                              {isExperienceCurrent(exp) ? 'Present' : exp.endDate}
                             </span>
                             {exp.impactMetrics && (
                               <span className="flex items-center gap-1 text-emerald-300">
