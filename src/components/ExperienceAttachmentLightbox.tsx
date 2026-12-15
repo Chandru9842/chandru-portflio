@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   ExternalLink,
@@ -261,6 +262,7 @@ export const ExperienceAttachmentLightbox: React.FC<{
   const [imageError, setImageError] = useState(false);
   const [zoom, setZoom] = useState<number>(1);
   const [blobOpenUrl, setBlobOpenUrl] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const safeUrl = active && isSafeAttachmentUrl(active.attachment.url)
     ? active.attachment.url.trim()
@@ -280,7 +282,24 @@ export const ExperienceAttachmentLightbox: React.FC<{
   useEffect(() => {
     setImageError(false);
     setZoom(1);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+      scrollContainerRef.current.scrollLeft = 0;
+    }
   }, [active?.attachment.url, active?.attachment.thumbnailUrl]);
+
+  // Lock background page scroll while modal is open so mouse-wheel & touch always scroll the lightbox
+  useEffect(() => {
+    if (!active || typeof document === 'undefined') return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [active]);
 
   // Create a clean native Blob URL for data:image/* links so "Open Full Size" opens in a new tab reliably
   useEffect(() => {
@@ -314,7 +333,7 @@ export const ExperienceAttachmentLightbox: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [active, onClose, displayedImageSrc]);
 
-  if (!active) return null;
+  if (!active || typeof document === 'undefined') return null;
 
   const { attachment, company, role } = active;
   const style = getAttachmentBadgeStyle(attachment.type);
@@ -329,20 +348,21 @@ export const ExperienceAttachmentLightbox: React.FC<{
   const handleZoomOut = () => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))));
   const handleZoomToggle = () => setZoom((z) => (z > 1 ? 1 : 1.5));
 
-  return (
-    <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/90 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-label={attachment.title || 'Experience Attachment Preview'}
-      onClick={onClose}
-    >
+  return createPortal(
+    <div className="portfolio-root contents">
       <div
-        className="w-full max-w-6xl max-h-[94vh] rounded-2xl bg-[#090f1d] border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col"
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/90 backdrop-blur-md overscroll-contain"
+        role="dialog"
+        aria-modal="true"
+        aria-label={attachment.title || 'Experience Attachment Preview'}
+        onClick={onClose}
+      >
+      <div
+        className="w-full max-w-6xl h-[90dvh] max-h-[90dvh] rounded-2xl bg-[#090f1d] border border-white/[0.12] shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-400">
               <span className="text-emerald-400 font-medium">{attachment.type}</span>
@@ -425,19 +445,22 @@ export const ExperienceAttachmentLightbox: React.FC<{
           </div>
         </div>
 
-        {/* Viewer Body — Full available modal area without shrinking inner card */}
-        <div className="flex-1 min-h-0 overflow-auto bg-[#060a14] flex flex-col items-center justify-center p-3 sm:p-5">
+        {/* Viewer Body — Full available modal area with unobstructed up/down & horizontal scrolling */}
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 min-h-0 overflow-auto overscroll-contain touch-pan-x touch-pan-y bg-[#060a14] p-3 sm:p-5"
+        >
           {(meta.kind === 'gdrive' || meta.kind === 'iframe' || meta.kind === 'pdf') && safeUrl ? (
-            <div className="w-full space-y-3">
-              <div className="w-full h-[72vh] sm:h-[78vh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
+            <div className="w-full min-h-full flex flex-col gap-3">
+              <div className="w-full flex-1 min-h-[65dvh] rounded-xl overflow-hidden border border-white/[0.1] bg-slate-950">
                 <iframe
                   src={meta.embedUrl}
                   title={attachment.title || 'Document Preview'}
-                  className="w-full h-full border-0"
+                  className="w-full h-full min-h-[65dvh] border-0"
                   allow="autoplay"
                 />
               </div>
-              <p className="text-xs text-slate-400 text-center">
+              <p className="text-xs text-slate-400 text-center shrink-0">
                 If the preview does not render due to browser or Drive sharing settings, use{' '}
                 <a
                   href={safeUrl}
@@ -451,30 +474,34 @@ export const ExperienceAttachmentLightbox: React.FC<{
               </p>
             </div>
           ) : isImagePreview ? (
-            <div className="w-full flex flex-col items-center justify-center gap-3">
-              <div className="w-full flex items-center justify-center overflow-auto">
-                <img
-                  src={displayedImageSrc}
-                  alt={attachment.title}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImageError(true)}
-                  onClick={handleZoomToggle}
-                  title={zoom > 1 ? 'Click to fit modal' : 'Click to zoom in for sharp detail'}
-                  style={
-                    zoom > 1
-                      ? { width: `${Math.round(zoom * 100)}%`, maxWidth: 'none' }
-                      : undefined
-                  }
-                  className={
-                    zoom > 1
-                      ? 'h-auto object-contain rounded-lg [image-rendering:auto] cursor-zoom-out transition-all duration-200 shadow-2xl'
-                      : 'w-full max-h-[78vh] object-contain rounded-lg [image-rendering:auto] cursor-zoom-in transition-all duration-200 shadow-2xl'
-                  }
-                />
-              </div>
+            <div
+              className={
+                zoom > 1
+                  ? 'inline-block min-w-full text-center'
+                  : 'min-h-full w-full flex flex-col items-center justify-center gap-3'
+              }
+            >
+              <img
+                src={displayedImageSrc}
+                alt={attachment.title}
+                referrerPolicy="no-referrer"
+                onError={() => setImageError(true)}
+                onClick={handleZoomToggle}
+                title={zoom > 1 ? 'Click to fit modal' : 'Click to zoom in for sharp detail'}
+                style={
+                  zoom > 1
+                    ? { width: `${Math.round(zoom * 100)}%`, maxWidth: 'none' }
+                    : undefined
+                }
+                className={
+                  zoom > 1
+                    ? 'inline-block h-auto object-contain rounded-lg [image-rendering:auto] cursor-zoom-out transition-all duration-200 shadow-2xl'
+                    : 'w-full max-h-[calc(90dvh-130px)] object-contain rounded-lg [image-rendering:auto] cursor-zoom-in transition-all duration-200 shadow-2xl'
+                }
+              />
 
               {safeUrl && meta.kind !== 'image' && (
-                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400 pt-2">
                   {meta.hostLabel && (
                     <span className="font-mono text-slate-500">{meta.hostLabel}</span>
                   )}
@@ -491,40 +518,44 @@ export const ExperienceAttachmentLightbox: React.FC<{
               )}
             </div>
           ) : (
-            <div className="max-w-lg w-full py-8 px-6 rounded-2xl bg-[#0b1222] border border-white/[0.09] text-center space-y-4">
-              <div
-                className={`w-16 h-16 mx-auto rounded-2xl border flex items-center justify-center ${style.bg}`}
-              >
-                <Icon className={`w-7 h-7 ${style.accent}`} />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-white">{attachment.title}</p>
-                {attachment.subtitle && (
-                  <p className="text-xs text-slate-400">{attachment.subtitle}</p>
-                )}
-                {meta.hostLabel && (
-                  <p className="text-xs font-mono text-slate-500 pt-1">{meta.hostLabel}</p>
-                )}
-              </div>
-              {safeUrl ? (
-                <a
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors"
+            <div className="min-h-full w-full flex items-center justify-center">
+              <div className="max-w-lg w-full py-8 px-6 rounded-2xl bg-[#0b1222] border border-white/[0.09] text-center space-y-4">
+                <div
+                  className={`w-16 h-16 mx-auto rounded-2xl border flex items-center justify-center ${style.bg}`}
                 >
-                  <span>Open Document in New Tab</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  No external link has been attached to this item yet.
-                </p>
-              )}
+                  <Icon className={`w-7 h-7 ${style.accent}`} />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-white">{attachment.title}</p>
+                  {attachment.subtitle && (
+                    <p className="text-xs text-slate-400">{attachment.subtitle}</p>
+                  )}
+                  {meta.hostLabel && (
+                    <p className="text-xs font-mono text-slate-500 pt-1">{meta.hostLabel}</p>
+                  )}
+                </div>
+                {safeUrl ? (
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors"
+                  >
+                    <span>Open Document in New Tab</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    No external link has been attached to this item yet.
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </div>,
+    document.body
   );
 };
